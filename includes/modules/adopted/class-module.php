@@ -1730,7 +1730,9 @@ final class Plugin_Adopted_UI_Shortcode {
     document.head.appendChild(script);
   }
 
-  function renderPage(){
+  let measuredFitKey = '';
+  let measuredFitRows = Infinity;
+  function renderPage(anchor = null){
     const grid = qs("asm-plugin-grid");
 
     const prevTop  = qs("asm-plugin-prev");
@@ -1745,7 +1747,19 @@ final class Plugin_Adopted_UI_Shortcode {
 
     applyGridColumns();
 
-    const perPage = perPageCount();
+    const dev = currentDevice();
+    const cols = colsFor(dev);
+    const configuredRows = rowsFor(dev);
+    const fitKey = [ROOT.clientWidth, window.innerHeight, ROOT.dataset.rpsFit, ROOT.dataset.rpsView, cols, configuredRows].join(':');
+    if (fitKey !== measuredFitKey) {
+      measuredFitKey = fitKey;
+      measuredFitRows = Infinity;
+    }
+    const ceiling = ROOT.dataset.rpsFit === 'true' ? Math.min(configuredRows, measuredFitRows) : configuredRows;
+    const rows = typeof window.RPSGalleryFit === 'function' ? window.RPSGalleryFit(ROOT, grid, ceiling, cols) : ceiling;
+    const perPage = Math.max(1, cols * rows);
+    if (typeof window.RPSGalleryReserve === 'function') window.RPSGalleryReserve(ROOT, grid, rows);
+    if (anchor !== null) pageIndex = Math.floor(anchor / perPage);
     const pageCount = Math.max(1, Math.ceil(shown.length / perPage));
     pageIndex = Math.max(0, Math.min(pageIndex, pageCount - 1));
 
@@ -1763,6 +1777,12 @@ final class Plugin_Adopted_UI_Shortcode {
 
     if (labelTop) labelTop.textContent = text;
     labelBot.textContent = text;
+
+    if (ROOT.dataset.rpsFit === 'true' && rows > 1 && ROOT.scrollHeight > ROOT.clientHeight + 2) {
+      measuredFitRows = rows - 1;
+      renderPage(start);
+      return;
+    }
 
     const atStart = pageIndex <= 0;
     const atEnd   = pageIndex >= pageCount - 1;

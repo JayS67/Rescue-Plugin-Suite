@@ -1,3 +1,8 @@
+## 15.3.3
+
+- Reserve full-page grid tracks and consistent information slots in Adoptables and Adopted, including incomplete last pages.
+- Add opt-in Layered waves under General > Shared styling. Minimal curves remain the default and existing colours remain configurable.
+
 ## 15.3.2
 
 - Correct screen-fit Adoptables cards when existing favourites, breed labels and visitor view settings are enabled, including narrow WordPress page-builder columns.

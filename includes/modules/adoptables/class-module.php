@@ -2137,7 +2137,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const grid = qs("asm-grid");
     if(!wrap || !grid) return;
     wrap.style.minHeight = "0px";
-    if (ROOT.dataset.rpsFit === "true") return;
+    if (typeof window.RPSGalleryReserve === "function" || ROOT.dataset.rpsFit === "true") return;
     const h = grid.getBoundingClientRect().height;
     stableMinHeight = Math.max(stableMinHeight, Math.ceil(h));
     wrap.style.minHeight = stableMinHeight + "px";
@@ -2197,7 +2197,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const safeImgUrl = escAttr(cardImgUrl);
     const bits = {
       image: `<div class="rps-card-media relative"><div class="asm-ad-imgwrap bg-gray-100 aspect-square w-full"><img src="${safeImgUrl}" alt="${safeNameAttr}" class="block w-full h-full object-cover" loading="lazy" decoding="async" fetchpriority="auto" /></div></div>`,
-      reservation_badge: reservation.show ? `<div class="rps-card-status absolute ${badgePos} px-2 py-1 rounded-full font-extrabold text-white shadow text-[10px] sm:text-sm lg:text-base" style="background:${ASM_WIDGET.brandColor}; max-width: calc(100% - 1rem);"><span class="rps-card-status-text">${escHtml(reservation.label)}</span></div>` : `<div class="rps-card-status rps-card-status-empty" aria-hidden="true"></div>`,
+      reservation_badge: reservation.show ? `<div class="rps-card-status absolute ${badgePos} px-2 py-1 rounded-full font-extrabold text-white shadow text-[10px] sm:text-sm lg:text-base" style="background:${ASM_WIDGET.brandColor}; max-width: calc(100% - 1rem);"><span class="rps-card-status-text">${escHtml(reservation.label)}</span></div>` : `<div class="rps-card-status rps-card-status-empty ${badgePos}" aria-hidden="true"></div>`,
       name_meta: `<div class="rps-card-details asm-ad-card-pad"><h3 class="rps-card-name">${safeName}</h3><p class="rps-card-meta">${cardMeta}</p><p class="rps-card-excerpt">${excerpt}</p></div>`,
       breed_line: ASM_WIDGET.showCardBreed !== false ? `<div class="rps-card-footer asm-ad-card-pad"><span class="rps-card-breed">${safeBreed}</span><span class="rps-card-link" aria-hidden="true">Meet me <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></div>` : '',
       favourite_button: ASM_WIDGET.enableFavourites && ASM_WIDGET.favouriteButtonPosition !== 'hidden' ? `<button type="button" class="asm-fav-toggle absolute z-20 inline-flex items-center justify-center w-7 h-7 sm:w-10 sm:h-10 rounded-full border-2 bg-white/95 shadow asm-fav-${escAttr(ASM_WIDGET.favouriteButtonPosition.replace('_','-'))}" style="border-color:${ASM_WIDGET.brandColor}; color:${ASM_WIDGET.brandColor};" data-favid="${safeId}" aria-pressed="${isFav ? 'true' : 'false'}" aria-label="${isFav ? 'Remove from favourites' : 'Add to favourites'}: ${safeNameAttr}">${favouriteIconSvg(isFav, "w-3.5 h-3.5 sm:w-5 sm:h-5")}</button>` : ``
@@ -2254,6 +2254,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const rowCeiling = ROOT.dataset.rpsFit === 'true' ? Math.min(configuredRows, measuredFitRows) : configuredRows;
     const rows = typeof window.RPSGalleryFit === 'function' ? window.RPSGalleryFit(ROOT, grid, rowCeiling, cols, hasBreed) : rowCeiling;
     const perPage = Math.max(1, cols * rows);
+    if (typeof window.RPSGalleryReserve === 'function') window.RPSGalleryReserve(ROOT, grid, rows);
     if (anchor !== null) pageIndex = Math.floor(anchor / perPage);
 
     const sourceCats = Array.isArray(filteredCats) ? filteredCats : (Array.isArray(allCats) ? allCats : []);
@@ -2292,7 +2293,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     // Saved card extras and theme typography can make rendered rows taller
     // than the initial estimate. Repaginate against the actual widget, rather
     // than compressing photographs or leaving the navigation off-screen.
-    if (ROOT.dataset.rpsFit === 'true' && rows > 1 && slice.length > cols &&
+    if (ROOT.dataset.rpsFit === 'true' && rows > 1 &&
         ROOT.scrollHeight > ROOT.clientHeight + 2) {
       measuredFitRows = rows - 1;
       renderPage(start);

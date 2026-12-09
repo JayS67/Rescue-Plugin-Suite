@@ -1,5 +1,9 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.2
+Stable tag: 15.3.3
+
+15.3.3
+- Align information panels in both animal grids and reserve empty pagination rows to maintain widget height.
+- Add optional layered wave decoration under General > Shared styling; minimal styling remains the default.
 
 15.3.2
 - Fix one-screen Adoptables galleries with existing favourites, breed labels, view selector and WordPress theme text spacing.
