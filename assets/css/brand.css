@@ -747,3 +747,22 @@
 #asm-adoptables-widget .rps-general-apply { min-height:44px; text-decoration:none; }
 @media (max-width:480px) { #asm-adoptables-widget .rps-general-apply { padding-inline:8px; font-size:12px; } }
 :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-stable-gallery=true][data-rps-view=grid][data-rps-fit=true]:not([data-rps-layout=blog]) .rps-animal-card:not(:has(> .asm-fav-toggle)) .rps-card-footer { min-block-size:0; }
+
+
+/* Mobile screen-fit: reserve readable text and a usable photo before
+   discarding a whole configured row. A favourite retains its touch target. */
+@container rps-animals (max-width: 767px) {
+  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-fit=true][data-rps-gallery-scaled=true][data-rps-view=grid]:not([data-rps-layout=blog]) .rps-card-media {
+    min-height:64px;
+  }
+  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-fit=true][data-rps-gallery-scaled=true][data-rps-view=grid]:not([data-rps-layout=blog]) .rps-card-details {
+    padding:4px 8px !important;
+  }
+  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-fit=true][data-rps-gallery-scaled=true][data-rps-view=grid]:not([data-rps-layout=blog]) .rps-card-footer {
+    padding-block:2px !important;
+  }
+  #asm-adoptables-widget[data-rps-ui][data-rps-fit=true][data-rps-gallery-scaled=true][data-rps-view=grid]:not([data-rps-layout=blog]) .rps-animal-card:has(> .asm-fav-toggle) .rps-card-footer {
+    min-height:44px;
+    min-block-size:44px;
+  }
+}
