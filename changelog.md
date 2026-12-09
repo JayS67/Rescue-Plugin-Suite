@@ -1,3 +1,12 @@
+## 15.3.2
+
+- Correct screen-fit Adoptables cards when existing favourites, breed labels and visitor view settings are enabled, including narrow WordPress page-builder columns.
+- Keep names and ages clear of favourite controls; preserve a usable favourite touch target and consistent photo heights on phone-sized gallery cards.
+- Combine the visitor view selector and filter control where room allows. Preserve the configured header, subtitle, footer, transparency and colours.
+- Repaginate when the rendered grid exceeds the screen, rather than compressing photographs further.
+- Add a separate Card breed label setting in Adoptables > Design, enabled by default; the breed remains in profiles and filters.
+- Test embedded mobile galleries with theme paragraph spacing, header on/off and existing card extras across portrait and landscape viewports.
+
 ## 15.3.1
 
 - Size animal galleries against the full screen-height budget including the title, subtitle, toolbar, pagination and footer. Honour configured rows as a ceiling and compact cards before reducing rows.

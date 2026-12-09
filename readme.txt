@@ -1,5 +1,10 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.1
+Stable tag: 15.3.2
+
+15.3.2
+- Fix one-screen Adoptables galleries with existing favourites, breed labels, view selector and WordPress theme text spacing.
+- Preserve optional headings and custom styling; use adaptive pagination rather than internal scrolling for normal gallery content.
+- Add the Card breed label setting in Adoptables > Design.
 
 15.3.1
 - Screen-fit galleries retain titles, filters, pagination and footers; compact photographs and labels before reducing rows.

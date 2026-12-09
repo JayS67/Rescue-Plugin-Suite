@@ -277,14 +277,62 @@
   max-width: calc(100% - 18px) !important;
 }
 #asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-status-text { padding: 3px 6px; }
-#asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-animal-card:has(> .asm-fav-toggle) .rps-card-details { padding-inline-end: 52px !important; }
+/* Theme typography should not add hidden vertical spacing to the measured chrome. */
+#asm-adoptables-widget[data-rps-ui][data-rps-fit=true] :is(.rps-widget-heading h2,.rps-widget-heading p,.rps-widget-footer) {
+  padding-block: 0 !important;
+}
+#asm-adoptables-widget[data-rps-ui][data-rps-fit=true][data-rps-show-footers=false] .rps-widget-shell > div:has(> .rps-widget-footer) {
+  display: none;
+}
+/* The favourite stays in the footer. Do not take the same width from the
+   name/age above it; only reserve its touch target in the final visible row. */
+#asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-animal-card:has(> .asm-fav-toggle):not(:has(> .rps-card-footer)) .rps-card-details {
+  padding-inline-end: 52px !important;
+  min-height: 52px;
+}
+#asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-animal-card:has(> .asm-fav-toggle) .rps-card-footer {
+  min-height: 52px;
+  padding-inline-end: 52px !important;
+}
+:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-fit=true][data-rps-gallery-scaled=true] :is(.rps-card-name,.rps-card-meta) {
+  /* WordPress themes often add heading/paragraph bottom padding. */
+  padding: 0 !important;
+}
+#asm-adoptables-widget[data-rps-ui][data-rps-theme=editorial] .rps-view-switch button[aria-pressed=true] {
+  background: var(--rps-brand); border-color: var(--rps-brand); color: white;
+}
+#asm-adoptables-widget[data-rps-ui][data-rps-fit=true] .rps-gallery-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px; margin: 0 0 8px;
+}
+#asm-adoptables-widget[data-rps-ui][data-rps-fit=true] .rps-gallery-controls :is(.rps-view-switch,.rps-widget-toolbar) {
+  margin: 0; padding: 0; flex: 0 0 auto;
+}
+#asm-adoptables-widget[data-rps-ui][data-rps-fit=true] .rps-gallery-controls .rps-widget-toolbar > [aria-hidden=true] {
+  display: none;
+}
+#asm-adoptables-widget[data-rps-ui][data-rps-fit=true] .rps-gallery-controls .rps-view-switch button {
+  min-width: 48px; padding-inline: 10px;
+}
+@container rps-animals (max-width: 767px) {
+  #asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-media {
+    min-height: clamp(80px, 25cqi, 112px);
+  }
+  #asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-breed {
+    font-size: 11px; line-height: 1.25;
+    flex-basis: 0; min-width: 0;
+  }
+  #asm-adoptables-widget[data-rps-ui][data-rps-fit=true] .rps-gallery-controls .rps-view-switch > span {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+  }
+}
 #asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .asm-fav-toggle { bottom: 4px !important; right: 4px !important; }
 @container rps-animals (max-width: 767px) {
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-name { line-height: 1.18 !important; }
   /* The entire card is already an accessible profile link, so this repeated
      decorative link label need not occupy a separate line on a phone. */
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-link { display: none; }
-  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-footer:has(.rps-card-breed:empty) { display: none; }
+  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-animal-card:not(:has(> .asm-fav-toggle)) .rps-card-footer:has(.rps-card-breed:empty) { display: none; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-theme=editorial][data-rps-fit=true] .rps-widget-heading { padding: 8px 12px; border-radius: 12px; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-show-titles=false] .rps-widget-heading > div:has(> h2) { display: none; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-show-titles=false][data-rps-show-subtitles=false] .rps-widget-heading:not(:has(select,button,input,[role=status]:not([style*="display:none"]))) { padding: 0; border: 0; }
@@ -312,6 +360,7 @@
 /* In landscape or split-screen, spend the limited height on photographs,
    keeping heading, filter and pagination controls present and reachable. */
 @media (max-height: 480px) {
+  #asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-media { min-height: 64px; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true] .rps-widget-shell { padding-block: 6px; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true] .rps-widget-heading {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
@@ -376,9 +425,11 @@
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true] .rps-widget-toolbar { padding: 0; margin-bottom: 6px; background: transparent; border: 0; }
 }
 @container rps-animals (max-width: 350px) {
-  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-details { min-height: 55px; }
+  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-details { min-height: 0; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-name { font-size: 14px; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-meta { font-size: 11px; }
+  #asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-meta:not(:empty) { min-height: 2.6em; }
+
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true] .rps-widget-heading .rps-widget-subtitle { font-size: 12px !important; }
   #asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-status-text { font-size: 10px; padding: 4px 6px; }
 }
