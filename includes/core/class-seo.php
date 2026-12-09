@@ -403,12 +403,36 @@ final class Plugin_UI_Suite_SEO {
     if ($image) echo '<meta name="twitter:image" content="' . esc_url($image) . '">' . "\n";
   }
 
+  private static $general_application = false;
+
+  public static function is_general_application() {
+    return self::$general_application;
+  }
+
+  public static function general_application_url() {
+    return home_url('/adoption-form/');
+  }
+
   public static function render_general_application() {
-    if (!isset($_GET['rps_general_application']) || $_GET['rps_general_application'] !== '1') return;
+    global $wp, $wp_query;
+    $legacy = isset($_GET['rps_general_application']) && $_GET['rps_general_application'] === '1';
+    $route = isset($wp->request) && trim($wp->request, '/') === 'adoption-form';
+    if (!$legacy && !$route) return;
     $settings = Plugin_UI_Suite_Plugin::get_settings();
     $options = $settings['adoptables'] ?? [];
     $configured = trim((string)($options['apply_form_shortcode'] ?? ''));
     if (empty($options['enable_general_apply']) || $configured === '') return;
+    // Let a real published page with this slug take precedence. For a virtual
+    // page use the parsed WordPress request, including existing rewrite tables.
+    if ($legacy && !$route && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET','HEAD'], true)) {
+      nocache_headers();
+      wp_safe_redirect(self::general_application_url(), 302, 'Rescue Plugin Suite');
+      exit;
+    }
+    if (!$route || !is_404()) return;
+    self::$general_application = true;
+    $wp_query->is_404 = false;
+    add_filter('pre_get_document_title', function() { return 'Adoption form | ' . get_bloginfo('name'); });
     $shortcode = $configured[0] === '[' ? $configured : '[' . $configured . ']';
     Plugin_UI_Suite_Plugin::enqueue_widget_experience_assets();
     $form = do_shortcode($shortcode);
@@ -417,7 +441,11 @@ final class Plugin_UI_Suite_SEO {
     nocache_headers();
     add_filter('wp_robots', function($robots) { $robots['noindex'] = true; return $robots; });
     get_header();
-    echo '<main id="rps-general-application" style="max-width:900px;margin:auto;padding:24px 16px;"><h1>General adoption application</h1><p>You do not need to have chosen a particular animal before applying.</p>';
+    $brand = Plugin_UI_Suite_Plugin::get_adoptables_render_options()['brand_color'] ?? '#401268';
+    $brand = sanitize_hex_color($brand) ?: '#401268';
+    $theme = ($settings['global']['widget_theme'] ?? '') === 'classic' ? 'classic' : 'editorial';
+    echo '<main id="rps-general-application" data-rps-theme="' . esc_attr($theme) . '" style="--asm-brand:' . esc_attr($brand) . ';--rps-banner-ink:' . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($brand)) . ';">';
+    echo '<header class="rps-general-form-heading"><h1>Adoption form</h1><p>You do not need to have chosen a particular animal before applying.</p></header>';
     echo $form; // Output from the administrator-configured shortcode.
     echo '</main>';
     get_footer();

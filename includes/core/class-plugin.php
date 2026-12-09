@@ -347,8 +347,8 @@ final class Plugin_UI_Suite_Plugin {
         'enable_filters' => 1, 'enable_filter_age' => 1, 'enable_filter_sex' => 1, 'enable_filter_breed' => 1, 'enable_exclude_pending_filter' => 1,
         'filter_age_label' => 'Age', 'filter_sex_label' => 'Sex', 'filter_breed_label' => 'Breed', 'filter_exclude_pending_label' => 'Hide animals pending adoption',
         'fallback_description' => 'More information about this animal will be added soon. Please contact the rescue for details.',
-        'detect_bonded_from_description' => 1, 'bonded_label_text' => 'Bonded Pair', 'bonded_label_bg_color' => '#7B27A7', 'bonded_label_text_color' => '#ffffff',
-        'detect_indoor_only_from_description' => 1, 'indoor_only_label_text' => 'Indoor Only', 'indoor_only_label_bg_color' => '#401268', 'indoor_only_label_text_color' => '#ffffff',
+        'detect_bonded_from_description' => 1, 'bonded_label_text' => 'Bonded Pair', 'bonded_label_bg_color' => '#ffbd59', 'bonded_label_text_color' => '#000000',
+        'detect_indoor_only_from_description' => 1, 'indoor_only_label_text' => 'Indoor Only', 'indoor_only_label_bg_color' => '#eadcf1', 'indoor_only_label_text_color' => '#401268',
         'enable_modal_slideshow_controls' => 1,
         'show_card_breed' => 1, 'enable_favourites' => 1, 'favourites_label_text' => 'Favourites', 'show_only_favourites_label' => 'Show favourites only', 'favourite_button_position' => 'top_left',
         'enable_compare_tool' => 1, 'compare_button_text' => 'Compare favourites', 'favourites_modal_title' => 'Saved favourites', 'compare_modal_title' => 'Compare favourites',
@@ -506,6 +506,31 @@ final class Plugin_UI_Suite_Plugin {
       }
       $target = '1.2.2';
     }
+    if (version_compare($target, '1.2.3', '<') && version_compare(self::SCHEMA_VERSION, '1.2.3', '>=')) {
+      $settings = self::get_settings();
+      $a = &$settings['adoptables'];
+      $g = $settings['global'];
+      // Match the previous editorial rendering only for the old default pairs.
+      // All genuinely customised pairs remain untouched.
+      if (($g['widget_theme'] ?? '') !== 'classic') {
+        if (strtolower($a['bonded_label_bg_color']) === '#ec4899' && strtolower($a['bonded_label_text_color']) === '#ffffff') {
+          $a['bonded_label_bg_color'] = self::sanitise_hex($g['widget_accent_color'] ?? '', '#ffbd59');
+          $a['bonded_label_text_color'] = self::contrast_ink($a['bonded_label_bg_color']);
+        }
+        if (strtolower($a['indoor_only_label_bg_color']) === '#0f766e' && strtolower($a['indoor_only_label_text_color']) === '#ffffff') {
+          $hex = ltrim(self::sanitise_hex($g['widget_secondary_color'] ?? '', '#7B27A7'), '#');
+          if (strlen($hex) === 3) $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+          $a['indoor_only_label_bg_color'] = '#' . implode('', array_map(function($channel) {
+            return sprintf('%02x', (int)round(hexdec($channel) * .16 + 255 * .84));
+          }, str_split($hex, 2)));
+          $render = self::get_adoptables_render_options($settings);
+          $a['indoor_only_label_text_color'] = self::sanitise_hex($render['brand_color'] ?? '', '#401268');
+        }
+      }
+      unset($a);
+      update_option(self::OPT_KEY, $settings, false);
+      self::sync_legacy_options($settings);
+    }
     update_option(self::SCHEMA_VERSION_KEY, self::SCHEMA_VERSION, false);
     delete_transient($lock);
   }
@@ -629,11 +654,11 @@ final class Plugin_UI_Suite_Plugin {
   }
 
   /** Presentation flags belong only to outer widgets, never to dialogs. */
-  public static function widget_presentation_attributes() {
+  public static function widget_presentation_attributes($allow_fit = true) {
     $global = self::get_settings()['global'];
     self::enqueue_widget_experience_assets();
     $theme = ($global['widget_theme'] ?? '') === 'classic' ? 'classic' : 'editorial';
-    $fit = !empty($global['widget_fit_screen']);
+    $fit = $allow_fit && !empty($global['widget_fit_screen']);
     $attributes = ['data-rps-ui', 'data-rps-theme="' . $theme . '"', 'data-rps-fit="' . ($fit ? 'true' : 'false') . '"'];
     $attributes[] = 'data-rps-waves="' . (($global['widget_wave_style'] ?? 'minimal') === 'layered' ? 'layered' : 'minimal') . '"';
     // Focusable scroll regions keep every control reachable at high zoom or short viewport heights.
@@ -799,13 +824,24 @@ final class Plugin_UI_Suite_Plugin {
   public static function render_form_shortcode($form_id) {
     $account = function_exists('plugin_asm_account') ? plugin_asm_account() : '';
     $form_id = preg_replace('/[^0-9]/', '', (string)$form_id);
-    if (!$account || !$form_id) return '<section ' . self::widget_presentation_attributes() . ' class="rescue-suite-form-wrap rps-widget" aria-label="Online application form"><p>This form is temporarily unavailable. Please contact the rescue for help.</p></section>';
+    if (!$account || !$form_id) return '<section ' . self::widget_presentation_attributes(false) . ' class="rescue-suite-form-wrap rps-widget" aria-label="Online application form"><p>This form is temporarily unavailable. Please contact the rescue for help.</p></section>';
     $script_url = function_exists('plugin_asm_online_form_url') ? esc_url(plugin_asm_online_form_url($form_id)) : '';
     $form_tag = array_search($form_id, self::get_forms(), true);
     $title = $form_tag ? ucwords(str_replace(['_', '-'], ' ', $form_tag)) : 'Online application form';
     $title_id = wp_unique_id('rps-form-title-');
+    $general = class_exists('Plugin_UI_Suite_SEO') && Plugin_UI_Suite_SEO::is_general_application();
+    $brand = self::sanitise_hex(self::get_adoptables_render_options()['brand_color'] ?? '', '#401268');
     ob_start(); ?>
-    <section <?php echo self::widget_presentation_attributes(); ?> class="rescue-suite-form-wrap rps-widget" aria-labelledby="<?php echo esc_attr($title_id); ?>"><header class="rps-form-heading"><p class="rps-eyebrow rps-widget-title">Your next step</p><h2 class="rps-widget-title" id="<?php echo esc_attr($title_id); ?>"><?php echo esc_html($title); ?></h2><p class="rps-widget-subtitle">Complete the form below to get in touch with the rescue.</p></header><noscript><p>This application form requires JavaScript. Please contact the rescue if you need help applying.</p></noscript><div id="asm3-onlineform" aria-live="polite"></div><script type="text/javascript" src="<?php echo esc_url($script_url); ?>"></script></section>
+    <section <?php echo self::widget_presentation_attributes(false); ?> class="rescue-suite-form-wrap rps-widget" <?php if ($general) : ?>aria-label="<?php echo esc_attr($title); ?>"<?php else : ?>aria-labelledby="<?php echo esc_attr($title_id); ?>"<?php endif; ?> style="--asm-brand:<?php echo esc_attr($brand); ?>;--rps-banner-ink:<?php echo esc_attr(self::contrast_ink($brand)); ?>;">
+      <?php if (!$general) : ?>
+      <header class="rps-form-heading rps-widget-heading">
+        <h2 class="rps-widget-title" id="<?php echo esc_attr($title_id); ?>"><?php echo esc_html($title); ?></h2>
+        <p class="rps-widget-subtitle">Complete the form below to get in touch with the rescue.</p>
+      </header>
+      <?php endif; ?>
+      <noscript><p>This application form requires JavaScript. Please contact the rescue if you need help applying.</p></noscript>
+      <div id="asm3-onlineform" aria-live="polite"></div><script type="text/javascript" src="<?php echo esc_url($script_url); ?>"></script>
+    </section>
     <?php return ob_get_clean();
   }
 

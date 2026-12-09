@@ -1,5 +1,8 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.4
+Stable tag: 15.3.5
+
+15.3.5
+- Clean adoption form URL and consistent form header; centre featured widgets; persist editorial badge colours as configurable settings.
 
 15.3.4
 - Retain measured gallery row heights after pagination and filtering.

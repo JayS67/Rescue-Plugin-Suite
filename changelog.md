@@ -1,3 +1,9 @@
+## 15.3.5
+
+- Serve general adoption applications at `/adoption-form/` and redirect legacy links.
+- Consistent single form header and centred featured widgets.
+- Persist editorial default badge colours, preserve custom colours and remove CSS overrides.
+
 ## 15.3.4
 
 - Preserve measured gallery row heights, including empty results after filtering.

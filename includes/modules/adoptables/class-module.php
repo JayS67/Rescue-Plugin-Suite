@@ -1241,7 +1241,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       <?php endif; ?>
 
       <?php if (!empty($o['enable_general_apply']) && $apply_shortcode_value !== '') : ?>
-        <a class="rps-general-apply inline-flex items-center justify-center px-3 h-10 rounded-xl border-2 text-sm font-semibold" href="<?php echo esc_url(add_query_arg('rps_general_application','1',home_url('/'))); ?>" style="background:var(--asm-brand);border-color:var(--asm-brand);color:#fff;"><?php echo esc_html($o['general_apply_button_text'] ?: 'Apply to adopt'); ?></a>
+        <a class="rps-general-apply inline-flex items-center justify-center px-3 h-10 rounded-xl border-2 text-sm font-semibold" href="<?php echo esc_url(Plugin_UI_Suite_SEO::general_application_url()); ?>" style="background:var(--asm-brand);border-color:var(--asm-brand);color:#fff;"><?php echo esc_html($o['general_apply_button_text'] ?: 'Apply to adopt'); ?></a>
       <?php endif; ?>
       <button id="asm-open-filters" type="button" class="inline-flex items-center gap-2 px-4 h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_filters']) ? ' hidden' : ''; ?>" style="border-color:var(--asm-brand); color:var(--asm-brand);">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
@@ -1429,8 +1429,8 @@ final class Plugin_Adoptables_UI_Shortcode {
                   <span id="asm-badge-time"
                         class="px-3 py-1 rounded-full font-bold bg-gray-100 text-sm lg:text-base"
                         style="color:#334155;">—</span>
-                  <span id="asm-badge-bonded" data-rps-default-badge="<?php echo strtolower((string)$o['bonded_label_bg_color']) === '#ec4899' && strtolower((string)$o['bonded_label_text_color']) === '#ffffff' ? 'true' : 'false'; ?>" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['bonded_label_bg_color'] ?? '#ec4899'); ?>;color:<?php echo esc_attr($o['bonded_label_text_color'] ?? '#ffffff'); ?>;"><?php echo esc_html($o['bonded_label_text'] ?? 'Bonded Pair'); ?></span>
-                  <span id="asm-badge-indoor" data-rps-default-badge="<?php echo strtolower((string)$o['indoor_only_label_bg_color']) === '#0f766e' && strtolower((string)$o['indoor_only_label_text_color']) === '#ffffff' ? 'true' : 'false'; ?>" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['indoor_only_label_bg_color'] ?? '#0f766e'); ?>;color:<?php echo esc_attr($o['indoor_only_label_text_color'] ?? '#ffffff'); ?>;"><?php echo esc_html($o['indoor_only_label_text'] ?? 'Indoor Only'); ?></span>
+                  <span id="asm-badge-bonded" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['bonded_label_bg_color'] ?? '#ffbd59'); ?>;color:<?php echo esc_attr($o['bonded_label_text_color'] ?? '#000000'); ?>;"><?php echo esc_html($o['bonded_label_text'] ?? 'Bonded Pair'); ?></span>
+                  <span id="asm-badge-indoor" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['indoor_only_label_bg_color'] ?? '#eadcf1'); ?>;color:<?php echo esc_attr($o['indoor_only_label_text_color'] ?? '#401268'); ?>;"><?php echo esc_html($o['indoor_only_label_text'] ?? 'Indoor Only'); ?></span>
                 </div>
 
                 <div id="asm-modal-info-cards" class="grid grid-cols-2 gap-3" data-layout-role="info_cards">
