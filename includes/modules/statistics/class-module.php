@@ -831,6 +831,7 @@ add_shortcode('stats', function () {
     // NEW: paw + brand var used by the SVG fill
     "--plugin-paw-opacity: " . esc_attr((string)($opts['paw_opacity'] ?? 0.08)),
     "--asm-brand: " . esc_attr($opts['brand_color']),
+      "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($opts['brand_color'])),
   ];
   $vars_css = implode('; ', $vars) . ';';
 

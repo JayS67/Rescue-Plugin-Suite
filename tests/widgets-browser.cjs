@@ -58,7 +58,7 @@ const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" vi
           assert(visibleCards, 'Impact cards must remain visible with reduced motion');
         }
         if (url === '/widget-review/') {
-          await page.waitForFunction(() => [...document.querySelectorAll('[id$="-asm-featured-name"]')].every(el => !el.textContent.includes('Loading')));
+          await page.waitForFunction(() => [...document.querySelectorAll('.rps-featured-status')].every(el => (el.hidden || !el.textContent.includes('Loading'))));
           for (const quiz of await page.locator('.asm-adoption-quiz-widget').all()) {
             await quiz.locator('[id$="-asm-quiz-run"]').click();
             await quiz.locator('.rps-match-card').first().waitFor();

@@ -10,12 +10,14 @@
     const storageKey = 'rps-animal-view:' + location.pathname + ':' + root.id;
     function apply(view, save) {
       if (view !== 'grid' && view !== 'list') return;
+      const changed = root.dataset.rpsView !== view;
       root.dataset.rpsView = view;
       buttons.forEach(button => {
         button.setAttribute('aria-pressed', button.dataset.rpsSelectView === view ? 'true' : 'false');
         button.setAttribute('aria-controls', grid.id);
       });
-      // A view change rearranges the current results without changing filters or page.
+      // Compact galleries repaginate when the visitor switches layouts.
+      if (changed) root.dispatchEvent(new CustomEvent('rps:view-change'));
       if (save) { try { sessionStorage.setItem(storageKey, view); } catch (ignored) {} }
     }
     let saved;

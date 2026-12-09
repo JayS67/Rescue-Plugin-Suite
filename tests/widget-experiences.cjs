@@ -19,7 +19,7 @@ const animals = [{ANIMALID:42,ANIMALNAME:'Mittens',ANIMALAGE:'2 years',SEXNAME:'
       await page.setViewportSize({width,height:1100});
       await page.goto(base+'/widget-review/');
       for(const selector of selectors) await page.locator(selector).first().waitFor();
-      await page.waitForFunction(()=>[...document.querySelectorAll('[id$="-asm-featured-name"]')].every(el=>el.textContent!=='Loading…'));
+      await page.waitForFunction(()=>[...document.querySelectorAll('.rps-featured-status')].every(el=>el.hidden || !el.textContent.includes('Loading')));
       if(process.env.RPS_EXPERIENCE_INJECT==='1') await page.addStyleTag({path:path.join(__dirname,'../assets/css/widget-experiences.css')});
       else assert(await page.locator('link[href*="widget-experiences.css"]').count(),'The experience stylesheet is enqueued');
       await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});

@@ -1,0 +1,144 @@
+(function () {
+  'use strict';
+
+  const animalId = animal => String(animal.ID ?? animal.ANIMALID ?? animal.AnimalID ?? animal.animalid ?? '').trim();
+  const isCat = animal => Number(animal.SPECIESID ?? animal.SpeciesID ?? 0) === 2 || /\bcat(s)?\b/i.test(String(animal.SPECIESNAME ?? animal.SpeciesName ?? ''));
+  const nameOf = animal => String(animal.ANIMALNAME ?? animal.AnimalName ?? 'Animal').trim() || 'Animal';
+  const slugPart = value => String(value || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  function modalSlug(animal) {
+    return [slugPart(animal.ANIMALNAME ?? animal.AnimalName ?? ''), slugPart(animal.CODE ?? animal.SHELTERCODE ?? animal.ShelterCode)].filter(Boolean).join('-') || animalId(animal);
+  }
+
+  // Only choose currently available, unique animals. Manual selections keep administrator order.
+  function selectAnimals(data, config, random = Math.random) {
+    const unique = new Map();
+    for (const animal of Array.isArray(data) ? data : []) {
+      if (!animal || typeof animal !== 'object' || !animalId(animal) || (config.catsOnly && !isCat(animal))) continue;
+      if (!unique.has(animalId(animal))) unique.set(animalId(animal), animal);
+    }
+    const animals = Array.from(unique.values());
+    if (config.mode === 'manual') {
+      const ids = [...new Set(String(config.ids || '').split(',').filter(Boolean))].slice(0, 12);
+      return ids.map(id => unique.get(id)).filter(Boolean);
+    }
+    const count = Math.max(1, Math.min(12, Math.floor(Number(config.count) || 1)));
+    if (config.mode === 'newest') {
+      const days = animal => {
+        const v = animal.DAYSONSHELTER ?? animal.DaysOnShelter;
+        return v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : Infinity;
+      };
+      animals.sort((a, b) => days(a) - days(b));
+    } else {
+      for (let i = animals.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [animals[i], animals[j]] = [animals[j], animals[i]];
+      }
+    }
+    return animals.slice(0, count);
+  }
+
+  function init(root) {
+    let config;
+    try { config = JSON.parse(root.dataset.rpsFeatured); } catch (_) { return; }
+    if (root.dataset.featuredReady) return;
+    root.dataset.featuredReady = 'true';
+    const track = root.querySelector('.rps-featured-track');
+    const status = root.querySelector('.rps-featured-status');
+    const nav = root.querySelector('.rps-featured-navigation');
+    const prev = root.querySelector('[data-featured-prev]');
+    const next = root.querySelector('[data-featured-next]');
+    const page = root.querySelector('[data-featured-page]');
+    if (!track || !status || !nav || !prev || !next || !page) return;
+
+    function make(tag, className, text) {
+      const node = document.createElement(tag);
+      node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+    function makeCard(animal) {
+      const name = nameOf(animal);
+      const card = make('article', 'rps-featured-card');
+      const media = make('div', 'rps-featured-media');
+      const photo = make('img', '');
+      const imageUrl = new URL(config.imageEndpoint, location.href);
+      imageUrl.searchParams.set('animalid', animalId(animal));
+      imageUrl.searchParams.set('seq', '1');
+      photo.src = imageUrl.href;
+      photo.alt = name;
+      photo.loading = 'lazy';
+      photo.decoding = 'async';
+      media.append(photo);
+      const content = make('div', 'rps-featured-content');
+      const title = make('h3', 'rps-featured-name', name);
+      const meta = [animal.SEXNAME ?? animal.SexName ?? animal.SEX, animal.ANIMALAGE ?? animal.AnimalAge, animal.BREEDNAME ?? animal.BreedName ?? animal.BREEDNAME1].map(v => String(v ?? '').trim()).filter(Boolean).join(' • ');
+      content.append(title);
+      if (meta) content.append(make('p', 'rps-featured-meta', meta));
+      // Do not produce a link back to a homepage with no animal directory.
+      if (config.pageUrl) {
+        const link = make('a', 'rps-featured-link', config.button);
+        const href = new URL(config.pageUrl, location.href);
+        href.searchParams.set('cat', modalSlug(animal));
+        link.href = href.href;
+        link.setAttribute('aria-label', config.button + ': ' + name);
+        link.addEventListener('click', () => {
+          const body = new URLSearchParams({ action: 'plugin_suite_track', event: 'featured_widget_click', nonce: config.nonce });
+          fetch(config.trackUrl, { method: 'POST', credentials: 'same-origin', body, keepalive: true }).catch(() => {});
+        });
+        content.append(link);
+      }
+      card.append(media, content);
+      return card;
+    }
+
+    function updateNav() {
+      const cards = Array.from(track.children);
+      const overflow = track.scrollWidth > track.clientWidth + 2;
+      nav.hidden = !overflow;
+      if (!overflow) return;
+      const bounds = track.getBoundingClientRect();
+      const visible = cards.map((card, index) => ({ index, bounds: card.getBoundingClientRect() }))
+        .filter(item => item.bounds.right > bounds.left + 2 && item.bounds.left < bounds.right - 2);
+      prev.disabled = track.scrollLeft <= 2;
+      next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+      if (visible.length) {
+        const first = visible[0].index + 1;
+        const last = visible[visible.length - 1].index + 1;
+        const message = first === last ? first + ' of ' + cards.length : first + '–' + last + ' of ' + cards.length;
+        if (page.textContent !== message) page.textContent = message;
+      }
+    }
+    function move(direction) {
+      const card = track.querySelector('.rps-featured-card');
+      if (!card) return;
+      const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+      const step = card.getBoundingClientRect().width + gap;
+      const visible = Math.max(1, Math.floor((track.clientWidth + gap + 2) / step));
+      track.scrollBy({ left: direction * step * visible, behavior: 'auto' });
+    }
+    prev.addEventListener('click', () => move(-1));
+    next.addEventListener('click', () => move(1));
+    track.addEventListener('scroll', updateNav, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateNav).observe(track);
+    else window.addEventListener('resize', updateNav, { passive: true });
+
+    fetch(config.endpoint, { credentials: 'same-origin' }).then(response => {
+      if (!response.ok) throw new Error('Animal feed unavailable');
+      return response.json();
+    }).then(data => {
+      const animals = selectAnimals(data, config);
+      if (!animals.length) { status.textContent = 'No featured animals are currently available.'; return; }
+      root.dataset.featuredSingle = animals.length === 1 ? 'true' : 'false';
+      track.replaceChildren(...animals.map(makeCard));
+      status.hidden = true;
+      requestAnimationFrame(updateNav);
+    }).catch(() => { status.textContent = 'Featured animals are temporarily unavailable. Please try again later.'; });
+  }
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = { selectAnimals, modalSlug };
+  if (typeof document !== 'undefined') {
+    const start = () => document.querySelectorAll('[data-rps-featured]').forEach(init);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  }
+})();

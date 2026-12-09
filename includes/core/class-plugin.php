@@ -173,7 +173,7 @@ final class Plugin_UI_Suite_Plugin {
       'proxy'=>['name'=>'Developer Tools','description'=>'Developer-only proxy, registry and diagnostics tools.','icon'=>'admin-tools','flags'=>['hidden'=>!Plugin_UI_Suite_Registry::developer_mode_enabled()]],
       'adoptables'=>['name'=>'Adoptables','description'=>'Public adoptable animal widget and layout settings.','icon'=>'pets'],
       'adopted'=>['name'=>'Adopted','description'=>'Adopted animal UI and layout settings.','icon'=>'heart'],
-      'featured'=>['name'=>'Featured Animal','description'=>'Single featured animal embed for homepages and campaign pages.','icon'=>'star-filled'],
+      'featured'=>['name'=>'Featured Animal','description'=>'One or more featured animals for homepages and campaign pages.','icon'=>'star-filled'],
       'diagnostics'=>['name'=>'Diagnostics','description'=>'Plugin health centre, support information and environment checks.','icon'=>'sos'],
       'stats'=>['name'=>'Statistics','description'=>'Impact statistics display settings.','icon'=>'chart-bar'],
       'forms'=>['name'=>'Forms','description'=>'Application and enquiry form routing.','icon'=>'feedback'],
@@ -247,6 +247,11 @@ final class Plugin_UI_Suite_Plugin {
         'brand_color' => '#401268',
         'background_color' => '#fcf5fd',
         'widget_transparent_background' => 0,
+        'widget_theme' => 'editorial',
+        'widget_accent_color' => '#ffbd59',
+        'widget_secondary_color' => '#7B27A7',
+        'widget_heading_font' => 'Fraunces, Georgia, serif',
+        'widget_fit_screen' => 1,
         'widget_show_titles' => 1,
         'widget_show_subtitles' => 1,
         'widget_show_footers' => 1,
@@ -340,8 +345,8 @@ final class Plugin_UI_Suite_Plugin {
         'enable_filters' => 1, 'enable_filter_age' => 1, 'enable_filter_sex' => 1, 'enable_filter_breed' => 1, 'enable_exclude_pending_filter' => 1,
         'filter_age_label' => 'Age', 'filter_sex_label' => 'Sex', 'filter_breed_label' => 'Breed', 'filter_exclude_pending_label' => 'Hide animals pending adoption',
         'fallback_description' => 'More information about this animal will be added soon. Please contact the rescue for details.',
-        'detect_bonded_from_description' => 1, 'bonded_label_text' => 'Bonded Pair', 'bonded_label_bg_color' => '#ec4899', 'bonded_label_text_color' => '#ffffff',
-        'detect_indoor_only_from_description' => 1, 'indoor_only_label_text' => 'Indoor Only', 'indoor_only_label_bg_color' => '#0f766e', 'indoor_only_label_text_color' => '#ffffff',
+        'detect_bonded_from_description' => 1, 'bonded_label_text' => 'Bonded Pair', 'bonded_label_bg_color' => '#7B27A7', 'bonded_label_text_color' => '#ffffff',
+        'detect_indoor_only_from_description' => 1, 'indoor_only_label_text' => 'Indoor Only', 'indoor_only_label_bg_color' => '#401268', 'indoor_only_label_text_color' => '#ffffff',
         'enable_modal_slideshow_controls' => 1,
         'enable_favourites' => 1, 'favourites_label_text' => 'Favourites', 'show_only_favourites_label' => 'Show favourites only', 'favourite_button_position' => 'top_left',
         'enable_compare_tool' => 1, 'compare_button_text' => 'Compare favourites', 'favourites_modal_title' => 'Saved favourites', 'compare_modal_title' => 'Compare favourites',
@@ -408,8 +413,10 @@ final class Plugin_UI_Suite_Plugin {
         'enabled' => 1,
         'mode' => 'random',
         'manual_id' => '',
+        'manual_ids' => '',
+        'count' => 1,
         'title_text' => 'Featured animal',
-        'subtitle_text' => 'Meet one of the animals looking for a home',
+        'subtitle_text' => 'Meet the animals looking for a home',
         'button_text' => 'View animal',
         'layout_order' => "image\ntitle\nmeta\nbutton",
       ],
@@ -554,7 +561,7 @@ final class Plugin_UI_Suite_Plugin {
     }
     if (!isset($saved['stats']['layout_preset']) && isset($saved['stats']['layout_mode'])) $settings['stats']['layout_preset'] = ($settings['stats']['layout_mode'] ?? '') === 'one_row' ? 'compact' : 'tiles';
     if (isset($saved['widgets']) && is_array($saved['widgets'])) {
-      $settings['featured'] = self::featured_settings(['featured'=>$settings['featured'] ?? [], 'widgets'=>$saved['widgets']]);
+      $settings['featured'] = self::featured_settings(['featured'=>$saved['featured'] ?? [], 'widgets'=>$saved['widgets']]);
     }
     return $settings;
   }
@@ -622,11 +629,43 @@ final class Plugin_UI_Suite_Plugin {
   /** Presentation flags belong only to outer widgets, never to dialogs. */
   public static function widget_presentation_attributes() {
     $global = self::get_settings()['global'];
-    $attributes = ['data-rps-ui'];
+    self::enqueue_widget_experience_assets();
+    $theme = ($global['widget_theme'] ?? '') === 'classic' ? 'classic' : 'editorial';
+    $fit = !empty($global['widget_fit_screen']);
+    $attributes = ['data-rps-ui', 'data-rps-theme="' . $theme . '"', 'data-rps-fit="' . ($fit ? 'true' : 'false') . '"'];
+    // Focusable scroll regions keep every control reachable at high zoom or short viewport heights.
+    if ($fit) $attributes[] = 'tabindex="0"';
     foreach (['transparent'=>'widget_transparent_background', 'show-titles'=>'widget_show_titles', 'show-subtitles'=>'widget_show_subtitles', 'show-footers'=>'widget_show_footers'] as $attribute => $key) {
       $attributes[] = 'data-rps-' . $attribute . '="' . (!empty($global[$key]) ? 'true' : 'false') . '"';
     }
     return implode(' ', $attributes);
+  }
+
+  public static function contrast_ink($hex) {
+    $hex = ltrim(self::sanitise_hex($hex, '#401268'), '#');
+    if (strlen($hex) === 3) $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+    $channels = array_map(function($part) {
+      $value = hexdec($part) / 255;
+      return $value <= 0.04045 ? $value / 12.92 : pow(($value + 0.055) / 1.055, 2.4);
+    }, str_split($hex, 2));
+    $luminance = 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
+    return $luminance > 0.179 ? '#000000' : '#ffffff';
+  }
+
+  public static function enqueue_widget_experience_assets() {
+    wp_enqueue_style('rescue-plugin-suite-utilities', PLUGIN_SUITE_URL . 'assets/css/utilities.css', [], PLUGIN_SUITE_VERSION);
+    wp_enqueue_style('rescue-plugin-suite-frontend', PLUGIN_SUITE_URL . 'assets/css/frontend.css', ['rescue-plugin-suite-utilities'], PLUGIN_SUITE_VERSION);
+    wp_enqueue_style('rescue-plugin-suite-widget-experiences', PLUGIN_SUITE_URL . 'assets/css/widget-experiences.css', ['rescue-plugin-suite-frontend'], PLUGIN_SUITE_VERSION);
+    wp_enqueue_style('rescue-plugin-suite-brand', PLUGIN_SUITE_URL . 'assets/css/brand.css', ['rescue-plugin-suite-widget-experiences'], PLUGIN_SUITE_VERSION);
+    static $configured = false;
+    if (!$configured) {
+      $g = self::get_settings()['global'];
+      $accent = self::sanitise_hex($g['widget_accent_color'] ?? '', '#ffbd59');
+      $secondary = self::sanitise_hex($g['widget_secondary_color'] ?? '', '#7B27A7');
+      $font = preg_replace('/[^a-zA-Z0-9 ,\-]/', '', (string)($g['widget_heading_font'] ?? '')) ?: 'Fraunces, Georgia, serif';
+      wp_add_inline_style('rescue-plugin-suite-brand', '[data-rps-theme=editorial]{--rps-decoration:' . $accent . ';--rps-decoration-ink:' . self::contrast_ink($accent) . ';--rps-secondary:' . $secondary . ';--rps-heading-font:' . $font . ';}');
+      $configured = true;
+    }
   }
 
   public static function enqueue_widget_layout_assets() {
@@ -668,9 +707,7 @@ final class Plugin_UI_Suite_Plugin {
       }
       if (!$has_suite) return;
     }
-    wp_enqueue_style('rescue-plugin-suite-utilities', PLUGIN_SUITE_URL . 'assets/css/utilities.css', [], PLUGIN_SUITE_VERSION);
-    wp_enqueue_style('rescue-plugin-suite-frontend', PLUGIN_SUITE_URL . 'assets/css/frontend.css', ['rescue-plugin-suite-utilities'], PLUGIN_SUITE_VERSION);
-    wp_enqueue_style('rescue-plugin-suite-widget-experiences', PLUGIN_SUITE_URL . 'assets/css/widget-experiences.css', ['rescue-plugin-suite-frontend'], PLUGIN_SUITE_VERSION);
+    self::enqueue_widget_experience_assets();
     // Load layout rules in the head so server-rendered cards never flash as oversized images.
     if (!$profile && isset($post)) {
       $content = (string)$post->post_content;
@@ -878,57 +915,43 @@ final class Plugin_UI_Suite_Plugin {
     $settings = self::get_settings();
     $w = self::featured_settings($settings);
     if (empty($w['enabled'])) return '';
-    $mode = $w['mode'] ?? 'random';
-    $manual = preg_replace('/\D+/', '', (string)($w['manual_id'] ?? ''));
-    $title = $w['title_text'] ?? 'Featured animal';
-    $subtitle = $w['subtitle_text'] ?? 'Meet one of the animals looking for a home';
-    $button = $w['button_text'] ?? 'View animal';
-    $adoptables_page_url = esc_url_raw($settings['global']['adoptables_page_url'] ?? '');
+    $atts = is_array($atts) ? $atts : [];
+    $mode = in_array($w['mode'], ['random','newest','manual'], true) ? $w['mode'] : 'random';
+    $ids = self::normalise_featured_ids($w['manual_ids']);
+    if (isset($atts['ids'])) { $mode = 'manual'; $ids = self::normalise_featured_ids($atts['ids']); }
+    $count = max(1, min(12, (int)($atts['count'] ?? $w['count'])));
+    $title = $w['title_text'];
+    $multiple = $mode === 'manual' ? strpos($ids, ',') !== false : $count > 1;
+    if ($title === 'Featured animal' && $multiple) $title = 'Featured animals';
+    $subtitle = $w['subtitle_text'];
+    if ($subtitle === 'Meet one of the animals looking for a home' && $multiple) $subtitle = 'Meet the animals looking for a home';
+    $options = self::get_adoptables_render_options($settings);
+    $brand = self::sanitise_hex($options['brand_color'] ?? '', '#401268');
+    $bg = self::sanitise_hex($options['background_color'] ?? '', '#fcf5fd');
+    $adoptables_page_url = class_exists('Plugin_Adopted_UI_Shortcode') ? Plugin_Adopted_UI_Shortcode::resolve_adoptables_page_url([], $settings) : esc_url_raw($settings['global']['adoptables_page_url'] ?? '');
+    $config = [
+      'mode'=>$mode, 'ids'=>$ids, 'count'=>$count, 'catsOnly'=>!empty($options['cats_only']),
+      'endpoint'=>rest_url('plugin/v1/adoptables'), 'imageEndpoint'=>rest_url('plugin/v1/animal-image'),
+      'pageUrl'=>$adoptables_page_url, 'button'=>$w['button_text'],
+      'trackUrl'=>admin_url('admin-ajax.php'), 'nonce'=>wp_create_nonce('plugin_suite_track'),
+    ];
+    wp_enqueue_script('rescue-plugin-suite-featured', PLUGIN_SUITE_URL . 'assets/js/featured.js', [], PLUGIN_SUITE_VERSION, true);
     $instance = wp_unique_id('rps-featured-');
     ob_start(); ?>
-    <section <?php echo self::widget_presentation_attributes(); ?> id="<?php echo esc_attr($instance); ?>" class="rps-widget asm-featured-animal-widget" aria-labelledby="<?php echo esc_attr($instance); ?>-asm-featured-title" style="--asm-featured-brand:<?php echo esc_attr($settings['adoptables']['brand_color'] ?? '#401268'); ?>; --asm-featured-bg:<?php echo esc_attr($settings['adoptables']['background_color'] ?? '#fcf5fd'); ?>; background:var(--asm-featured-bg); border:2px solid var(--asm-featured-brand); border-radius:24px; padding:20px;">
-      <div class="rps-featured-layout">
-        <div class="rps-featured-media"><div style="aspect-ratio:1/1;background:#f3f4f6;border-radius:20px;overflow:hidden;"><img id="<?php echo esc_attr($instance); ?>-asm-featured-image" src="" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" /></div></div>
-        <div class="rps-featured-content">
-          <div class="rps-eyebrow rps-widget-title">Featured</div>
-          <h2 class="rps-widget-title" id="<?php echo esc_attr($instance); ?>-asm-featured-title" style="margin:.35rem 0 0;font-size:2rem;line-height:1.15;color:var(--asm-featured-brand);"><?php echo esc_html($title); ?></h2>
-          <p class="rps-widget-subtitle" style="margin:.4rem 0 1rem;color:#475569;"><?php echo esc_html($subtitle); ?></p>
-          <div id="<?php echo esc_attr($instance); ?>-asm-featured-name" style="font-size:1.5rem;font-weight:800;color:#111827;">Loading…</div>
-          <div id="<?php echo esc_attr($instance); ?>-asm-featured-meta" style="margin:.4rem 0 1rem;color:#4b5563;">Please wait</div>
-          <a id="<?php echo esc_attr($instance); ?>-asm-featured-link" href="#" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:999px;background:var(--asm-featured-brand);color:#fff;text-decoration:none;font-weight:700;"><?php echo esc_html($button); ?></a>
-        </div>
+    <section <?php echo self::widget_presentation_attributes(); ?> id="<?php echo esc_attr($instance); ?>" class="rps-widget asm-featured-animal-widget" aria-labelledby="<?php echo esc_attr($instance); ?>-asm-featured-title" data-rps-featured="<?php echo esc_attr(wp_json_encode($config)); ?>" style="--asm-featured-brand:<?php echo esc_attr($brand); ?>;--asm-featured-bg:<?php echo esc_attr($bg); ?>;--asm-featured-ink:<?php echo esc_attr(self::contrast_ink($brand)); ?>;background:var(--asm-featured-bg);">
+      <header class="rps-featured-heading">
+        <h2 class="rps-widget-title" id="<?php echo esc_attr($instance); ?>-asm-featured-title"><?php echo esc_html($title); ?></h2>
+        <p class="rps-widget-subtitle"><?php echo esc_html($subtitle); ?></p>
+      </header>
+      <div class="rps-featured-track" id="<?php echo esc_attr($instance); ?>-animals" aria-label="Featured animals" role="region" tabindex="0"></div>
+      <p class="rps-featured-status" role="status">Loading featured animals…</p>
+      <div class="rps-featured-navigation" hidden>
+        <button type="button" data-featured-prev aria-label="Previous featured animals" aria-controls="<?php echo esc_attr($instance); ?>-animals">←</button>
+        <span data-featured-page aria-live="polite"></span>
+        <button type="button" data-featured-next aria-label="Next featured animals" aria-controls="<?php echo esc_attr($instance); ?>-animals">→</button>
       </div>
+      <noscript><p>Enable JavaScript to browse featured animals.</p></noscript>
     </section>
-    <script>(function(){
-      const root=document.getElementById(<?php echo wp_json_encode($instance); ?>); if(!root) return;
-      const endpoint=<?php echo wp_json_encode(rest_url('plugin/v1/adoptables')); ?>;
-      const adoptablesPageUrl=<?php echo wp_json_encode($adoptables_page_url); ?>;
-      function slugifyPart(value){ return String(value || '').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').replace(/-{2,}/g,'-'); }
-      function animalModalSlug(animal){ const id=String(animal.ID ?? animal.ANIMALID ?? animal.AnimalID ?? '').replace(/\D+/g,''); const name=slugifyPart(animal.ANIMALNAME ?? animal.AnimalName ?? ''); const code=slugifyPart(animal.CODE ?? animal.SHELTERCODE ?? animal.ShelterCode ?? ''); return [name, code].filter(Boolean).join('-') || id; }
-      function modalDeepLink(base,param,value){ const href=base || window.location.href; try { const url=new URL(href, window.location.origin); url.searchParams.set(param, value); return url.toString(); } catch(e) { const sep=String(href).includes('?') ? '&' : '?'; return String(href) + sep + encodeURIComponent(param) + '=' + encodeURIComponent(value); } }
-      fetch(endpoint,{credentials:'same-origin'}).then(r=>r.json()).then(data=>{
-        if(!Array.isArray(data)||!data.length) throw new Error('No animals');
-        let animals=data.filter(a=>Number(a.SPECIESID ?? a.SpeciesID ?? 0)===2 || String(a.SPECIESNAME ?? a.SpeciesName ?? '').toLowerCase().includes('cat'));
-        const mode=<?php echo wp_json_encode($mode); ?>;
-        const manual=<?php echo wp_json_encode($manual); ?>;
-        let animal=null;
-        if(mode==='manual' && manual) animal=animals.find(a=>String(a.ID ?? a.ANIMALID ?? a.AnimalID ?? '')===String(manual));
-        if(!animal && mode==='newest'){ animals.sort((a,b)=>Number(a.DAYSONSHELTER ?? a.DaysOnShelter ?? 0)-Number(b.DAYSONSHELTER ?? b.DaysOnShelter ?? 0)); animal=animals[0]; }
-        if(!animal){ animal=animals[Math.floor(Math.random()*animals.length)]; }
-        if(!animal) throw new Error('No animal');
-        const id=String(animal.ID ?? animal.ANIMALID ?? animal.AnimalID ?? '');
-        const name=String(animal.ANIMALNAME ?? animal.AnimalName ?? 'Animal');
-        const age=String(animal.ANIMALAGE ?? animal.AnimalAge ?? '');
-        const sex=String(animal.SEXNAME ?? animal.SexName ?? animal.SEX ?? '');
-        const breed=String(animal.BREEDNAME ?? animal.BreedName ?? animal.BREEDNAME1 ?? '');
-        const img=<?php echo wp_json_encode(rest_url('plugin/v1/animal-image')); ?> + '?animalid=' + encodeURIComponent(id) + '&seq=1';
-        root.querySelector('#<?php echo esc_attr($instance); ?>-asm-featured-image').src=img;
-        root.querySelector('#<?php echo esc_attr($instance); ?>-asm-featured-image').alt=name;
-        root.querySelector('#<?php echo esc_attr($instance); ?>-asm-featured-name').textContent=name;
-        root.querySelector('#<?php echo esc_attr($instance); ?>-asm-featured-meta').textContent=[sex, age, breed].filter(Boolean).join(' • ');
-        root.querySelector('#<?php echo esc_attr($instance); ?>-asm-featured-link').href=modalDeepLink(adoptablesPageUrl,'cat',animalModalSlug(animal)); const fl=root.querySelector('#<?php echo esc_attr($instance); ?>-asm-featured-link'); if(fl && !fl.dataset.bound){ fl.dataset.bound='1'; fl.addEventListener('click',()=>{ const body=new URLSearchParams(); body.set('action','plugin_suite_track'); body.set('event','featured_widget_click'); body.set('nonce',<?php echo wp_json_encode(wp_create_nonce('plugin_suite_track')); ?>); fetch(<?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:body.toString()}); }); }
-      }).catch(err=>{ root.querySelector('#<?php echo esc_attr($instance); ?>-asm-featured-name').textContent='No featured animal available'; root.querySelector('#<?php echo esc_attr($instance); ?>-asm-featured-meta').textContent=''; root.querySelector('#<?php echo esc_attr($instance); ?>-asm-featured-link').style.display='none'; });
-    })();</script>
     <?php return ob_get_clean();
   }
 
@@ -1147,9 +1170,13 @@ final class Plugin_UI_Suite_Plugin {
     if ($active_tab === 'global') {
       $g = $input['global'] ?? [];
       $style_behavior = $g['style_behavior'] ?? ($clean['global']['style_behavior'] ?? $defaults['global']['style_behavior']);
-      foreach (['widget_transparent_background','widget_show_titles','widget_show_subtitles','widget_show_footers'] as $key) {
+      foreach (['widget_transparent_background','widget_show_titles','widget_show_subtitles','widget_show_footers','widget_fit_screen'] as $key) {
         if (array_key_exists($key, $g)) $clean['global'][$key] = empty($g[$key]) ? 0 : 1;
       }
+      $theme = $g['widget_theme'] ?? $clean['global']['widget_theme'];
+      $clean['global']['widget_theme'] = in_array($theme, ['editorial','classic'], true) ? $theme : 'editorial';
+      foreach (['widget_accent_color','widget_secondary_color'] as $key) $clean['global'][$key] = self::sanitise_hex($g[$key] ?? '', $clean['global'][$key]);
+      $clean['global']['widget_heading_font'] = preg_replace('/[^a-zA-Z0-9 ,\-]/', '', (string)($g['widget_heading_font'] ?? $clean['global']['widget_heading_font'])) ?: $defaults['global']['widget_heading_font'];
       $clean['global']['style_behavior'] = in_array($style_behavior, ['original_ui_defaults','global_style_first'], true) ? $style_behavior : $defaults['global']['style_behavior'];
       foreach (['brand_color','background_color','modal_divider_color','text_primary_color','text_muted_color'] as $k) $clean['global'][$k] = self::sanitise_hex($g[$k] ?? '', $clean['global'][$k] ?? $defaults['global'][$k]);
       $clean['global']['paw_opacity'] = self::sanitise_float_string($g['paw_opacity'] ?? '', $clean['global']['paw_opacity'] ?? $defaults['global']['paw_opacity'], 0, 0.25);
@@ -1218,7 +1245,10 @@ final class Plugin_UI_Suite_Plugin {
       $clean['featured']['shortcode'] = self::sanitize_shortcode_tag($fi['shortcode'] ?? ($clean['featured']['shortcode'] ?? ($clean['widgets']['featured_shortcode'] ?? $defaults['featured']['shortcode']))) ?: ($clean['featured']['shortcode'] ?? $defaults['featured']['shortcode']);
       if (array_key_exists('enabled', $fi)) $clean['featured']['enabled'] = !empty($fi['enabled']) ? 1 : 0;
       $clean['featured']['mode'] = in_array(($fi['mode'] ?? $clean['featured']['mode']), ['random','newest','manual'], true) ? ($fi['mode'] ?? $clean['featured']['mode']) : 'random';
+      $clean['featured']['count'] = self::sanitise_int($fi['count'] ?? '', $clean['featured']['count'], 1, 12);
+      if (array_key_exists('manual_ids', $fi)) $clean['featured']['manual_ids'] = self::normalise_featured_ids($fi['manual_ids']);
       $clean['featured']['manual_id'] = preg_replace('/\D+/', '', (string)($fi['manual_id'] ?? $clean['featured']['manual_id']));
+      if (array_key_exists('manual_ids', $fi)) $clean['featured']['manual_id'] = '';
       foreach (['title_text','subtitle_text','button_text'] as $k) $clean['featured'][$k] = self::sanitise_text($fi[$k] ?? $clean['featured'][$k], $defaults['featured'][$k]);
       $clean['featured']['layout_order'] = sanitize_textarea_field($fi['layout_order'] ?? ($clean['featured']['layout_order'] ?? $defaults['featured']['layout_order']));
     } elseif ($active_tab === 'quiz') {
@@ -1552,8 +1582,11 @@ final class Plugin_UI_Suite_Plugin {
     self::form_start('global');
     echo '<div class="plugin-suite-card"><h2>Shared styling</h2><p class="description">These styles can be reused by Adoptables, Adopted and Statistics so public displays feel consistent.</p><table class="form-table">';
     foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','modal_divider_color'=>'Modal divider colour','text_primary_color'=>'Primary text colour','text_muted_color'=>'Muted text colour'] as $k=>$label){ ob_start(); self::colour_input('global',$k,$s['global'][$k]); self::row($label, ob_get_clean()); }
+    ob_start(); self::select_input('global','widget_theme',$s['global']['widget_theme'],['editorial'=>'Editorial / StraySafe','classic'=>'Classic']); self::row('Widget design preset', ob_get_clean());
+    foreach (['widget_accent_color'=>'Decorative accent colour','widget_secondary_color'=>'Secondary decorative colour'] as $key=>$label) { ob_start(); self::colour_input('global',$key,$s['global'][$key]); self::row($label, ob_get_clean()); }
+    ob_start(); self::text_input('global','widget_heading_font',$s['global']['widget_heading_font']); self::row('Editorial heading font (uses site-loaded fonts)', ob_get_clean());
     echo '<tr><th scope="row">Widget presentation</th><td><p class="description">Applies to outer widgets only. Dialogs and animal profile pages stay readable. Transparent surfaces retain the configured paw pattern.</p>';
-    foreach (['widget_transparent_background'=>'Transparent widget background','widget_show_titles'=>'Show widget titles','widget_show_subtitles'=>'Show widget subtitles','widget_show_footers'=>'Show widget footer text'] as $key => $label) {
+    foreach (['widget_transparent_background'=>'Transparent widget background','widget_show_titles'=>'Show widget titles','widget_show_subtitles'=>'Show widget subtitles','widget_show_footers'=>'Show widget footer text','widget_fit_screen'=>'Fit widgets within one screen (scroll for extra content)'] as $key => $label) {
       echo '<p>'; self::checkbox_input('global', $key, $s['global'][$key], $label); echo '</p>';
     }
     echo '</td></tr>';
@@ -1822,6 +1855,13 @@ final class Plugin_UI_Suite_Plugin {
   }
 
 
+  public static function normalise_featured_ids($value) {
+    if (!is_scalar($value)) return '';
+    $ids = preg_split('/[\s,;]+/', trim((string)$value), -1, PREG_SPLIT_NO_EMPTY);
+    $ids = array_map(function($id) { return preg_match('/^[0-9]+$/D', $id) ? ltrim($id, '0') : ''; }, $ids);
+    return implode(',', array_slice(array_values(array_unique(array_filter($ids))), 0, 12));
+  }
+
   private static function featured_settings($settings) {
     $defaults = self::default_settings()['featured'];
     $legacy = isset($settings['widgets']) && is_array($settings['widgets']) ? $settings['widgets'] : [];
@@ -1830,7 +1870,10 @@ final class Plugin_UI_Suite_Plugin {
     foreach (['shortcode'=>'featured_shortcode','enabled'=>'featured_enabled','mode'=>'featured_mode','manual_id'=>'featured_manual_id','title_text'=>'featured_title_text','subtitle_text'=>'featured_subtitle_text','button_text'=>'featured_button_text','layout_order'=>'featured_layout_order'] as $new => $old) {
       if (array_key_exists($old, $legacy) && !array_key_exists($new, $featured)) $mapped[$new] = $legacy[$old];
     }
-    return array_merge($defaults, $mapped, $featured);
+    $result = array_merge($defaults, $mapped, $featured);
+    $result['manual_ids'] = self::normalise_featured_ids($result['manual_ids'] ?: $result['manual_id']);
+    $result['count'] = max(1, min(12, (int)$result['count']));
+    return $result;
   }
 
   private static function render_embed_card($module, $label, $tag, $description) {
@@ -1846,13 +1889,13 @@ final class Plugin_UI_Suite_Plugin {
     if ($sub === 'appearance') {
       echo '<div class="plugin-suite-card"><h2>Appearance</h2><p class="description">Featured Animal inherits Adoptables colours and button styling so website displays stay consistent.</p></div>'; self::preview_frame_custom('featured','Featured Animal preview');
     } elseif ($sub === 'filters') {
-      echo '<div class="plugin-suite-card"><h2>Animal selection</h2><table class="form-table">'; ob_start(); self::select_input('featured','mode',$f['mode'],['random'=>'Random available animal','newest'=>'Newest intake','manual'=>'Specific animal ID']); self::row('Selection method', ob_get_clean()); ob_start(); self::text_input('featured','manual_id',$f['manual_id']); self::row('Animal ID', ob_get_clean()); echo '</table></div>';
+      echo '<div class="plugin-suite-card"><h2>Animal selection</h2><table class="form-table">'; ob_start(); self::select_input('featured','mode',$f['mode'],['random'=>'Random available animals','newest'=>'Newest intakes','manual'=>'Specific animal IDs']); self::row('Selection method', ob_get_clean()); ob_start(); self::number_input('featured','count',$f['count'],1,12); self::row('Number of animals (random or newest)', ob_get_clean()); ob_start(); self::text_input('featured','manual_ids',$f['manual_ids']); echo '<p class="description">Enter up to 12 animal IDs separated by commas, in display order. Manual mode shows available selected animals only.</p>'; self::row('Animal IDs (manual)', ob_get_clean()); echo '</table></div>';
     } elseif ($sub === 'embed') {
-      self::render_embed_card('featured','Featured Animal', self::sanitize_shortcode_tag($f['shortcode'] ?? 'featured_animal'), 'Place a single highlighted adoptable animal on a homepage, sidebar or campaign page.'); self::preview_frame_custom('featured','Featured Animal live preview');
+      self::render_embed_card('featured','Featured Animal', self::sanitize_shortcode_tag($f['shortcode'] ?? 'featured_animal'), 'Highlight one or several adoptable animals with responsive browsing. Optional shortcode attributes: count (1–12) or ids (comma-separated manual selection).'); self::preview_frame_custom('featured','Featured Animal live preview');
     } elseif ($sub === 'analytics') {
       $analytics = self::get_analytics(); echo '<div class="plugin-suite-card"><h2>Featured Animal analytics</h2><p>Tracked clicks: <strong>'.esc_html((string)($analytics['featured_widget_click'] ?? 0)).'</strong></p></div>';
     } elseif ($sub === 'help') {
-      echo '<div class="plugin-suite-card"><h2>Featured Animal help</h2><p>Use Featured Animal when you want one adoptable animal to receive extra attention. Choose random for freshness, newest intake for urgency, or manual ID for a campaign.</p></div>';
+      echo '<div class="plugin-suite-card"><h2>Featured Animal help</h2><p>Choose how many animals to feature, or list specific animal IDs in display order. Random and newest selections respect the count. Manual mode skips animals no longer available; visitors can browse additional cards with the navigation controls.</p></div>';
     } else {
       echo '<div class="plugin-suite-card"><h2>Featured Animal</h2><table class="form-table">'; ob_start(); self::checkbox_input('featured','enabled',$f['enabled'],'Enable Featured Animal shortcode'); self::row('Enable', ob_get_clean()); foreach (['shortcode'=>'Shortcode','title_text'=>'Title','subtitle_text'=>'Subtitle','button_text'=>'Button text'] as $k=>$label){ ob_start(); self::text_input('featured',$k,$f[$k]); self::row($label, ob_get_clean()); } echo '</table></div>'; self::preview_frame_custom('featured','Featured Animal preview');
     }
