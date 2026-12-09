@@ -1,0 +1,33 @@
+name: Isolated v15.3.4 regression tests
+on:
+  push:
+    branches: [test/v15.3.4-regressions]
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - name: PHP syntax checks
+        run: find includes -name '*.php' -print0 | xargs -0 -n1 php -l && php -l plugin-ui-suite.php && php -l uninstall.php
+      - name: Canonical and SEO tests
+        run: php tests/seo-canonical.php
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: JavaScript regression tests
+        run: node tests/featured-selection.cjs && node tests/adoptables-card-renderer.js
+      - name: Install isolated browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Gallery screen-fit regression
+        run: node tests/gallery-screen-fit.cjs
