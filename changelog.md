@@ -1,3 +1,12 @@
+## 15.3.1
+
+- Size animal galleries against the full screen-height budget including the title, subtitle, toolbar, pagination and footer. Honour configured rows as a ceiling and compact cards before reducing rows.
+- Refine compact mobile labels and pending-adoption badges to match the live StraySafe gallery.
+- Apply the selected editorial preset to adoptable profiles, adoption stories, filters, favourites and comparisons; use organised detail sections, curved purple headers, brand accents, photo framing and legible fixed navigation.
+- Retain Classic styling and configured module colours, button styling, typography, width, builder order and feature switches. Replace legacy default colours with editorial accents only when not customised.
+- Keep filter actions within the viewport and preserve settings when modals are moved into the document body.
+- Add real-shortcode fixture checks for responsive galleries, modal navigation and custom styles.
+
 ## 15.3.0
 
 - Introduce an editorial design preset inspired by StraySafe: Fraunces-style headings, curved edges, configurable purple and gold accents, photo-led cards and pill-shaped featured controls. Classic styling remains available.

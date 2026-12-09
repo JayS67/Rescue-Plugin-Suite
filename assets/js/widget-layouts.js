@@ -1,5 +1,46 @@
 (function () {
   'use strict';
+  // Measure the real widget chrome (title, filters, navigation and footer) rather
+  // than imposing a single row on every screen. The saved row count is a ceiling.
+  function fitGallery(root, grid, configuredRows, columns, hasBreed = true) {
+    const desired = Math.max(1, Number(configuredRows) || 1);
+    if (root.dataset.rpsFit !== 'true') return desired;
+    const plainGrid = root.dataset.rpsView !== 'list' && root.dataset.rpsLayout !== 'blog';
+    const shell = root.querySelector('.rps-widget-shell');
+    if (!shell || !grid) return desired;
+    const rootStyle = getComputedStyle(root);
+    const numeric = v => parseFloat(v) || 0;
+    const viewport = Math.min(window.innerHeight, numeric(rootStyle.maxBlockSize) || window.innerHeight);
+    const edges = ['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth'].reduce((sum, key) => sum + numeric(rootStyle[key]), 0);
+    const chrome = Math.max(0, shell.getBoundingClientRect().height - grid.getBoundingClientRect().height) + edges;
+    const safety = root.clientWidth <= 350 || viewport <= 480 ? 24 : 8;
+    const available = Math.max(0, Math.floor(viewport - chrome - safety));
+    const style = getComputedStyle(grid);
+    const layoutWidth = grid.clientWidth || root.clientWidth;
+    const gap = numeric(style.rowGap);
+    const columnWidth = Math.max(1, (layoutWidth - (columns - 1) * numeric(style.columnGap)) / columns);
+    // Leave enough space for a readable label, the photo and an optional breed.
+    // List and blog options retain their richer content and use a taller minimum.
+    const minRow = plainGrid ? (hasBreed ? (layoutWidth >= 768 ? 205 : 158) : (root.clientWidth <= 350 ? 120 : 132)) : root.dataset.rpsView === 'list' ? 160 : 250;
+    const rows = Math.max(1, Math.min(desired, Math.floor((available + gap) / (minRow + gap))));
+    if (plainGrid) {
+      const rowBudget = Math.floor((available - gap * (rows - 1)) / rows);
+      // Do not stretch a single row into a banner on a tall screen. A photo can
+      // shrink before another row is removed, and the natural text remains readable.
+      const device = root.clientWidth >= 1024 ? 'd' : root.clientWidth >= 768 ? 't' : 'm';
+      const scale = numeric(rootStyle.getPropertyValue('--asm-scale-' + device)) || numeric(rootStyle.getPropertyValue('--plugin-scale-' + device)) || 1;
+      root.style.setProperty('--rps-gallery-card-scale', String(Math.max(0.5, Math.min(1, scale))));
+      const natural = Math.ceil(columnWidth * Math.min(1, scale) + (hasBreed ? 90 : 62));
+      grid.style.setProperty('--rps-gallery-row-size', Math.max(minRow, Math.min(rowBudget, natural)) + 'px');
+      root.dataset.rpsGalleryScaled = 'true';
+    } else {
+      grid.style.removeProperty('--rps-gallery-row-size');
+      delete root.dataset.rpsGalleryScaled;
+    }
+    return rows;
+  }
+  window.RPSGalleryFit = fitGallery;
+
   function init(root) {
     if (root.dataset.rpsViewSwitch !== 'true' || root.dataset.rpsViewReady === 'true') return;
     const group = root.querySelector('.rps-view-switch');

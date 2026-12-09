@@ -641,6 +641,15 @@ final class Plugin_UI_Suite_Plugin {
     return implode(' ', $attributes);
   }
 
+  /** Dialogs are moved to document.body, so carry the preset independently.
+   * They must not inherit widget title visibility or the widget's screen-fit cap. */
+  public static function modal_presentation_attributes() {
+    $global = self::get_settings()['global'];
+    self::enqueue_widget_experience_assets();
+    $theme = ($global['widget_theme'] ?? '') === 'classic' ? 'classic' : 'editorial';
+    return 'data-rps-ui data-rps-modal data-rps-theme="' . $theme . '"';
+  }
+
   public static function contrast_ink($hex) {
     $hex = ltrim(self::sanitise_hex($hex, '#401268'), '#');
     if (strlen($hex) === 3) $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];

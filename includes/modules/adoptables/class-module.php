@@ -779,6 +779,9 @@ final class Plugin_Adoptables_UI_Shortcode {
     $scale_t = max(0.5, min(2.0, ((int)$o['card_scale_tablet']) / 100));
     $scale_d = max(0.5, min(2.0, ((int)$o['card_scale_desktop']) / 100));
 
+    $editorial_apply_default = strtolower((string)$o['apply_button_bg_color']) === '#401268'
+      && strtolower((string)$o['apply_button_text_color']) === '#ffffff'
+      && strtolower((string)$o['apply_button_border_color']) === '#401268';
     $vars = [
       "--asm-brand: " . esc_attr($o['brand_color']),
       "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])),
@@ -806,6 +809,9 @@ final class Plugin_Adoptables_UI_Shortcode {
       "--asm-scale-t: " . $scale_t,
       "--asm-scale-d: " . $scale_d,
 
+      "--rps-modal-name-m: " . ((int)$o['fs_modal_name_mobile'] === 18 ? 27 : (int)$o['fs_modal_name_mobile']) . "px",
+      "--rps-modal-name-t: " . ((int)$o['fs_modal_name_tablet'] === 20 ? 32 : (int)$o['fs_modal_name_tablet']) . "px",
+      "--rps-modal-name-d: " . ((int)$o['fs_modal_name_desktop'] === 20 ? 36 : (int)$o['fs_modal_name_desktop']) . "px",
       "--asm-fs-mn-m: " . (int)$o['fs_modal_name_mobile'] . "px",
       "--asm-fs-mn-t: " . (int)$o['fs_modal_name_tablet'] . "px",
       "--asm-fs-mn-d: " . (int)$o['fs_modal_name_desktop'] . "px",
@@ -1025,7 +1031,8 @@ final class Plugin_Adoptables_UI_Shortcode {
   #asm-modal-media-col,
   #asm-modal-info-col,
   #asm-modal-desc-col{ padding:1rem; box-sizing:border-box; }
-  #asm-filters-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  #asm-filters-scroll { min-height:0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  #asm-filters-panel .rps-filter-actions { flex:0 0 auto; box-sizing:border-box; padding:12px 16px; background:#fff; border-top:1px solid #dce2eb; }
   #asm-filters-panel{ width: 100% !important; max-width: var(--asm-modal-maxw, 896px) !important; }
   #asm-grid{ align-content: start; }
 
@@ -1248,13 +1255,13 @@ final class Plugin_Adoptables_UI_Shortcode {
     </div>
     <?php endif; ?>
 
-    <div data-rps-ui id="asm-filters-wrap" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-filters-title" tabindex="-1">
+    <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-filters-wrap" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-filters-title" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
       <div id="asm-filters-backdrop" class="absolute inset-0 bg-black/50"></div>
       <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"
            style="min-height:100dvh; padding-top: max(env(safe-area-inset-top), 16px); padding-bottom: max(env(safe-area-inset-bottom), 16px);">
         <div id="asm-filters-panel" class="bg-white rounded-2xl shadow-2xl border-2 overflow-hidden flex flex-col max-h-[78vh] sm:max-h-[72vh] lg:max-h-[68vh]"
              style="border-color:var(--asm-brand);">
-          <div class="sticky top-0 z-20 bg-white flex items-center justify-between px-4 sm:px-6 py-4 border-b">
+          <div class="rps-dialog-header sticky top-0 z-20 bg-white flex items-center justify-between px-4 sm:px-6 py-4 border-b">
             <h3 id="asm-filters-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;">Filter animals</h3>
             <button id="asm-close-filters" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md text-2xl leading-none font-semibold" style="border-color:var(--asm-brand); color:var(--asm-brand);" aria-label="Close filters">
               <span aria-hidden="true">×</span>
@@ -1263,7 +1270,7 @@ final class Plugin_Adoptables_UI_Shortcode {
           <div id="asm-filters-scroll" class="flex-1 overflow-y-auto bg-white">
             <div class="p-4 sm:p-6 bg-white">
               <div class="bg-white/90 backdrop-blur-sm rounded-2xl border shadow-sm p-3 sm:p-4" style="border-color:var(--asm-brand);">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div class="rps-filter-grid grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                   <div id="asm-filter-age-wrap" class="hidden"><label for="asm-filter-age" class="block text-xs font-bold mb-1" style="color:#475569;"><?php echo esc_html($o['filter_age_label'] ?? 'Age'); ?></label><select id="asm-filter-age" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">All</option></select></div>
                   <div id="asm-filter-sex-wrap" class="hidden"><label for="asm-filter-sex" class="block text-xs font-bold mb-1" style="color:#475569;"><?php echo esc_html($o['filter_sex_label'] ?? 'Sex'); ?></label><select id="asm-filter-sex" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">All</option></select></div>
                   <div id="asm-filter-breed-wrap" class="hidden sm:col-span-2"><label for="asm-filter-breed" class="block text-xs font-bold mb-1" style="color:#475569;"><?php echo esc_html($o['filter_breed_label'] ?? 'Breed'); ?></label><select id="asm-filter-breed" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">All</option></select></div>
@@ -1279,12 +1286,12 @@ final class Plugin_Adoptables_UI_Shortcode {
                 </div>
               </div>
               <div id="asm-favourites-summary" class="mt-3 hidden"></div>
-              <div class="mt-4 flex items-center justify-end gap-2">
+            </div>
+          </div>
+              <div class="rps-filter-actions flex items-center justify-end gap-2">
                 <button id="asm-reset-filters" type="button" class="inline-flex items-center justify-center px-4 h-10 rounded-xl border-2 bg-white text-sm font-semibold hover:shadow-md" style="border-color:var(--asm-brand); color:var(--asm-brand);">Reset</button>
                 <button id="asm-apply-filters" type="button" class="inline-flex items-center justify-center px-4 h-10 rounded-xl border-2 text-sm font-semibold hover:shadow-md" style="background:var(--asm-brand); color:#fff; border-color:var(--asm-brand);">Apply filters</button>
               </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -1324,7 +1331,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     </div>
   </div>
 
-  <div data-rps-ui id="asm-modal" class="fixed inset-0 z-[2147483647] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-modal-name" aria-describedby="asm-field-desc" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
+  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-modal" class="fixed inset-0 z-[2147483647] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-modal-name" aria-describedby="asm-field-desc" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div id="asm-modal-backdrop" class="absolute inset-0 bg-black/50"></div>
 
     <div id="asm-modal-viewport" class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"
@@ -1334,20 +1341,21 @@ final class Plugin_Adoptables_UI_Shortcode {
            class="bg-white rounded-2xl shadow-2xl border-2 overflow-hidden flex flex-col max-h-[78vh] sm:max-h-[72vh] lg:max-h-[68vh]"
            style="border-color:var(--asm-brand);">
 
-        <div class="sticky top-0 z-20 bg-white flex items-center justify-between px-4 sm:px-6 py-4 border-b">
+        <div class="rps-dialog-header sticky top-0 z-20 bg-white flex items-center justify-between px-4 sm:px-6 py-4 border-b">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="asm-icon-float w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+            <div class="rps-dialog-legacy-icon asm-icon-float w-10 h-10 rounded-full flex items-center justify-center shrink-0"
                  style="background:var(--asm-brand);">
               <span class="text-white text-xl">🐱</span>
             </div>
             <div class="min-w-0">
+              <span class="rps-dialog-kicker" aria-hidden="true">Adoption profile</span>
               <div id="asm-modal-name" class="truncate" style="color:#334155;">Cat</div>
               <div id="asm-modal-meta" class="truncate" style="color:#475569;">—</div>
             </div>
           </div>
 
           <div id="asm-modal-header-actions" class="flex items-center gap-2 shrink-0">
-            <button id="asm-apply-toggle-top" data-action-role="apply"
+            <button id="asm-apply-toggle-top" data-action-role="apply" data-rps-default-apply="<?php echo $editorial_apply_default ? 'true' : 'false'; ?>"
                     class="inline-flex items-center gap-2 px-3 h-10 rounded-xl border-2 hover:shadow-md text-sm font-semibold<?php echo !$apply_button_enabled ? ' hidden' : ''; ?>"
                     style="background:<?php echo esc_attr($o['apply_button_bg_color'] ?? '#401268'); ?>;color:<?php echo esc_attr($o['apply_button_text_color'] ?? '#ffffff'); ?>;border-color:<?php echo esc_attr($o['apply_button_border_color'] ?? '#401268'); ?>;border-radius:<?php echo (int)($o['apply_button_radius'] ?? 16); ?>px;"
                     type="button"><?php echo esc_html($o['apply_button_text'] ?? 'Apply'); ?></button>
@@ -1414,11 +1422,12 @@ final class Plugin_Adoptables_UI_Shortcode {
                   <span id="asm-badge-time"
                         class="px-3 py-1 rounded-full font-bold bg-gray-100 text-sm lg:text-base"
                         style="color:#334155;">—</span>
-                  <span id="asm-badge-bonded" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['bonded_label_bg_color'] ?? '#ec4899'); ?>;color:<?php echo esc_attr($o['bonded_label_text_color'] ?? '#ffffff'); ?>;"><?php echo esc_html($o['bonded_label_text'] ?? 'Bonded Pair'); ?></span>
-                  <span id="asm-badge-indoor" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['indoor_only_label_bg_color'] ?? '#0f766e'); ?>;color:<?php echo esc_attr($o['indoor_only_label_text_color'] ?? '#ffffff'); ?>;"><?php echo esc_html($o['indoor_only_label_text'] ?? 'Indoor Only'); ?></span>
+                  <span id="asm-badge-bonded" data-rps-default-badge="<?php echo strtolower((string)$o['bonded_label_bg_color']) === '#ec4899' && strtolower((string)$o['bonded_label_text_color']) === '#ffffff' ? 'true' : 'false'; ?>" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['bonded_label_bg_color'] ?? '#ec4899'); ?>;color:<?php echo esc_attr($o['bonded_label_text_color'] ?? '#ffffff'); ?>;"><?php echo esc_html($o['bonded_label_text'] ?? 'Bonded Pair'); ?></span>
+                  <span id="asm-badge-indoor" data-rps-default-badge="<?php echo strtolower((string)$o['indoor_only_label_bg_color']) === '#0f766e' && strtolower((string)$o['indoor_only_label_text_color']) === '#ffffff' ? 'true' : 'false'; ?>" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['indoor_only_label_bg_color'] ?? '#0f766e'); ?>;color:<?php echo esc_attr($o['indoor_only_label_text_color'] ?? '#ffffff'); ?>;"><?php echo esc_html($o['indoor_only_label_text'] ?? 'Indoor Only'); ?></span>
                 </div>
 
                 <div id="asm-modal-info-cards" class="grid grid-cols-2 gap-3" data-layout-role="info_cards">
+                  <h3 class="rps-dialog-detail-heading">A little about me</h3>
                   <div class="bg-white rounded-2xl p-3 border shadow-sm">
                     <div class="text-xs font-bold" style="color:#475569;">Shelter Code</div>
                     <div id="asm-field-code" class="text-sm lg:text-base font-extrabold" style="color:#334155;">—</div>
@@ -1438,6 +1447,7 @@ final class Plugin_Adoptables_UI_Shortcode {
                 </div>
 
                 <div id="asm-modal-compatibility" data-layout-role="compatibility_cards" class="mt-4 grid grid-cols-2 gap-3">
+                  <h3 class="rps-dialog-detail-heading">Could we be a match?</h3>
                   <div class="bg-white rounded-2xl p-3 border shadow-sm"><div class="text-xs font-bold" style="color:#475569;">Good with cats</div><div id="asm-field-good-cats" class="text-sm lg:text-base font-extrabold" style="color:#334155;">Unknown</div></div>
                   <div class="bg-white rounded-2xl p-3 border shadow-sm"><div class="text-xs font-bold" style="color:#475569;">Good with dogs</div><div id="asm-field-good-dogs" class="text-sm lg:text-base font-extrabold" style="color:#334155;">Unknown</div></div>
                   <div class="bg-white rounded-2xl p-3 border shadow-sm"><div class="text-xs font-bold" style="color:#475569;">Good with children</div><div id="asm-field-good-children" class="text-sm lg:text-base font-extrabold" style="color:#334155;">Unknown</div></div>
@@ -1462,11 +1472,11 @@ final class Plugin_Adoptables_UI_Shortcode {
 
             <div id="asm-modal-desc-col" class="asm-modal-col p-4 sm:p-6 bg-white md:col-span-2 border-t">
               <div class="bg-white rounded-2xl p-4 border shadow-sm" data-layout-role="description">
-                <div class="text-xs font-bold mb-2" style="color:#475569;">Description</div>
+                <div class="rps-dialog-section-title text-xs font-bold mb-2" style="color:#475569;">Description</div>
                 <div id="asm-field-desc" class="leading-relaxed" style="color:#334155;">—</div>
 
                 <div class="mt-4">
-                  <div class="asm-modal-divider"></div>
+                  <div class="asm-modal-divider" data-rps-default-divider="<?php echo in_array(strtolower((string)$o['modal_divider_color']), ['#ff647e', '#d1d5db'], true) ? 'true' : 'false'; ?>"></div>
                 </div>
 
                 <div id="asm-modal-global-text-wrap" data-layout-role="global_text" class="mt-4<?php echo trim((string)$o['modal_global_text']) === '' ? ' hidden' : ''; ?>">
@@ -1527,14 +1537,14 @@ final class Plugin_Adoptables_UI_Shortcode {
     </div>
   </div>
 
-  <div data-rps-ui id="asm-favourites-modal" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-favourites-modal-title" tabindex="-1">
+  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-favourites-modal" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-favourites-modal-title" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div class="absolute inset-0 bg-black/50" id="asm-favourites-backdrop"></div>
-    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="bg-white rounded-2xl shadow-2xl border-2 w-full max-w-3xl max-h-[80vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-favourites-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['favourites_modal_title'] ?? 'Saved favourites'); ?></h3><button id="asm-close-favourites-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-favourites-modal-body" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(80vh - 72px);"></div></div></div>
+    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-3xl max-h-[80vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-favourites-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['favourites_modal_title'] ?? 'Saved favourites'); ?></h3><button id="asm-close-favourites-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-favourites-modal-body" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(80vh - 72px);"></div></div></div>
   </div>
 
-  <div data-rps-ui id="asm-compare-modal" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-compare-modal-title" tabindex="-1">
+  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-compare-modal" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-compare-modal-title" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div class="absolute inset-0 bg-black/50" id="asm-compare-backdrop"></div>
-    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="bg-white rounded-2xl shadow-2xl border-2 w-full max-w-5xl max-h-[84vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-compare-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['compare_modal_title'] ?? 'Compare favourites'); ?></h3><button id="asm-close-compare-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-compare-modal-body" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(84vh - 72px);"></div></div></div>
+    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-5xl max-h-[84vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-compare-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['compare_modal_title'] ?? 'Compare favourites'); ?></h3><button id="asm-close-compare-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-compare-modal-body" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(84vh - 72px);"></div></div></div>
   </div>
 
 </div>
@@ -2225,7 +2235,10 @@ final class Plugin_Adoptables_UI_Shortcode {
 
     const dev = currentDevice();
     const cols = columnsFor(dev);
-    const rows = ROOT.dataset.rpsFit === "true" ? 1 : (ASM_WIDGET.rows[dev] || 3);
+    const configuredRows = ASM_WIDGET.rows[dev] || 3;
+    const order = ASM_WIDGET.builderCardOrder || [];
+    const hasBreed = !order.length || order.includes('breed_line') || !order.some(key => ['image','reservation_badge','name_meta','favourite_button'].includes(key));
+    const rows = typeof window.RPSGalleryFit === 'function' ? window.RPSGalleryFit(ROOT, grid, configuredRows, cols, hasBreed) : configuredRows;
     const perPage = Math.max(1, cols * rows);
 
     const sourceCats = Array.isArray(filteredCats) ? filteredCats : (Array.isArray(allCats) ? allCats : []);
