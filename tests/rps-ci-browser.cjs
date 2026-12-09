@@ -1,0 +1,66 @@
+const assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright');
+const {execFileSync}=require('node:child_process');
+const base='http://127.0.0.1:8086';
+const wp=(...args)=>execFileSync('wp',['--path=/tmp/rps-wp',...args],{encoding:'utf8'}).trim();
+const formJS="document.getElementById('asm3-onlineform').innerHTML='<form id=\"fixture-form\"><p>Thank you for considering adoption.</p>'+Array.from({length:35},(_,i)=>'<label style=\"display:block;padding:18px 0\">Question '+(i+1)+'<input style=\"display:block\" name=\"q'+i+'\"></label>').join('')+'<button type=\"submit\" id=\"fixture-submit\">Submit application</button></form>';document.getElementById('fixture-form').addEventListener('submit',e=>{e.preventDefault();e.target.outerHTML=\"<p id=fixture-confirmation>Application successfully submitted.</p>\"});";
+(async()=>{
+for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]) {
+ const b=await engine.launch();
+ try {
+ const page=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ const errs=[]; page.on('pageerror',e=>errs.push(e.message));
+ await page.route('https://fixture.invalid/**',r=>r.fulfill({contentType:'application/javascript',body:formJS}));
+ await page.route('**/wp-json/plugin/v1/animal-image?**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#e9ddee"/></svg>'}));
+ wp('option','update','rps_fixture_state','available');
+ const stable=base+'/cats/42/';
+ let response=await page.goto(stable);
+ assert.equal(response.status(),200);
+ assert.equal(new URL(page.url()).pathname,'/adopt/');
+ await page.locator('#asm-modal-name').filter({hasText:'Mittens'}).waitFor({state:'visible'});
+ assert.equal(await page.locator('#asm-tips').count(),0,'Exit tip removed from DOM');
+ await page.locator('#asm-modal-close').click();
+ const widget=page.locator('#asm-adoptables-widget');
+ assert.equal(await widget.getAttribute('data-rps-waves'),'layered');
+ const waves=await widget.evaluate(e=>getComputedStyle(e,'::before').maskImage);
+ assert.notEqual(waves,'none','Layered wave mask applied');
+ const open=widget.locator('.asm-card-open').first();
+ assert.equal(new URL(await open.getAttribute('href'),base).pathname,'/cats/42/');
+ await open.click();
+ await page.locator('#asm-apply-toggle-top').click();
+ const frame=page.frameLocator('#asm-apply-form-mount iframe');
+ const last=frame.locator('input[name=q34]');
+ await last.waitFor();
+ await last.scrollIntoViewIfNeeded();
+ await last.fill('Fixture answer');
+ await frame.locator('#fixture-submit').scrollIntoViewIfNeeded();
+ assert(await frame.locator('#fixture-submit').isVisible());
+ const scroll=page.locator('#asm-modal-scroll');
+ const y=await scroll.evaluate(e=>e.scrollTop);
+ await page.waitForTimeout(800);
+ assert(y>0 && Math.abs(await scroll.evaluate(e=>e.scrollTop)-y)<5,'Long form scroll stays at the bottom');
+ await frame.locator('#fixture-submit').click();
+ await frame.locator('#fixture-confirmation').waitFor();
+ await page.locator('#asm-modal-close').click();
+ const general=widget.locator('.rps-general-apply');
+ await general.click();
+ await page.locator('#rps-general-application').waitFor();
+ await page.locator('#fixture-submit').scrollIntoViewIfNeeded();
+ assert(await page.locator('#fixture-submit').isVisible());
+ wp('option','update','rps_fixture_state','adopted');
+ response=await page.goto(stable);
+ assert.equal(response.status(),200);
+ assert.equal(new URL(page.url()).pathname,'/stories/');
+ await page.locator('#asm-plugin-modal-name').filter({hasText:'Mittens'}).waitFor({state:'visible'});
+ assert.equal(await page.locator('#asm-plugin-modal').getByText('Tip: Click the dark background',{exact:false}).count(),0);
+ await page.goto(base+'/happy-endings/42-mittens/');
+ assert.equal(new URL(page.url()).pathname,'/stories/');
+ wp('option','update','rps_fixture_state','available');
+ await page.goto(stable);
+ assert.equal(new URL(page.url()).pathname,'/adopt/');
+ await page.locator('#asm-modal-name').filter({hasText:'Mittens'}).waitFor({state:'visible'});
+ assert.deepEqual(errs,[]);
+ console.log('PASS '+name+': stable URL adoption and return, legacy route, exit-tip removal, waves, long embedded form, general form');
+ } finally {await b.close();}
+}
+})().catch(e=>{console.error(e);process.exitCode=1});

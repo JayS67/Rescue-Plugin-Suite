@@ -1,0 +1,67 @@
+name: v15.3.4 disposable WordPress integration
+on:
+  push:
+    branches: [test/v15.3.4-integration]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      ASM_BASE_URL: https://fixture.invalid/asmservice
+      ASM_ACCOUNT: fixture
+      ASM_USERNAME: fixture
+      ASM_PASSWORD: fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, mbstring
+          tools: wp-cli
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Static and unit regressions
+        run: |
+          find includes -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/seo-canonical.php
+          node tests/featured-selection.cjs
+          node tests/adoptables-card-renderer.js
+      - name: Install fresh WordPress fixture
+        run: |
+          mkdir -p /tmp/rps-wp
+          wp core download --path=/tmp/rps-wp
+          wp config create --path=/tmp/rps-wp --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306
+          wp core install --path=/tmp/rps-wp --url=http://127.0.0.1:8086 --title=Fixture --admin_user=fixtureadmin --admin_password=fixture-only-password --admin_email=fixture@example.invalid --skip-email
+          mkdir -p /tmp/rps-wp/wp-content/plugins/rescue-plugin-suite /tmp/rps-wp/wp-content/mu-plugins
+          cp -a plugin-ui-suite.php includes assets readme.txt changelog.md uninstall.php /tmp/rps-wp/wp-content/plugins/rescue-plugin-suite/
+          cp tests/rps-ci-mu.php /tmp/rps-wp/wp-content/mu-plugins/rps-ci-mu.php
+          wp plugin activate rescue-plugin-suite --path=/tmp/rps-wp
+          wp rewrite structure '/%postname%/' --path=/tmp/rps-wp
+          wp eval-file tests/rps-ci-seed.php --path=/tmp/rps-wp
+      - name: Test settings persistence
+        run: |
+          for tab in global adoptables adopted; do wp eval-file tests/rps-ci-settings.php "$tab" --path=/tmp/rps-wp; done
+      - name: Install browsers
+        run: npm ci && npx playwright install --with-deps chromium webkit
+      - name: Run isolated WordPress browser integration
+        run: |
+          wp server --host=127.0.0.1 --port=8086 --path=/tmp/rps-wp > /tmp/rps-wp-server.log 2>&1 &
+          for i in {1..30}; do if curl -fsS http://127.0.0.1:8086/adopt/ >/dev/null; then break; fi; sleep 1; done
+          node tests/rps-ci-browser.cjs
+      - name: WordPress server diagnostics
+        if: failure()
+        run: tail -n 100 /tmp/rps-wp-server.log || true
