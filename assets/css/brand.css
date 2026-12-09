@@ -766,3 +766,18 @@
     min-block-size:44px;
   }
 }
+
+/* Application mode deliberately uses a block flow, with the modal body as
+   the sole vertical scroll region. Do not inherit a theme's iframe height cap. */
+#asm-modal[data-rps-form-open=true] #asm-modal-scroll {
+  flex:1 1 0%; min-block-size:0 !important; max-block-size:none;
+  overflow-x:hidden !important; overflow-y:auto !important;
+}
+#asm-modal[data-rps-form-open=true] #asm-modal-scroll > .grid {
+  display:block !important; height:auto !important; min-block-size:0;
+  max-block-size:none !important; overflow:visible !important;
+}
+#asm-modal[data-rps-form-open=true] #asm-apply-form-mount iframe {
+  display:block !important; max-height:none !important; max-block-size:none !important;
+  min-height:0 !important; aspect-ratio:auto !important; flex:none;
+}

@@ -5,7 +5,7 @@ const base='http://127.0.0.1:8086';
 const wp=(...args)=>execFileSync('wp',['--path=/tmp/rps-wp',...args],{encoding:'utf8'}).trim();
 const formJS="document.getElementById('asm3-onlineform').innerHTML='<form id=\"fixture-form\"><p>Thank you for considering adoption.</p>'+Array.from({length:35},(_,i)=>'<label style=\"display:block;padding:18px 0\">Question '+(i+1)+'<input style=\"display:block\" name=\"q'+i+'\"></label>').join('')+'<button type=\"submit\" id=\"fixture-submit\">Submit application</button></form>';document.getElementById('fixture-form').addEventListener('submit',e=>{e.preventDefault();e.target.outerHTML=\"<p id=fixture-confirmation>Application successfully submitted.</p>\"});";
 (async()=>{
-for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]) {
+for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([name])=>!process.env.RPS_ENGINE||process.env.RPS_ENGINE===name)) {
  const b=await engine.launch();
  try {
  const page=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
@@ -31,14 +31,28 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]) {
  const frame=page.frameLocator('#asm-apply-form-mount iframe');
  const last=frame.locator('input[name=q34]');
  await last.waitFor();
- await last.scrollIntoViewIfNeeded();
- await last.fill('Fixture answer');
- await frame.locator('#fixture-submit').scrollIntoViewIfNeeded();
- assert(await frame.locator('#fixture-submit').isVisible());
  const scroll=page.locator('#asm-modal-scroll');
+ const iframe=page.locator('#asm-apply-form-mount iframe');
+ const metrics=()=>scroll.evaluate(e=>{
+   const f=e.querySelector('iframe');
+   const d=f?.contentDocument;
+   return {outerTop:e.scrollTop,outerHeight:e.clientHeight,outerContent:e.scrollHeight,frameHeight:f?.getBoundingClientRect().height,innerTop:d?.defaultView.scrollY,innerContent:d?.getElementById('asm3-onlineform')?.scrollHeight,innerViewport:d?.documentElement.clientHeight};
+ });
+ await page.waitForFunction(()=>document.querySelector('#asm-apply-form-mount iframe')?.getBoundingClientRect().height>2000,{},{timeout:10000});
+ console.log(name,'form before scroll',await metrics());
+ await scroll.evaluate(e=>{e.scrollTop=e.scrollHeight});
  const y=await scroll.evaluate(e=>e.scrollTop);
  await page.waitForTimeout(800);
- assert(y>0 && Math.abs(await scroll.evaluate(e=>e.scrollTop)-y)<5,'Long form scroll stays at the bottom');
+ const after=await metrics();
+ console.log(name,'form at bottom',after);
+ assert(y>1000 && Math.abs(after.outerTop-y)<5,'Long form outer scroll stays at the bottom');
+ assert(after.frameHeight>=after.innerContent,'Frame expands to whole form');
+ assert(after.innerTop<2,'No nested vertical scroll');
+ await last.fill('Fixture answer');
+ const submit=frame.locator('#fixture-submit');
+ await submit.scrollIntoViewIfNeeded();
+ const sb=await submit.boundingBox(), cb=await scroll.boundingBox();
+ assert(sb.y>=cb.y-2 && sb.y+sb.height<=cb.y+cb.height+2,'Submit lies within visible scroll region');
  await frame.locator('#fixture-submit').click();
  await frame.locator('#fixture-confirmation').waitFor();
  await page.locator('#asm-modal-close').click();
