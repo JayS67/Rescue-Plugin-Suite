@@ -460,6 +460,13 @@ final class Plugin_UI_Suite_SEO {
       $raw = $_GET['rps_cat'] ?? '';
       if (is_string($raw) && $raw !== '') $profile = self::resolve_public_animal($raw);
     }
+    if (!$profile && isset($_GET['cat']) && is_string($_GET['cat'])) {
+      // WP may interpret legacy ?cat= as a taxonomy query before is_singular().
+      // Recover it only on a known suite listing path, never on a category archive.
+      global $wp;
+      $path = trim((string)($wp->request ?? ''), '/');
+      if (in_array($path, self::public_prefixes(), true)) $profile = self::resolve_public_animal(wp_unslash($_GET['cat']));
+    }
     if (!$profile) return;
     $destination = self::ui_modal_url($profile['animal'], $profile['adopted']);
     nocache_headers();

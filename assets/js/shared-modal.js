@@ -3,13 +3,14 @@
   window.RescuePluginSuite = window.RescuePluginSuite || {};
   window.RescuePluginSuite.trapFocus = function(modal){
     if(!modal) return function(){};
-    var selector='a[href],button:not([disabled]),textarea,input,select,[tabindex]:not([tabindex="-1"])';
+    var selector='a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
     function onKey(e){
       if(e.key !== 'Tab') return;
       var nodes=Array.prototype.slice.call(modal.querySelectorAll(selector)).filter(function(el){return el.offsetParent !== null;});
-      if(!nodes.length) return;
+      if(!nodes.length){e.preventDefault();modal.setAttribute('tabindex','-1');modal.focus();return;}
       var first=nodes[0], last=nodes[nodes.length-1];
-      if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+      if(!modal.contains(document.activeElement)){e.preventDefault();first.focus();}
+      else if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
       else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
     }
     modal.addEventListener('keydown', onKey);

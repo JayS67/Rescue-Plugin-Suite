@@ -15,7 +15,7 @@ async function redirect(path,target) {
  for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]) {
   wp('option','update','rps_fixture_state','available');
   wp('option','update','rps_fixture_name','Mittens');
-  for(const path of ['/adopt/mittens-test-42/','/adopt/42-mittens/','/happy-tails/?adopted=42','/cats/42/','/happy-tails/mittens-test-42/','/?rps_cat=42','/adopt/?rps_cat=42',available+'old-name-test-42/']) await redirect(path,available+'mittens-test-42/');
+  for(const path of ['/adopt/mittens-test-42/','/adopt/42-mittens/','/happy-tails/?adopted=42','/cats/42/','/happy-tails/mittens-test-42/','/?rps_cat=42','/adopt/?rps_cat=42','/adopt/?cat=42',available+'old-name-test-42/']) await redirect(path,available+'mittens-test-42/');
   wp('option','update','rps_fixture_state','adopted');
   await redirect(available+'mittens-test-42/',adopted+'mittens-test-42/');
   wp('option','update','rps_fixture_state','available');
@@ -52,13 +52,15 @@ async function redirect(path,target) {
    await page.goto(base+available);
    const link=page.locator('.asm-card-open').first();await link.waitFor();
    await scan('#asm-adoptables-widget');
+   await page.setViewportSize({width:1280,height:900});
    const toolbar=page.locator('[data-rps-toolbar-align]');
    for (const [value,css] of [['left','flex-start'],['centre','center'],['right','flex-end'],['space-between','space-between']]) {
     configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["adoptables"]["toolbar_alignment"]="'+value+'";update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
     await page.reload();await link.waitFor();
-    assert.equal(await toolbar.evaluate(e=>getComputedStyle(e).justifyContent),css);
+    assert.equal(await toolbar.evaluate(e=>getComputedStyle(e).justifyContent.replace('flow-start','flex-start').replace('flow-end','flex-end')),css);
    }
    assert.equal(await toolbar.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+   await page.setViewportSize({width:390,height:844});
    await link.focus();await page.keyboard.press('Enter');
    const modal=page.locator('#asm-modal');await modal.waitFor({state:'visible'});
    await scan('#asm-modal');
@@ -77,7 +79,15 @@ async function redirect(path,target) {
    wp('option','update','rps_fixture_state','available');
    for (const [path,selector] of [['/featured/','.asm-featured-animal-widget'],['/impact/','.plugin-stats-ui-wrap'],['/match/','.asm-adoption-quiz-widget'],['/shop/','.ssshop']]) {
     await page.goto(base+path);await page.locator(selector).waitFor();
+    if (path==='/featured/') await page.locator('.rps-featured-card').first().waitFor();
     await scan(selector);
+    if (path==='/shop/') {
+      const trigger=page.locator('.ssshop-personalise').first();await trigger.focus();await page.keyboard.press('Enter');
+      const dialog=page.locator('[data-ssshop-modal]:visible');await dialog.waitFor();
+      await scan('[data-ssshop-modal]:not([hidden])');
+      for(let i=0;i<40;i++){await page.keyboard.press('Tab');assert(await dialog.evaluate(e=>e.contains(document.activeElement)));}
+      await page.keyboard.press('Escape');assert(await trigger.evaluate(e=>e===document.activeElement));
+    }
    }
    assert.deepEqual(errors,[]);
    console.log('PASS '+name+': custom nested pages, status/rename redirects, no-JS profile/listing, canonical/meta/sitemap, keyboard, axe WCAG 2.2 tags, alignment, both square galleries');
