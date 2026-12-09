@@ -1,7 +1,7 @@
 name: v15.3.4 disposable WordPress integration
 on:
   push:
-    branches: [test/v15.3.4-form-scroll-stable]
+    branches: [test/v15.3.4-conditional-forms]
 permissions:
   contents: read
 jobs:
