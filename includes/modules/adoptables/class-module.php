@@ -158,6 +158,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       'reservation_active_label'  => 'Reserved',
       'reservation_label_halign'  => 'right',
       'reservation_label_valign'  => 'top',
+      'show_card_breed' => 1,
       'card_border_enabled' => 1,
       'card_border_color' => '#401268',
       'card_border_weight' => 2,
@@ -1215,6 +1216,8 @@ final class Plugin_Adoptables_UI_Shortcode {
       <p id="asm-adoptables-status" class="mt-3 text-sm font-medium" role="status" aria-live="polite" style="color:#475569; display:none;"></p>
     </div>
 
+    <?php $inline_controls = !empty($o['visitor_view_switch']) && !empty($o['enable_filters']) && empty($o['show_top_navigation']); ?>
+    <?php if ($inline_controls) : ?><div class="rps-gallery-controls"><?php endif; ?>
     <?php Plugin_UI_Suite_Plugin::render_widget_view_switch('adoptables'); ?>
     <?php if (!empty($o['show_top_navigation']) || !empty($o['enable_filters'])) : ?>
     <div class="rps-widget-toolbar flex items-center justify-between gap-3 mb-5">
@@ -1254,6 +1257,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       <?php endif; ?>
     </div>
     <?php endif; ?>
+    <?php if ($inline_controls) : ?></div><?php endif; ?>
 
     <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-filters-wrap" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-filters-title" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
       <div id="asm-filters-backdrop" class="absolute inset-0 bg-black/50"></div>
@@ -1609,6 +1613,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     detectBonded: <?php echo !empty($o['detect_bonded_from_description']) ? 'true' : 'false'; ?>,
     detectIndoorOnly: <?php echo !empty($o['detect_indoor_only_from_description']) ? 'true' : 'false'; ?>,
     enableSlideshowControls: <?php echo !empty($o['enable_modal_slideshow_controls']) ? 'true' : 'false'; ?>,
+    showCardBreed: <?php echo !empty($o['show_card_breed']) ? 'true' : 'false'; ?>,
     enableFavourites: <?php echo !empty($o['enable_favourites']) ? 'true' : 'false'; ?>,
     favouritesLabel: <?php echo wp_json_encode((string)($o['favourites_label_text'] ?? 'Favourites')); ?>,
     favouriteButtonPosition: <?php echo wp_json_encode((string)($o['favourite_button_position'] ?? 'top_left')); ?>,
@@ -1809,7 +1814,8 @@ final class Plugin_Adoptables_UI_Shortcode {
     if (ROOT.dataset.rpsFit !== 'true') return configured;
     if (ROOT.dataset.rpsView === 'list') return 1;
     const width = Math.max(1, qs("asm-grid").clientWidth || ROOT.clientWidth);
-    return Math.max(1, Math.min(configured, Math.floor((width + 12) / 152)));
+    const minColumn = dev === "m" ? 120 : 152;
+    return Math.max(1, Math.min(configured, Math.floor((width + 12) / minColumn)));
   }
 
   function applyGridColumns(){
@@ -2193,7 +2199,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       image: `<div class="rps-card-media relative"><div class="asm-ad-imgwrap bg-gray-100 aspect-square w-full"><img src="${safeImgUrl}" alt="${safeNameAttr}" class="block w-full h-full object-cover" loading="lazy" decoding="async" fetchpriority="auto" /></div></div>`,
       reservation_badge: reservation.show ? `<div class="rps-card-status absolute ${badgePos} px-2 py-1 rounded-full font-extrabold text-white shadow text-[10px] sm:text-sm lg:text-base" style="background:${ASM_WIDGET.brandColor}; max-width: calc(100% - 1rem);"><span class="rps-card-status-text">${escHtml(reservation.label)}</span></div>` : `<div class="rps-card-status rps-card-status-empty" aria-hidden="true"></div>`,
       name_meta: `<div class="rps-card-details asm-ad-card-pad"><h3 class="rps-card-name">${safeName}</h3><p class="rps-card-meta">${cardMeta}</p><p class="rps-card-excerpt">${excerpt}</p></div>`,
-      breed_line: `<div class="rps-card-footer asm-ad-card-pad"><span class="rps-card-breed">${safeBreed}</span><span class="rps-card-link" aria-hidden="true">Meet me <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></div>`,
+      breed_line: ASM_WIDGET.showCardBreed !== false ? `<div class="rps-card-footer asm-ad-card-pad"><span class="rps-card-breed">${safeBreed}</span><span class="rps-card-link" aria-hidden="true">Meet me <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></div>` : '',
       favourite_button: ASM_WIDGET.enableFavourites && ASM_WIDGET.favouriteButtonPosition !== 'hidden' ? `<button type="button" class="asm-fav-toggle absolute z-20 inline-flex items-center justify-center w-7 h-7 sm:w-10 sm:h-10 rounded-full border-2 bg-white/95 shadow asm-fav-${escAttr(ASM_WIDGET.favouriteButtonPosition.replace('_','-'))}" style="border-color:${ASM_WIDGET.brandColor}; color:${ASM_WIDGET.brandColor};" data-favid="${safeId}" aria-pressed="${isFav ? 'true' : 'false'}" aria-label="${isFav ? 'Remove from favourites' : 'Add to favourites'}: ${safeNameAttr}">${favouriteIconSvg(isFav, "w-3.5 h-3.5 sm:w-5 sm:h-5")}</button>` : ``
     };
     const defaultOrder = ['image','reservation_badge','name_meta','breed_line','favourite_button'];
@@ -2220,7 +2226,9 @@ final class Plugin_Adoptables_UI_Shortcode {
     return `${ASM_WIDGET.imageProxyBase}?animalid=${id}&seq=${s}`;
   }
 
-  function renderPage(){
+  let measuredFitKey = '';
+  let measuredFitRows = Infinity;
+  function renderPage(anchor = null){
     const grid = qs("asm-grid");
     const prev = qs("asm-prev");
     const next = qs("asm-next");
@@ -2236,10 +2244,17 @@ final class Plugin_Adoptables_UI_Shortcode {
     const dev = currentDevice();
     const cols = columnsFor(dev);
     const configuredRows = ASM_WIDGET.rows[dev] || 3;
+    const fitKey = [ROOT.clientWidth, window.innerHeight, ROOT.dataset.rpsFit, ROOT.dataset.rpsView, cols, configuredRows].join(':');
+    if (measuredFitKey !== fitKey) {
+      measuredFitKey = fitKey;
+      measuredFitRows = Infinity;
+    }
     const order = ASM_WIDGET.builderCardOrder || [];
-    const hasBreed = !order.length || order.includes('breed_line') || !order.some(key => ['image','reservation_badge','name_meta','favourite_button'].includes(key));
-    const rows = typeof window.RPSGalleryFit === 'function' ? window.RPSGalleryFit(ROOT, grid, configuredRows, cols, hasBreed) : configuredRows;
+    const hasBreed = ASM_WIDGET.showCardBreed !== false && (!order.length || order.includes('breed_line') || !order.some(key => ['image','reservation_badge','name_meta','favourite_button'].includes(key)));
+    const rowCeiling = ROOT.dataset.rpsFit === 'true' ? Math.min(configuredRows, measuredFitRows) : configuredRows;
+    const rows = typeof window.RPSGalleryFit === 'function' ? window.RPSGalleryFit(ROOT, grid, rowCeiling, cols, hasBreed) : rowCeiling;
     const perPage = Math.max(1, cols * rows);
+    if (anchor !== null) pageIndex = Math.floor(anchor / perPage);
 
     const sourceCats = Array.isArray(filteredCats) ? filteredCats : (Array.isArray(allCats) ? allCats : []);
     const pageCount = Math.max(1, Math.ceil(sourceCats.length / perPage));
@@ -2273,6 +2288,16 @@ final class Plugin_Adoptables_UI_Shortcode {
     if (label) label.textContent = '';
     if (label && label.parentElement) label.parentElement.style.display = 'none';
     labelB.textContent = text;
+
+    // Saved card extras and theme typography can make rendered rows taller
+    // than the initial estimate. Repaginate against the actual widget, rather
+    // than compressing photographs or leaving the navigation off-screen.
+    if (ROOT.dataset.rpsFit === 'true' && rows > 1 && slice.length > cols &&
+        ROOT.scrollHeight > ROOT.clientHeight + 2) {
+      measuredFitRows = rows - 1;
+      renderPage(start);
+      return;
+    }
 
     const atStart = pageIndex <= 0;
     const atEnd = pageIndex >= pageCount - 1;
