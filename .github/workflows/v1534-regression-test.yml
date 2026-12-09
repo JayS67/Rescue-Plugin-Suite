@@ -31,3 +31,15 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
       - name: Gallery screen-fit regression
         run: node tests/gallery-screen-fit.cjs
+      - name: Gallery screen-fit regression in WebKit
+        if: always()
+        run: |
+          sed "s/const { chromium } = require('playwright');/const { webkit: chromium } = require('playwright');/" tests/gallery-screen-fit.cjs > tests/gallery-webkit.cjs
+          node tests/gallery-webkit.cjs
+      - name: Render actual shortcode fixtures and test profile modals
+        if: always()
+        run: |
+          php tests/adoptables-preview.php > /tmp/rps-adoptables.html
+          php tests/adoptables-preview.php --adopted > /tmp/rps-adopted.html
+          RPS_ADOPTABLES_FIXTURE=/tmp/rps-adoptables.html node tests/adoptables-actual-preview.cjs
+          RPS_ADOPTED_FIXTURE=/tmp/rps-adopted.html node tests/adopted-modal-preview.cjs
