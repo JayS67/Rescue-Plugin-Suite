@@ -1,3 +1,11 @@
+## 15.3.0
+
+- Introduce an editorial design preset inspired by StraySafe: Fraunces-style headings, curved edges, configurable purple and gold accents, photo-led cards and pill-shaped featured controls. Classic styling remains available.
+- Feature one to twelve available animals in a responsive, manually navigated gallery. Specify random/newest count or ordered manual IDs; unavailable manual selections are skipped. Keep existing single-animal settings and shortcode compatibility.
+- Add opt-out one-screen mode for public widgets, responsive galleries with a single row per page, compact quiz results, and keyboard-accessible scrolling for longer forms and content.
+- Resolve featured animal links to the configured or discovered adoption page; preserve per-animal click tracking.
+- Keep existing module colours, filters, custom text, card designs, data connections and payment settings.
+
 ## 15.2.3
 
 - Restore prominent full-width cat photographs across all grid card designs.

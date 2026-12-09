@@ -1,5 +1,12 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.2.3
+Stable tag: 15.3.0
+
+15.3.0
+- Editorial brand preset with configurable heading font and secondary/accent colours.
+- Featured Animal supports up to 12 random, newest or manually selected animals, with responsive browsing.
+- Fit-to-screen mode reduces gallery page size and bounds public widgets without hiding longer content.
+- Set design and screen-fit options in General > Shared styling, and animal selection in Featured Animal > Filters.
+- Existing shortcode remains supported. Optional overrides: [featured_animal count="4"] or [featured_animal ids="42,73,99"].
 
 15.2.3
 - Prominent edge-to-edge photographs in rounded square frames across animal card designs.

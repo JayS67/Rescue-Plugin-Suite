@@ -781,6 +781,7 @@ final class Plugin_Adoptables_UI_Shortcode {
 
     $vars = [
       "--asm-brand: " . esc_attr($o['brand_color']),
+      "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])),
       "--asm-bg: " . esc_attr($o['background_color']),
       "--asm-paw-opacity: " . esc_attr((string)$o['paw_opacity']),
       "--asm-modal-maxw: " . (int)$o['modal_max_width'] . "px",
@@ -1161,7 +1162,7 @@ final class Plugin_Adoptables_UI_Shortcode {
   #asm-modal .rps-modal-animal-nav .asm-modal-nav[disabled]{opacity:.45;cursor:not-allowed;}
 </style>
 
-<div <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('adoptables'); ?> id="asm-adoptables-widget"
+<div <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('adoptables'); ?> id="asm-adoptables-widget" role="region" aria-label="Adoptable animals"
      class="rps-widget min-h-full w-full overflow-x-hidden overflow-y-auto relative rounded-xl"
      data-asm-renderer-version="<?php echo esc_attr(PLUGIN_SUITE_VERSION); ?>"
      data-asm-rest-url="<?php echo esc_url(rest_url('plugin/v1/adoptables')); ?>"
@@ -1793,16 +1794,24 @@ final class Plugin_Adoptables_UI_Shortcode {
     return "m";
   }
 
+  function columnsFor(dev){
+    const configured = ASM_WIDGET.cols[dev] || 2;
+    if (ROOT.dataset.rpsFit !== 'true') return configured;
+    if (ROOT.dataset.rpsView === 'list') return 1;
+    const width = Math.max(1, qs("asm-grid").clientWidth || ROOT.clientWidth);
+    return Math.max(1, Math.min(configured, Math.floor((width + 12) / 152)));
+  }
+
   function applyGridColumns(){
     const grid = qs("asm-grid");
     if(!grid) return;
 
     const dev = currentDevice();
-    const cols = ASM_WIDGET.cols[dev] || 2;
+    const cols = columnsFor(dev);
     const g = ASM_WIDGET.gaps[dev] || { x: 20, y: 20 };
 
     grid.style.display = "grid";
-    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    grid.style.setProperty("grid-template-columns", `repeat(${cols}, minmax(0, 1fr))`, ROOT.dataset.rpsFit === "true" ? "important" : "");
     grid.style.columnGap = `${g.x}px`;
     grid.style.rowGap = `${g.y}px`;
   }
@@ -2112,6 +2121,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const grid = qs("asm-grid");
     if(!wrap || !grid) return;
     wrap.style.minHeight = "0px";
+    if (ROOT.dataset.rpsFit === "true") return;
     const h = grid.getBoundingClientRect().height;
     stableMinHeight = Math.max(stableMinHeight, Math.ceil(h));
     wrap.style.minHeight = stableMinHeight + "px";
@@ -2214,8 +2224,8 @@ final class Plugin_Adoptables_UI_Shortcode {
     applyGridColumns();
 
     const dev = currentDevice();
-    const cols = ASM_WIDGET.cols[dev] || 2;
-    const rows = ASM_WIDGET.rows[dev] || 3;
+    const cols = columnsFor(dev);
+    const rows = ROOT.dataset.rpsFit === "true" ? 1 : (ASM_WIDGET.rows[dev] || 3);
     const perPage = Math.max(1, cols * rows);
 
     const sourceCats = Array.isArray(filteredCats) ? filteredCats : (Array.isArray(allCats) ? allCats : []);
@@ -2971,6 +2981,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       if(e.key === "ArrowRight") openAdjacentModal(1);
     });
 
+    ROOT.addEventListener("rps:view-change", () => { if (ROOT.dataset.rpsFit === "true") { pageIndex = 0; resetStableHeight(); renderPage(); } });
     window.addEventListener("resize", () => {
       resetStableHeight();
       renderPage();

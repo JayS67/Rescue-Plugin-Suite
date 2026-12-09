@@ -51,7 +51,7 @@ final class Plugin_Forms_Shortcodes {
 
         ob_start();
         ?>
-        <section class="rescue-suite-form-wrap rps-widget" aria-label="Online application form">
+        <section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(); ?> class="rescue-suite-form-wrap rps-widget" aria-label="Online application form">
             <noscript><p>This application form requires JavaScript. Please contact the rescue if you need help applying.</p></noscript>
             <div id="asm3-onlineform" aria-live="polite"></div>
             <script type="text/javascript" src="<?php echo esc_url($script_url); ?>"></script>

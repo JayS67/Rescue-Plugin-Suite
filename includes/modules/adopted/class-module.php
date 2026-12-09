@@ -678,6 +678,7 @@ final class Plugin_Adopted_UI_Shortcode {
 
       // Alias to match Adoptables UI paw SVG fill token (as requested)
       "--asm-brand: " . esc_attr($o['brand_color']),
+      "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])),
 
       "--plugin-cols-m: " . (int)$o['cols_mobile'],
       "--plugin-cols-t: " . (int)$o['cols_tablet'],
@@ -1217,10 +1218,15 @@ final class Plugin_Adopted_UI_Shortcode {
 
   function colsFor(dev){
     const prop = dev === "m" ? "--plugin-cols-m" : (dev === "t" ? "--plugin-cols-t" : "--plugin-cols-d");
-    return Number(getComputedStyle(ROOT).getPropertyValue(prop)) || 2;
+    const configured = Number(getComputedStyle(ROOT).getPropertyValue(prop)) || 2;
+    if (ROOT.dataset.rpsFit !== 'true') return configured;
+    if (ROOT.dataset.rpsView === 'list') return 1;
+    const width = Math.max(1, qs("asm-plugin-grid").clientWidth || ROOT.clientWidth);
+    return Math.max(1, Math.min(configured, Math.floor((width + 12) / 152)));
   }
 
   function rowsFor(dev){
+    if (ROOT.dataset.rpsFit === "true") return 1;
     const value = CFG.rows && Object.prototype.hasOwnProperty.call(CFG.rows, dev) ? Number(CFG.rows[dev]) : 1;
     return Math.max(1, value || 1);
   }
@@ -1230,7 +1236,7 @@ final class Plugin_Adopted_UI_Shortcode {
     if(!grid) return;
     const dev = currentDevice();
     const cols = colsFor(dev);
-    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    grid.style.setProperty("grid-template-columns", `repeat(${cols}, minmax(0, 1fr))`, ROOT.dataset.rpsFit === "true" ? "important" : "");
   }
 
   function perPageCount(){
@@ -1877,6 +1883,7 @@ final class Plugin_Adopted_UI_Shortcode {
       openRequestedAdoptedAnimal();
     });
 
+    ROOT.addEventListener("rps:view-change", () => { if (ROOT.dataset.rpsFit === "true") { pageIndex = 0; renderPage(); } });
     window.addEventListener("resize", () => { renderPage(); }, { passive: true });
 
     setYearOptions();
