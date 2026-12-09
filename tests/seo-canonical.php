@@ -8,7 +8,7 @@ function get_query_var($key) { global $queries; return $queries[$key] ?? ''; }
 function get_option($key, $default = []) { return $default; }
 function get_transient($key) {
   global $reads; $reads++;
-  return [['ANIMALID'=>'42', 'ANIMALNAME'=>'Mittens </script><script>alert(1)</script>', 'ANIMALCOMMENTS'=>'A friendly rescue cat.']];
+  return [['ID'=>'901', 'ANIMALID'=>'42', 'ANIMALNAME'=>'Mittens </script><script>alert(1)</script>', 'ANIMALCOMMENTS'=>'A friendly rescue cat.']];
 }
 function esc_url_raw($url) { return $url; }
 function get_posts($args) { return []; }
@@ -35,12 +35,12 @@ function get_permalink($post) { return home_url('/adopt/'); }
 require dirname(__DIR__) . '/includes/core/class-seo.php';
 function ok($condition, $message) { if (!$condition) throw new RuntimeException($message); echo "ok: $message\n"; }
 $canonical = 'https://rescue.example/cats/42/';
-$_GET['cat'] = '42';
+$_GET['rps_cat'] = '42';
 $_SERVER['REQUEST_URI'] = '/adopt/?cat=42&utm_source=mail';
 ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Modal and tracking variants select the crawlable profile canonical');
 $_SERVER['REQUEST_URI'] = '//other.example/adopt/?cat=42';
 ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Request URI cannot change the canonical host');
-unset($_GET['cat']);
+unset($_GET['rps_cat']);
 $queries[Plugin_UI_Suite_SEO::ADOPTABLE_VAR] = '42-old-name';
 ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Old profile slugs canonicalise to the stable animal ID');
 ob_start(); Plugin_UI_Suite_SEO::head_metadata(); $head = ob_get_clean();
@@ -83,3 +83,5 @@ ob_start(); Plugin_UI_Suite_SEO::page_level_schema(); $stats_schema = ob_get_cle
 preg_match('/<script[^>]*>(.*?)<\/script>/s', $stats_schema, $match);
 $stats_data = json_decode($match[1] ?? '', true);
 ok(($stats_data['@type'] ?? '') === 'NGO' && stripos($stats_schema, 'Dataset') === false, 'Impact widgets do not emit an inapplicable Dataset rich result or Dataset description');
+
+ok(Plugin_UI_Suite_SEO::profile_url(['ID'=>901,'ANIMALID'=>42],false) === Plugin_UI_Suite_SEO::profile_url(['ID'=>700,'ANIMALID'=>42],true), 'Movement IDs cannot change the stable animal URL');

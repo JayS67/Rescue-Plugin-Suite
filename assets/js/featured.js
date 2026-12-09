@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const animalId = animal => String(animal.ID ?? animal.ANIMALID ?? animal.AnimalID ?? animal.animalid ?? '').trim();
+  const animalId = animal => String(animal.ANIMALID ?? animal.AnimalID ?? animal.animalid ?? animal.ID ?? animal.Id ?? '').trim();
   const isCat = animal => Number(animal.SPECIESID ?? animal.SpeciesID ?? 0) === 2 || /\bcat(s)?\b/i.test(String(animal.SPECIESNAME ?? animal.SpeciesName ?? ''));
   const nameOf = animal => String(animal.ANIMALNAME ?? animal.AnimalName ?? 'Animal').trim() || 'Animal';
   const slugPart = value => String(value || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -81,7 +81,7 @@
         if (config.profileBase && id) link.href = config.profileBase + encodeURIComponent(id) + '/';
         else {
           const href = new URL(config.pageUrl, location.href);
-          href.searchParams.set('cat', modalSlug(animal));
+          href.searchParams.set('rps_cat', modalSlug(animal));
           link.href = href.href;
         }
         link.setAttribute('aria-label', config.button + ': ' + name);

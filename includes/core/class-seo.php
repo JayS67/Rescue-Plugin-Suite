@@ -93,12 +93,12 @@ final class Plugin_UI_Suite_SEO {
     $id = self::animal_id($animal);
     $base = self::ui_page_url($adopted);
     if (!$id || $base === '') return self::profile_url($animal, $adopted);
-    return add_query_arg([$adopted ? 'adopted' : 'cat' => $id], remove_query_arg(['cat','adopted'], $base));
+    return add_query_arg([$adopted ? 'adopted' : 'rps_cat' => $id], remove_query_arg(['cat','rps_cat','adopted'], $base));
   }
 
   private static function animal_id($a) {
     if (!is_array($a)) return '';
-    $raw = $a['ID'] ?? $a['ANIMALID'] ?? $a['AnimalID'] ?? $a['animalid'] ?? '';
+    $raw = $a['ANIMALID'] ?? $a['AnimalID'] ?? $a['animalid'] ?? $a['ID'] ?? $a['Id'] ?? '';
     return preg_replace('/\D+/', '', (string)$raw);
   }
 
@@ -272,8 +272,9 @@ final class Plugin_UI_Suite_SEO {
   }
 
   private static function requested_modal_profile($allow_other_status = false) {
-    $cat = isset($_GET['cat']) ? sanitize_text_field(wp_unslash($_GET['cat'])) : '';
-    $adopted = isset($_GET['adopted']) ? sanitize_text_field(wp_unslash($_GET['adopted'])) : '';
+    $cat_value = $_GET['rps_cat'] ?? $_GET['cat'] ?? '';
+    $cat = is_string($cat_value) ? sanitize_text_field(wp_unslash($cat_value)) : '';
+    $adopted = isset($_GET['adopted']) && is_string($_GET['adopted']) ? sanitize_text_field(wp_unslash($_GET['adopted'])) : '';
     if ($cat === '' && $adopted === '') return null;
     $is_adopted = $adopted !== '';
     // WordPress itself uses ?cat= for category queries. Only suite display pages
@@ -409,6 +410,7 @@ final class Plugin_UI_Suite_SEO {
     $configured = trim((string)($options['apply_form_shortcode'] ?? ''));
     if (empty($options['enable_general_apply']) || $configured === '') return;
     $shortcode = $configured[0] === '[' ? $configured : '[' . $configured . ']';
+    Plugin_UI_Suite_Plugin::enqueue_widget_experience_assets();
     $form = do_shortcode($shortcode);
     if (trim($form) === '' || $form === $shortcode) $form = '<p>The adoption form is temporarily unavailable. Please contact the rescue.</p>';
     status_header(200);

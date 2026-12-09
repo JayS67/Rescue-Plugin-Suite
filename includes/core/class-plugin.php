@@ -867,8 +867,8 @@ final class Plugin_UI_Suite_Plugin {
 	      function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 	      function escAttr(s){ return escHtml(s).replace(/"/g,String.fromCharCode(38,113,117,111,116,59)).replace(/'/g,String.fromCharCode(38,35,48,51,57,59)); }
 	      function slugifyPart(value){ return String(value || '').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').replace(/-{2,}/g,'-'); }
-	      function catModalSlug(a){ const id=String(a.ID ?? a.ANIMALID ?? a.AnimalID ?? '').replace(/\D+/g,''); const name=slugifyPart(a.ANIMALNAME ?? a.AnimalName ?? ''); const code=slugifyPart(a.CODE ?? a.SHELTERCODE ?? a.ShelterCode ?? ''); return [name, code].filter(Boolean).join('-') || id; }
-	      function modalLink(a){ const id=String(a.ID ?? a.ANIMALID ?? a.AnimalID ?? a.animalid ?? '').replace(/\D+/g,''); return id ? profileBase + encodeURIComponent(id) + '/' : (adoptablesPageUrl || window.location.href); }
+	      function catModalSlug(a){ const id=String(a.ANIMALID ?? a.AnimalID ?? a.animalid ?? a.ID ?? a.Id ?? '').replace(/\D+/g,''); const name=slugifyPart(a.ANIMALNAME ?? a.AnimalName ?? ''); const code=slugifyPart(a.CODE ?? a.SHELTERCODE ?? a.ShelterCode ?? ''); return [name, code].filter(Boolean).join('-') || id; }
+	      function modalLink(a){ const id=String(a.ANIMALID ?? a.AnimalID ?? a.animalid ?? a.ID ?? a.Id ?? '').replace(/\D+/g,''); return id ? profileBase + encodeURIComponent(id) + '/' : (adoptablesPageUrl || window.location.href); }
 	      function descText(a){ return safe(a.ANIMALCOMMENTS ?? a.WEBSITEMEDIANOTES ?? a.DESCRIPTION ?? a.ANIMALDESCRIPTION).toLowerCase(); }
       function sexValue(a){ const raw=safe(a.SEXNAME ?? a.SexName ?? a.SEX); if(/^f/i.test(raw) || raw==='0') return 'Female'; if(/^m/i.test(raw) || raw==='1') return 'Male'; return raw; }
       function ageMonths(a){
@@ -898,7 +898,7 @@ final class Plugin_UI_Suite_Plugin {
       function goodWithDogs(a){ return normaliseChoice(pickVal(a,['ISGOODWITHDOGSNAME','GoodWithDogsName','good_with_dogs_name','GOODWITHDOGSNAME','GOODWITHDOGS','GoodWithDogs','good_with_dogs','GOOD_WITH_DOGS']), ['Yes','No','Unknown','Selective']); }
       function goodWithChildren(a){ return normaliseChoice(pickVal(a,['ISGOODWITHCHILDRENNAME','GoodWithChildrenName','good_with_children_name','GOODWITHCHILDRENNAME','GOODWITHCHILDREN','GoodWithChildren','good_with_children','GOOD_WITH_CHILDREN']), ['Yes','No','Unknown','Over 5','Over 12']); }
       function hasPending(a){ return String(a.primary_reservation_status ?? '').toLowerCase()==='pending adoption'; }
-      function img(a){ const id=String(a.ID ?? a.ANIMALID ?? a.AnimalID ?? ''); return <?php echo wp_json_encode(rest_url('plugin/v1/animal-image')); ?> + '?animalid=' + encodeURIComponent(id) + '&seq=1'; }
+      function img(a){ const id=String(a.ANIMALID ?? a.AnimalID ?? a.animalid ?? a.ID ?? a.Id ?? ''); return <?php echo wp_json_encode(rest_url('plugin/v1/animal-image')); ?> + '?animalid=' + encodeURIComponent(id) + '&seq=1'; }
 	      function matchesAll(a,opts){ return (opts.age==='either' || ageBand(a)===opts.age) && (opts.sex==='either' || sexValue(a)===opts.sex) && (opts.indoor==='either' || (opts.indoor==='yes' ? hasIndoor(a) : !hasIndoor(a))) && (opts.bonded==='either' || (opts.bonded==='yes' ? hasBonded(a) : !hasBonded(a))) && (opts.goodCats==='either' || goodWithCats(a)===opts.goodCats) && (opts.goodDogs==='either' || goodWithDogs(a)===opts.goodDogs) && (opts.goodChildren==='either' || goodWithChildren(a)===opts.goodChildren); }
       function scoreAnimal(a, opts){
         let score=0;

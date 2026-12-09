@@ -1220,7 +1220,7 @@ add_action('rest_api_init', function () {
           if (array_key_exists($k, $row)) $out[$k] = $row[$k];
         }
 
-        $aid = (int)($row['ID'] ?? $row['AnimalID'] ?? $row['ANIMALID'] ?? 0);
+        $aid = (int)($row['ANIMALID'] ?? $row['AnimalID'] ?? $row['animalid'] ?? $row['ID'] ?? 0);
         $reservation_row = ($aid > 0 && isset($reservations[$aid])) ? $reservations[$aid] : null;
 
         $age_months = plugin_asm_age_to_months($row['ANIMALAGE'] ?? $row['AnimalAge'] ?? '');

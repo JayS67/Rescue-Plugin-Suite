@@ -1662,7 +1662,7 @@ final class Plugin_Adoptables_UI_Shortcode {
   const FAVOURITES_KEY = "plugin_suite_favourites_v1";
 
   function getCatId(a){
-    return String(a.ID ?? a.AnimalID ?? a.ANIMALID ?? a.animalid ?? "");
+    return String(a.ANIMALID ?? a.AnimalID ?? a.animalid ?? a.ID ?? a.Id ?? "").replace(/\D+/g, "");
   }
 
   function getViewedItems(){
@@ -1762,14 +1762,15 @@ final class Plugin_Adoptables_UI_Shortcode {
   function syncModalUrl(animal){
     if (!ASM_WIDGET.enableDeepLinks || !window.history || !window.history.replaceState) return;
     const url = new URL(window.location.href);
-    if (animal) url.searchParams.set("cat", String(getCatId(animal)));
-    else url.searchParams.delete("cat");
+    url.searchParams.delete("cat");
+    if (animal) url.searchParams.set("rps_cat", String(getCatId(animal)));
+    else url.searchParams.delete("rps_cat");
     window.history.replaceState({}, "", url.toString());
   }
 
   function requestedCatId(){
     const url = new URL(window.location.href);
-    return (url.searchParams.get("cat") || "").trim().toLowerCase();
+    return (url.searchParams.get("rps_cat") || url.searchParams.get("cat") || "").trim().toLowerCase();
   }
 
 
@@ -2328,7 +2329,7 @@ final class Plugin_Adoptables_UI_Shortcode {
         openBtn.addEventListener("click", (event) => {
           if (!ASM_WIDGET.enableModals || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           const id = openBtn.getAttribute("data-animalid");
-          const a = sourceCats.find(x => String(x.ID ?? x.ANIMALID ?? x.animalid ?? x.AnimalID) === String(id));
+          const a = sourceCats.find(x => String(getCatId(x)) === String(id));
           if(a && ASM_WIDGET.enableModals) { event.preventDefault(); openModal(a); }
         });
       }
@@ -2711,7 +2712,9 @@ final class Plugin_Adoptables_UI_Shortcode {
           doc.addEventListener('submit', () => { submitted = true; }, true);
           resizeFrame = () => {
             if (!frame.isConnected || formCol.classList.contains('hidden')) return;
-            const height = Math.ceil(Math.max(doc.body.scrollHeight, doc.body.getBoundingClientRect().height));
+            const target = doc.getElementById('asm3-onlineform');
+            if (!target) return;
+            const height = Math.ceil(Math.max(target.scrollHeight, target.getBoundingClientRect().height) + target.getBoundingClientRect().top);
             if (height > 0) {
               const wanted = Math.max(320, height + 12) + 'px';
               if (frame.style.height !== wanted) frame.style.height = wanted;
@@ -2987,7 +2990,7 @@ final class Plugin_Adoptables_UI_Shortcode {
 	      const openRequestedCat = () => {
 	        const wanted = requestedCatId();
 	        if (!wanted) return false;
-	        const target = allCats.find(x => String(getCatId(x)).toLowerCase() === wanted || catShareSlug(x) === wanted);
+	        const target = allCats.find(x => String(getCatId(x)).toLowerCase() === wanted || catShareSlug(x) === wanted || wanted.startsWith(String(getCatId(x)) + "-"));
 	        if (target) {
 	          openModal(target);
 	          return true;
