@@ -1182,7 +1182,9 @@ final class Plugin_Adopted_UI_Shortcode {
   ]); ?>;
 
   const CFG = {
-    profileBase: <?php echo wp_json_encode(home_url('/cats/')); ?>,
+    profileBase: <?php echo wp_json_encode(home_url('/happy-tails/')); ?>,
+    routeAnimalId: <?php echo wp_json_encode(class_exists('Plugin_UI_Suite_SEO') && method_exists('Plugin_UI_Suite_SEO','current_route_id') ? Plugin_UI_Suite_SEO::current_route_id(true) : ''); ?>,
+    listPage: <?php echo wp_json_encode(function_exists('get_permalink') ? (get_permalink() ?: home_url('/happy-tails/')) : home_url('/happy-tails/')); ?>,
     proxyBase: "/wp-json/plugin/v1",
     brandColor: getComputedStyle(ROOT).getPropertyValue("--plugin-brand").trim() || "#ff647e",
     textColor: getComputedStyle(ROOT).getPropertyValue("--plugin-text").trim() || "#334155",
@@ -1278,24 +1280,39 @@ final class Plugin_Adopted_UI_Shortcode {
     const name = safeText(animal?.ANIMALNAME ?? animal?.AnimalName ?? animal?.NAME, "");
     const code = safeText(animal?.CODE ?? animal?.SHELTERCODE ?? animal?.ShelterCode, "");
     const id = getNumericAnimalId(animal);
-    return [slugifyPart(name), slugifyPart(code)].filter(Boolean).join("-") || id;
+    return slugifyPart(code) ? [slugifyPart(name) || "cat", slugifyPart(code)].join("-") : id;
   }
 
   function adoptedModalUrl(animal){
+    if (!animal) return window.location.href;
     const id = getNumericAnimalId(animal);
-    return CFG.enableDeepLinks && id ? CFG.profileBase + encodeURIComponent(id) + "/" : (CFG.adoptedPageUrl || window.location.href);
+    if (!id) return window.location.href;
+    return CFG.profileBase + encodeURIComponent(adoptedShareSlug(animal)) + "/";
   }
+
+  const initialProfileUrl = new URL(window.location.href);
+  const publicProfileBase = new URL(CFG.profileBase, window.location.origin);
+  const initialProfilePath = initialProfileUrl.pathname;
+  const listingUrl = initialProfilePath.startsWith(publicProfileBase.pathname) && initialProfilePath !== publicProfileBase.pathname
+    ? new URL(CFG.listPage || publicProfileBase.href, window.location.origin) : new URL(initialProfileUrl.href);
+  listingUrl.searchParams.delete("rps_cat");
+  listingUrl.searchParams.delete("adopted");
+  
 
   function syncAdoptedModalUrl(animal){
     if (!CFG.enableDeepLinks || !window.history || !window.history.replaceState) return;
-    const url = new URL(window.location.href);
-    if (animal) url.searchParams.set("adopted", getNumericAnimalId(animal));
-    else url.searchParams.delete("adopted");
-    window.history.replaceState({}, "", url.toString());
+    window.history.replaceState({}, "", animal ? adoptedModalUrl(animal) : listingUrl.href);
   }
 
   function requestedAdoptedId(){
     const url = new URL(window.location.href);
+    if (url.pathname.startsWith(publicProfileBase.pathname)) {
+      const slug = url.pathname.slice(publicProfileBase.pathname.length).replace(/\/$/, "");
+      if (slug && !slug.includes("/")) {
+        if (url.pathname === initialProfilePath && CFG.routeAnimalId) return String(CFG.routeAnimalId);
+        try { return decodeURIComponent(slug).toLowerCase(); } catch(e) { return ""; }
+      }
+    }
     return (url.searchParams.get("adopted") || "").trim().toLowerCase();
   }
 
@@ -1417,7 +1434,7 @@ final class Plugin_Adopted_UI_Shortcode {
       : `<div class="w-full h-full flex items-center justify-center text-4xl">🐾</div>`;
 
     return `
-      <a href="${escAttr(CFG.profileBase)}${encodeURIComponent(animalId)}/" class="rps-animal-card asm-card group text-left bg-white w-full" data-animalid="${safeId}"
+      <a href="${escAttr(CFG.profileBase + encodeURIComponent(adoptedShareSlug(a)) + '/')}" class="rps-animal-card asm-card group text-left bg-white w-full" data-animalid="${safeId}"
            style="border-style:solid;border-color:var(--plugin-card-border-color);border-width:var(--plugin-card-border-width);" ${CFG.enableModals ? `aria-label="View adoption story for ${safeNameAttr}" aria-haspopup="dialog" aria-controls="asm-plugin-modal"` : ''}>
         <span class="rps-card-media relative block"><span class="bg-gray-100 aspect-square w-full block" style="line-height:0;overflow:hidden;">${imageBlock}</span></span>
         <span class="rps-card-details block"><span class="rps-card-name plugin-card-name block">${safeName}</span><span class="rps-card-meta plugin-card-meta block">${cardMeta}</span><span class="rps-card-excerpt">${excerpt}</span></span>

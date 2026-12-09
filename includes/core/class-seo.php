@@ -12,6 +12,9 @@ final class Plugin_UI_Suite_SEO {
   public static function init() {
     add_action('init', [__CLASS__, 'rewrite_rules'], 5);
     add_filter('query_vars', [__CLASS__, 'query_vars']);
+    add_action('parse_request', [__CLASS__, 'route_pretty_profile']);
+    add_filter('redirect_canonical', [__CLASS__, 'preserve_pretty_profile'], 10, 2);
+    add_action('template_redirect', [__CLASS__, 'redirect_pretty_profile'], 2);
     add_action('template_redirect', [__CLASS__, 'render_general_application'], 1);
     add_action('template_redirect', [__CLASS__, 'redirect_legacy_modal'], 2);
     add_action('template_redirect', [__CLASS__, 'render_profile_page']);
@@ -51,10 +54,55 @@ final class Plugin_UI_Suite_SEO {
     return $vars;
   }
 
+  private static $pretty_profile = null;
+  private static $pretty_widget_page = false;
+
+  public static function profile_base($adopted = false) {
+    return home_url($adopted ? '/happy-tails/' : '/adopt/');
+  }
+
   public static function profile_url($animal, $adopted = false) {
     $id = self::animal_id($animal);
     if (!$id) return home_url('/');
-    return home_url('/cats/' . rawurlencode($id) . '/');
+    return self::profile_base($adopted) . rawurlencode(self::modal_slug($animal)) . '/';
+  }
+
+  public static function current_route_id($adopted = false) {
+    $p = self::$pretty_profile;
+    return $p && $p['adopted'] === $adopted ? self::animal_id($p['animal']) : '';
+  }
+
+  // Resolve the public path before the main query, loading the existing
+  // listing page and its normal theme instead of redirecting to query args.
+  public static function route_pretty_profile($wp) {
+    if (!preg_match('~^(adopt|happy-tails)/([^/]+)/?$~', trim((string)$wp->request, '/'), $m)) return;
+    $existing = get_page_by_path(trim((string)$wp->request, '/'), OBJECT, ['page']);
+    if ($existing && $existing->post_status === 'publish') return;
+    $p = self::resolve_public_animal(rawurldecode($m[2]));
+    if (!$p) return;
+    $p['requested_adopted'] = $m[1] === 'happy-tails';
+    $p['requested_slug'] = rawurldecode($m[2]);
+    self::$pretty_profile = $p;
+    $base = self::ui_page_url($p['adopted']);
+    $page_id = $base ? url_to_postid($base) : 0;
+    if ($page_id && get_post_status($page_id) === 'publish') {
+      $wp->query_vars = ['page_id' => $page_id];
+      self::$pretty_widget_page = true;
+    }
+  }
+
+  public static function preserve_pretty_profile($redirect, $requested = '') {
+    return self::$pretty_profile ? false : $redirect;
+  }
+
+  public static function redirect_pretty_profile() {
+    $p = self::$pretty_profile;
+    if (!$p) return;
+    $canonical = self::profile_url($p['animal'], $p['adopted']);
+    nocache_headers();
+    if ($p['requested_adopted'] !== $p['adopted'] || $p['requested_slug'] !== self::modal_slug($p['animal'])) {
+      if (wp_safe_redirect($canonical, 302, 'Rescue Plugin Suite')) exit;
+    }
   }
 
   private static function ui_page_url($adopted) {
@@ -68,6 +116,10 @@ final class Plugin_UI_Suite_SEO {
     $base = esc_url_raw($global[$adopted ? 'adopted_page_url' : 'adoptables_page_url'] ?? '');
     if ($base === '' && !$adopted && class_exists('Plugin_Adopted_UI_Shortcode')) {
       $base = Plugin_Adopted_UI_Shortcode::resolve_adoptables_page_url([], $settings);
+    }
+    if ($base === '' && function_exists('get_page_by_path')) {
+      $page = get_page_by_path($adopted ? 'happy-tails' : 'adopt');
+      if ($page && $page->post_status === 'publish') $base = get_permalink($page);
     }
     if ($base === '') {
       $tag = $settings['shortcodes'][$module] ?? $module;
@@ -85,15 +137,12 @@ final class Plugin_UI_Suite_SEO {
     }
     // Only navigate to local widget pages, and never back into a resolver route.
     $path = trim((string)wp_parse_url($base, PHP_URL_PATH), '/');
-    if ($base === '' || !wp_validate_redirect($base, '') || preg_match('~(?:^|/)(?:cats|happy-endings)/[^/]+$~', $path)) return $urls[$module] = '';
+    if ($base === '' || !wp_validate_redirect($base, '') || preg_match('~(?:^|/)(?:cats|happy-endings|adopt|happy-tails)/[^/]+$~', $path)) return $urls[$module] = '';
     return $urls[$module] = $base;
   }
 
   private static function ui_modal_url($animal, $adopted = false) {
-    $id = self::animal_id($animal);
-    $base = self::ui_page_url($adopted);
-    if (!$id || $base === '') return self::profile_url($animal, $adopted);
-    return add_query_arg([$adopted ? 'adopted' : 'rps_cat' => $id], remove_query_arg(['cat','rps_cat','adopted'], $base));
+    return self::profile_url($animal, $adopted);
   }
 
   private static function animal_id($a) {
@@ -122,10 +171,10 @@ final class Plugin_UI_Suite_SEO {
   }
 
   private static function modal_slug($animal) {
-    $name = self::slug_part(self::animal_name($animal));
+    $name = self::slug_part(self::animal_name($animal)) ?: 'cat';
     $code = self::slug_part(self::shelter_code($animal));
     $slug = trim(implode('-', array_filter([$name, $code])), '-');
-    return $slug !== '' ? $slug : self::animal_id($animal);
+    return $code !== '' && $slug !== '' ? $slug : self::animal_id($animal);
   }
 
   private static function pick($a, $keys, $fallback = '') {
@@ -251,24 +300,46 @@ final class Plugin_UI_Suite_SEO {
     return $data;
   }
 
+  private static function resolve_public_animal($raw) {
+    $wanted = self::slug_part($raw);
+    if ($wanted === '') return null;
+    $records = [];
+    foreach ([false,true] as $status) {
+      foreach ($status ? self::fetch_adopted() : self::fetch_adoptables() as $animal) {
+        $id = self::animal_id($animal);
+        if ($id !== '' && !isset($records[$id])) $records[$id] = ['animal'=>$animal,'adopted'=>$status];
+      }
+    }
+    // Canonical slug first, then a unique stable shelter-code suffix (for
+    // renamed animals), and finally legacy numerical IDs.
+    $exact = [];
+    foreach ($records as $id=>$p) {
+      if ($wanted === self::modal_slug($p['animal'])) $exact[$id] = $p;
+    }
+    if (count($exact) === 1) return reset($exact);
+    if (count($exact) > 1) return null;
+    $matches = [];
+    foreach ($records as $id=>$p) {
+      $code = self::slug_part(self::shelter_code($p['animal']));
+      if ($code !== '' && ($wanted === $code || substr($wanted, -strlen($code)-1) === '-' . $code)) $matches[$id] = $p;
+    }
+    if (count($matches) === 1) return reset($matches);
+    if (count($matches) > 1) return null;
+    if (preg_match('/^(\d+)(?:-|$)/', $wanted, $m) && isset($records[$m[1]])) return $records[$m[1]];
+    // Older name-only links remain resolvable only where unambiguous.
+    $names = [];
+    foreach ($records as $id=>$p) {
+      if ($wanted === self::slug_part(self::animal_name($p['animal']))) $names[$id] = $p;
+    }
+    return count($names) === 1 ? reset($names) : null;
+  }
+
   private static function requested_profile() {
+    if (self::$pretty_profile) return self::$pretty_profile;
     $adoptable = get_query_var(self::ADOPTABLE_VAR);
     $adopted = get_query_var(self::ADOPTED_VAR);
     if (!$adoptable && !$adopted) return null;
-    $is_adopted = (bool)$adopted;
-    $slug = $is_adopted ? $adopted : $adoptable;
-    preg_match('/^(\d+)/', (string)$slug, $m);
-    $id = $m[1] ?? '';
-    if (!$id) return ['animal'=>null, 'adopted'=>$is_adopted];
-    // Adoptables take precedence in the event of a return/re-intake. Only
-    // public feed records can resolve; never query private shelter records.
-    foreach ([false, true] as $status) {
-      $list = $status ? self::fetch_adopted() : self::fetch_adoptables();
-      foreach ($list as $animal) {
-        if (self::animal_id($animal) === $id) return ['animal'=>$animal, 'adopted'=>$status];
-      }
-    }
-    return ['animal'=>null, 'adopted'=>$is_adopted];
+    return self::resolve_public_animal($adopted ?: $adoptable) ?: ['animal'=>null,'adopted'=>(bool)$adopted];
   }
 
   private static function requested_modal_profile($allow_other_status = false) {
@@ -293,23 +364,34 @@ final class Plugin_UI_Suite_SEO {
     $wanted_raw = $is_adopted ? $adopted : $cat;
     $wanted = self::slug_part($wanted_raw);
     if ($wanted === '') return null;
-    $statuses = $allow_other_status ? [false, true] : [$is_adopted];
-    foreach ($statuses as $status) {
-      $list = $status ? self::fetch_adopted() : self::fetch_adoptables();
-      foreach ($list as $animal) {
-        $id = self::animal_id($animal);
-        $slug = self::modal_slug($animal);
-        if ($id !== '' && ($wanted === strtolower($id) || $wanted === $slug || strpos($wanted, strtolower($id) . '-') === 0)) {
-          return ['animal'=>$animal, 'adopted'=>$status, 'modal'=>true, 'requested_adopted'=>$is_adopted];
-        }
+    if ($allow_other_status) {
+      $profile = self::resolve_public_animal($wanted);
+      if ($profile) return array_merge($profile, ['modal'=>true,'requested_adopted'=>$is_adopted]);
+      return null;
+    }
+    $matches = [];
+    foreach ($is_adopted ? self::fetch_adopted() : self::fetch_adoptables() as $animal) {
+      $id = self::animal_id($animal);
+      $slug = self::modal_slug($animal);
+      $code = self::slug_part(self::shelter_code($animal));
+      if ($id !== '' && ($wanted === $id || $wanted === $slug || strpos($wanted, $id . '-') === 0 ||
+          $wanted === self::slug_part(self::animal_name($animal)) ||
+          ($code !== '' && substr($wanted, -strlen($code)-1) === '-' . $code))) {
+        $matches[$id] = ['animal'=>$animal, 'adopted'=>$is_adopted, 'modal'=>true, 'requested_adopted'=>$is_adopted];
       }
     }
+    if (count($matches) === 1) return reset($matches);
     return null;
   }
 
   public static function redirect_legacy_modal() {
     $profile = self::requested_modal_profile(true);
-    if (!$profile || $profile['adopted'] === $profile['requested_adopted']) return;
+    if (!$profile) {
+      // rps_cat is owned by the suite, unlike WordPress's cat parameter.
+      $raw = $_GET['rps_cat'] ?? '';
+      if (is_string($raw) && $raw !== '') $profile = self::resolve_public_animal($raw);
+    }
+    if (!$profile) return;
     $destination = self::ui_modal_url($profile['animal'], $profile['adopted']);
     nocache_headers();
     if (wp_safe_redirect($destination, 302, 'Rescue Plugin Suite')) exit;
@@ -318,7 +400,7 @@ final class Plugin_UI_Suite_SEO {
   private static function current_profile() {
     $profile = self::requested_profile();
     if ($profile && !empty($profile['animal'])) {
-      $profile['modal'] = false;
+      $profile['modal'] = self::$pretty_widget_page;
       return $profile;
     }
     $modal = self::requested_modal_profile();
@@ -462,13 +544,10 @@ final class Plugin_UI_Suite_SEO {
     }
     $a = $profile['animal'];
     $adopted = $profile['adopted'];
-    $destination = self::ui_modal_url($a, $adopted);
-    $stable = self::profile_url($a, $adopted);
-    // Use a temporary redirect because adoption status can change again.
-    // No redirect if no widget is configured: retain the crawlable profile.
-    if ($destination !== $stable && wp_validate_redirect($destination, '') !== '') {
+    if (self::$pretty_widget_page) return;
+    if (!self::$pretty_profile) {
       nocache_headers();
-      if (wp_safe_redirect($destination, 302, 'Rescue Plugin Suite')) exit;
+      if (wp_safe_redirect(self::profile_url($a, $adopted), 302, 'Rescue Plugin Suite')) exit;
     }
     $name = self::animal_name($a);
     $age = self::pick($a, ['ANIMALAGE','AnimalAge']);
@@ -493,6 +572,8 @@ final class Plugin_UI_Suite_SEO {
         ])),
       ],
     ];
+    global $wp_query;
+    if ($wp_query) $wp_query->is_404 = false;
     status_header(200);
     get_header();
     ?>

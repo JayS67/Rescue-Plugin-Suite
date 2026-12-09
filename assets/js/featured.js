@@ -6,7 +6,8 @@
   const nameOf = animal => String(animal.ANIMALNAME ?? animal.AnimalName ?? 'Animal').trim() || 'Animal';
   const slugPart = value => String(value || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   function modalSlug(animal) {
-    return [slugPart(animal.ANIMALNAME ?? animal.AnimalName ?? ''), slugPart(animal.CODE ?? animal.SHELTERCODE ?? animal.ShelterCode)].filter(Boolean).join('-') || animalId(animal);
+    const code = slugPart(animal.CODE ?? animal.SHELTERCODE ?? animal.ShelterCode);
+    return code ? [slugPart(animal.ANIMALNAME ?? animal.AnimalName ?? animal.NAME) || 'cat', code].join('-') : animalId(animal);
   }
 
   // Only choose currently available, unique animals. Manual selections keep administrator order.
@@ -78,7 +79,7 @@
       if (config.profileBase || config.pageUrl) {
         const link = make('a', 'rps-featured-link', config.button);
         const id = animalId(animal).replace(/\D+/g, '');
-        if (config.profileBase && id) link.href = config.profileBase + encodeURIComponent(id) + '/';
+        if (config.profileBase && id) link.href = config.profileBase + encodeURIComponent(modalSlug(animal)) + '/';
         else {
           const href = new URL(config.pageUrl, location.href);
           href.searchParams.set('rps_cat', modalSlug(animal));

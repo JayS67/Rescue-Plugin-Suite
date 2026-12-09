@@ -815,3 +815,6 @@
 [data-rps-ui].rescue-suite-form-wrap .rps-form-heading :is(h2,p) {margin-inline:auto;}
 [data-rps-ui].rescue-suite-form-wrap .rps-form-heading h2::after {margin-inline:auto;}
 [data-rps-ui].rescue-suite-form-wrap[data-rps-show-titles=false][data-rps-show-subtitles=false] .rps-form-heading {display:none;}
+
+/* Keep actual outer gutters when a theme row spans the viewport. */
+[data-rps-ui].asm-featured-animal-widget { width:calc(100% - 2 * clamp(12px, 2vw, 24px)); max-width:1200px !important; }

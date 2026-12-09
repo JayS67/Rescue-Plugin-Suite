@@ -897,14 +897,14 @@ final class Plugin_UI_Suite_Plugin {
 	      const root=document.getElementById(<?php echo wp_json_encode($instance); ?>); if(!root) return;
 	      const endpoint=<?php echo wp_json_encode(rest_url('plugin/v1/adoptables')); ?>;
 	      const adoptablesPageUrl=<?php echo wp_json_encode($adoptables_page_url); ?>;
-	      const profileBase=<?php echo wp_json_encode(home_url('/cats/')); ?>;
+	      const profileBase=<?php echo wp_json_encode(home_url('/adopt/')); ?>;
 	      let animals=[];
 	      function safe(v){ return String(v ?? '').trim(); }
 	      function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 	      function escAttr(s){ return escHtml(s).replace(/"/g,String.fromCharCode(38,113,117,111,116,59)).replace(/'/g,String.fromCharCode(38,35,48,51,57,59)); }
 	      function slugifyPart(value){ return String(value || '').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').replace(/-{2,}/g,'-'); }
-	      function catModalSlug(a){ const id=String(a.ANIMALID ?? a.AnimalID ?? a.animalid ?? a.ID ?? a.Id ?? '').replace(/\D+/g,''); const name=slugifyPart(a.ANIMALNAME ?? a.AnimalName ?? ''); const code=slugifyPart(a.CODE ?? a.SHELTERCODE ?? a.ShelterCode ?? ''); return [name, code].filter(Boolean).join('-') || id; }
-	      function modalLink(a){ const id=String(a.ANIMALID ?? a.AnimalID ?? a.animalid ?? a.ID ?? a.Id ?? '').replace(/\D+/g,''); return id ? profileBase + encodeURIComponent(id) + '/' : (adoptablesPageUrl || window.location.href); }
+	      function catModalSlug(a){ const id=String(a.ANIMALID ?? a.AnimalID ?? a.animalid ?? a.ID ?? a.Id ?? '').replace(/\D+/g,''); const name=slugifyPart(a.ANIMALNAME ?? a.AnimalName ?? ''); const code=slugifyPart(a.CODE ?? a.SHELTERCODE ?? a.ShelterCode ?? ''); return code ? [name || 'cat', code].join('-') : id; }
+	      function modalLink(a){ const id=String(a.ANIMALID ?? a.AnimalID ?? a.animalid ?? a.ID ?? a.Id ?? '').replace(/\D+/g,''); return id ? profileBase + encodeURIComponent(catModalSlug(a)) + '/' : (adoptablesPageUrl || window.location.href); }
 	      function descText(a){ return safe(a.ANIMALCOMMENTS ?? a.WEBSITEMEDIANOTES ?? a.DESCRIPTION ?? a.ANIMALDESCRIPTION).toLowerCase(); }
       function sexValue(a){ const raw=safe(a.SEXNAME ?? a.SexName ?? a.SEX); if(/^f/i.test(raw) || raw==='0') return 'Female'; if(/^m/i.test(raw) || raw==='1') return 'Male'; return raw; }
       function ageMonths(a){
@@ -981,7 +981,7 @@ final class Plugin_UI_Suite_Plugin {
     $config = [
       'mode'=>$mode, 'ids'=>$ids, 'count'=>$count, 'catsOnly'=>!empty($options['cats_only']),
       'endpoint'=>rest_url('plugin/v1/adoptables'), 'imageEndpoint'=>rest_url('plugin/v1/animal-image'),
-      'pageUrl'=>$adoptables_page_url, 'profileBase'=>home_url('/cats/'), 'button'=>$w['button_text'],
+      'pageUrl'=>$adoptables_page_url, 'profileBase'=>home_url('/adopt/'), 'button'=>$w['button_text'],
       'trackUrl'=>admin_url('admin-ajax.php'), 'nonce'=>wp_create_nonce('plugin_suite_track'),
     ];
     wp_enqueue_script('rescue-plugin-suite-featured', PLUGIN_SUITE_URL . 'assets/js/featured.js', [], PLUGIN_SUITE_VERSION, true);

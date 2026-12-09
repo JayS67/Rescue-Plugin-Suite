@@ -1623,7 +1623,9 @@ final class Plugin_Adoptables_UI_Shortcode {
     favouritesLabel: <?php echo wp_json_encode((string)($o['favourites_label_text'] ?? 'Favourites')); ?>,
     favouriteButtonPosition: <?php echo wp_json_encode((string)($o['favourite_button_position'] ?? 'top_left')); ?>,
     enableCompareTool: <?php echo !empty($o['enable_compare_tool']) ? 'true' : 'false'; ?>,
-    profileBase: <?php echo wp_json_encode(home_url('/cats/')); ?>,
+    profileBase: <?php echo wp_json_encode(home_url('/adopt/')); ?>,
+    routeAnimalId: <?php echo wp_json_encode(class_exists('Plugin_UI_Suite_SEO') && method_exists('Plugin_UI_Suite_SEO','current_route_id') ? Plugin_UI_Suite_SEO::current_route_id(false) : ''); ?>,
+    listPage: <?php echo wp_json_encode(function_exists('get_permalink') ? (get_permalink() ?: home_url('/adopt/')) : home_url('/adopt/')); ?>,
     enableModals: <?php echo (array_key_exists('enable_modals', $o) ? !empty($o['enable_modals']) : !empty($o['enable_adoptables_modals'])) ? 'true' : 'false'; ?>,
     compareButtonText: <?php echo wp_json_encode((string)($o['compare_button_text'] ?? 'Compare favourites')); ?>,
     displayStyle: <?php echo wp_json_encode((string)($o['display_style'] ?? 'classic')); ?>,
@@ -1750,26 +1752,39 @@ final class Plugin_Adoptables_UI_Shortcode {
     const id = String(getCatId(animal)).replace(/\D+/g, "");
     const left = slugifyPart(name);
     const right = slugifyPart(code);
-    return [left, right].filter(Boolean).join("-") || id;
+    return right ? [left || "cat", right].join("-") : id;
   }
 
   function modalUrl(animal){
-    if (!ASM_WIDGET.enableDeepLinks || !animal) return window.location.href;
-    const id = String(getCatId(animal)).replace(/\D+/g, "");
-    return id ? ASM_WIDGET.profileBase + encodeURIComponent(id) + "/" : window.location.href;
+    if (!animal) return window.location.href;
+    const id = getCatId(animal);
+    if (!id) return window.location.href;
+    return ASM_WIDGET.profileBase + encodeURIComponent(catShareSlug(animal)) + "/";
   }
+
+  const initialProfileUrl = new URL(window.location.href);
+  const publicProfileBase = new URL(ASM_WIDGET.profileBase, window.location.origin);
+  const initialProfilePath = initialProfileUrl.pathname;
+  const listingUrl = initialProfilePath.startsWith(publicProfileBase.pathname) && initialProfilePath !== publicProfileBase.pathname
+    ? new URL(ASM_WIDGET.listPage || publicProfileBase.href, window.location.origin) : new URL(initialProfileUrl.href);
+  listingUrl.searchParams.delete("rps_cat");
+  listingUrl.searchParams.delete("adopted");
+  listingUrl.searchParams.delete("cat");
 
   function syncModalUrl(animal){
     if (!ASM_WIDGET.enableDeepLinks || !window.history || !window.history.replaceState) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete("cat");
-    if (animal) url.searchParams.set("rps_cat", String(getCatId(animal)));
-    else url.searchParams.delete("rps_cat");
-    window.history.replaceState({}, "", url.toString());
+    window.history.replaceState({}, "", animal ? modalUrl(animal) : listingUrl.href);
   }
 
   function requestedCatId(){
     const url = new URL(window.location.href);
+    if (url.pathname.startsWith(publicProfileBase.pathname)) {
+      const slug = url.pathname.slice(publicProfileBase.pathname.length).replace(/\/$/, "");
+      if (slug && !slug.includes("/")) {
+        if (url.pathname === initialProfilePath && ASM_WIDGET.routeAnimalId) return String(ASM_WIDGET.routeAnimalId);
+        try { return decodeURIComponent(slug).toLowerCase(); } catch(e) { return ""; }
+      }
+    }
     return (url.searchParams.get("rps_cat") || url.searchParams.get("cat") || "").trim().toLowerCase();
   }
 
@@ -2214,7 +2229,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     // A stale legacy layout can contain only obsolete keys. Never turn that
     // configuration into an empty clickable shell; use the supported design.
     const cardParts = (order.length ? order : defaultOrder).map(key => bits[key] ?? '').join('');
-    return `<div class="rps-animal-card asm-ad-card ${displayClass} group text-left bg-white shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] focus-within:ring-4 focus-within:ring-pink-200" style="position:relative;border-style:solid;border-color:var(--asm-card-border-color);border-width:var(--asm-card-border-width);" data-animalid="${safeId}" data-animal-name="${safeNameAttr}">${cardParts}<a href="${escAttr(ASM_WIDGET.profileBase || '/cats/')}${encodeURIComponent(id)}/" class="asm-card-open absolute inset-0" data-animalid="${safeId}" aria-label="Open ${safeNameAttr}" ${ASM_WIDGET.enableModals ? 'aria-haspopup="dialog" aria-controls="asm-modal"' : ''} style="background:transparent;border:0;padding:0;margin:0;cursor:pointer;z-index:1;"></a></div>`;
+    return `<div class="rps-animal-card asm-ad-card ${displayClass} group text-left bg-white shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] focus-within:ring-4 focus-within:ring-pink-200" style="position:relative;border-style:solid;border-color:var(--asm-card-border-color);border-width:var(--asm-card-border-width);" data-animalid="${safeId}" data-animal-name="${safeNameAttr}">${cardParts}<a href="${escAttr((ASM_WIDGET.profileBase || '/adopt/') + encodeURIComponent(catShareSlug(a)) + '/')}" class="asm-card-open absolute inset-0" data-animalid="${safeId}" aria-label="Open ${safeNameAttr}" ${ASM_WIDGET.enableModals ? 'aria-haspopup="dialog" aria-controls="asm-modal"' : ''} style="background:transparent;border:0;padding:0;margin:0;cursor:pointer;z-index:1;"></a></div>`;
   }
 
 
