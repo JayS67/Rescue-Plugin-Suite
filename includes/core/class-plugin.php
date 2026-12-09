@@ -248,6 +248,7 @@ final class Plugin_UI_Suite_Plugin {
         'background_color' => '#fcf5fd',
         'widget_transparent_background' => 0,
         'widget_theme' => 'editorial',
+        'widget_wave_style' => 'minimal',
         'widget_accent_color' => '#ffbd59',
         'widget_secondary_color' => '#7B27A7',
         'widget_heading_font' => 'Fraunces, Georgia, serif',
@@ -633,6 +634,7 @@ final class Plugin_UI_Suite_Plugin {
     $theme = ($global['widget_theme'] ?? '') === 'classic' ? 'classic' : 'editorial';
     $fit = !empty($global['widget_fit_screen']);
     $attributes = ['data-rps-ui', 'data-rps-theme="' . $theme . '"', 'data-rps-fit="' . ($fit ? 'true' : 'false') . '"'];
+    $attributes[] = 'data-rps-waves="' . (($global['widget_wave_style'] ?? 'minimal') === 'layered' ? 'layered' : 'minimal') . '"';
     // Focusable scroll regions keep every control reachable at high zoom or short viewport heights.
     if ($fit) $attributes[] = 'tabindex="0"';
     foreach (['transparent'=>'widget_transparent_background', 'show-titles'=>'widget_show_titles', 'show-subtitles'=>'widget_show_subtitles', 'show-footers'=>'widget_show_footers'] as $attribute => $key) {
@@ -1184,6 +1186,8 @@ final class Plugin_UI_Suite_Plugin {
       }
       $theme = $g['widget_theme'] ?? $clean['global']['widget_theme'];
       $clean['global']['widget_theme'] = in_array($theme, ['editorial','classic'], true) ? $theme : 'editorial';
+      $waves = $g['widget_wave_style'] ?? ($clean['global']['widget_wave_style'] ?? 'minimal');
+      $clean['global']['widget_wave_style'] = in_array($waves, ['minimal','layered'], true) ? $waves : 'minimal';
       foreach (['widget_accent_color','widget_secondary_color'] as $key) $clean['global'][$key] = self::sanitise_hex($g[$key] ?? '', $clean['global'][$key]);
       $clean['global']['widget_heading_font'] = preg_replace('/[^a-zA-Z0-9 ,\-]/', '', (string)($g['widget_heading_font'] ?? $clean['global']['widget_heading_font'])) ?: $defaults['global']['widget_heading_font'];
       $clean['global']['style_behavior'] = in_array($style_behavior, ['original_ui_defaults','global_style_first'], true) ? $style_behavior : $defaults['global']['style_behavior'];
@@ -1592,6 +1596,7 @@ final class Plugin_UI_Suite_Plugin {
     echo '<div class="plugin-suite-card"><h2>Shared styling</h2><p class="description">These styles can be reused by Adoptables, Adopted and Statistics so public displays feel consistent.</p><table class="form-table">';
     foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','modal_divider_color'=>'Modal divider colour','text_primary_color'=>'Primary text colour','text_muted_color'=>'Muted text colour'] as $k=>$label){ ob_start(); self::colour_input('global',$k,$s['global'][$k]); self::row($label, ob_get_clean()); }
     ob_start(); self::select_input('global','widget_theme',$s['global']['widget_theme'],['editorial'=>'Editorial / StraySafe','classic'=>'Classic']); self::row('Widget design preset', ob_get_clean());
+    ob_start(); self::select_input('global','widget_wave_style',$s['global']['widget_wave_style'],['minimal'=>'Minimal curves (current)','layered'=>'Layered waves (StraySafe website)']); self::row('Editorial wave decoration', ob_get_clean());
     foreach (['widget_accent_color'=>'Decorative accent colour','widget_secondary_color'=>'Secondary decorative colour'] as $key=>$label) { ob_start(); self::colour_input('global',$key,$s['global'][$key]); self::row($label, ob_get_clean()); }
     ob_start(); self::text_input('global','widget_heading_font',$s['global']['widget_heading_font']); self::row('Editorial heading font (uses site-loaded fonts)', ob_get_clean());
     echo '<tr><th scope="row">Widget presentation</th><td><p class="description">Applies to outer widgets only. Dialogs and animal profile pages stay readable. Transparent surfaces retain the configured paw pattern.</p>';

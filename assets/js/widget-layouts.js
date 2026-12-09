@@ -41,6 +41,18 @@
   }
   window.RPSGalleryFit = fitGallery;
 
+  // Explicit row tracks keep the pager in place when the final page is short.
+  // Fit calculations remain responsive; there are no fake focusable cards.
+  function reserveGallery(root, grid, rows) {
+    if (!root || !grid) return;
+    const count = Math.max(1, Math.floor(Number(rows) || 1));
+    root.dataset.rpsStableGallery = 'true';
+    const scaled = root.dataset.rpsFit === 'true' && root.dataset.rpsGalleryScaled === 'true';
+    const track = scaled ? 'minmax(var(--rps-gallery-row-size, 150px), 1fr)' : 'minmax(auto, 1fr)';
+    grid.style.setProperty('grid-template-rows', 'repeat(' + count + ', ' + track + ')');
+  }
+  window.RPSGalleryReserve = reserveGallery;
+
   function init(root) {
     if (root.dataset.rpsViewSwitch !== 'true' || root.dataset.rpsViewReady === 'true') return;
     const group = root.querySelector('.rps-view-switch');

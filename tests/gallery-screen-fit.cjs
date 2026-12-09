@@ -10,7 +10,7 @@ const css = ['utilities.css','frontend.css','widget-layouts.css','widget-experie
 const fit = fs.readFileSync(path.join(rootPath,'assets/js/widget-layouts.js'),'utf8');
 const between = (a,b) => php.slice(php.indexOf(a),php.indexOf(b,php.indexOf(a)));
 const renderer = between('  function currentDevice(){','  function parsePossibleJson(') + between('  function cardExcerpt(','  let currentModalIndex');
-const names=['Saffron','Jaffa','Dusty','Nutella','Disney','Princess','Biscuit','Milo','Willow','Ruby','Aster','Daisy'];
+const names=['Saffron','Jaffa','Dusty','Nutella','Disney','Princess','Biscuit','Milo','Willow','Ruby'];
 const ages=['2 years 4 months','1 year 3 months','3 years 6 months','6 years','1 year 4 months','1 year 4 months'];
 const animals=names.map((name,i)=>({ANIMALID:i+1,ANIMALNAME:name,ANIMALAGE:ages[i%6],SEXNAME:i%2?'Male':'Female',BREEDNAME:'Domestic shorthair',ANIMALCOMMENTS:'A lovely cat.',pending:i===4||i===5}));
 const photos = process.env.RPS_GALLERY_PHOTOS;
@@ -43,6 +43,8 @@ function html(showHeader,hasBreed,fitOn=true,liveSettings=false,showCardBreed=tr
    const metrics=await widget.evaluate(el=>({scroll:el.scrollHeight,client:el.clientHeight,height:el.getBoundingClientRect().height,count:el.querySelectorAll('.rps-animal-card').length,photos:[...el.querySelectorAll('.rps-card-media img')].map(img=>[img.getBoundingClientRect().width,img.getBoundingClientRect().height]),page:el.querySelector('#asm-page-label-bottom').textContent,nav:el.querySelector('#asm-next-bottom').getBoundingClientRect().bottom}));
    console.log(width,height,header,breed,metrics);
    assert(metrics.count>=1);
+   const panelHeights=await widget.locator('.rps-card-details').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
+   assert(Math.max(...panelHeights)-Math.min(...panelHeights)<=1,'Card information panels align');
    assert(metrics.height<=height+1,'Widget exceeds viewport');
    assert(metrics.nav<=height+1,'Pagination must remain on screen');
    assert(metrics.photos.every(([w,h])=>w>50&&h>=60),'Photos remain visible');
@@ -50,7 +52,10 @@ function html(showHeader,hasBreed,fitOn=true,liveSettings=false,showCardBreed=tr
    if(width===390) assert.equal(metrics.count,6,'Six cats should fit a typical phone');
    const firstPage=await widget.locator('.rps-card-name').allTextContents();
    if(await widget.locator('#asm-next-bottom').isEnabled()){
+    const before = await widget.boundingBox();
     await widget.locator('#asm-next-bottom').click();const second=await widget.locator('.rps-card-name').allTextContents();assert(!second.some(n=>firstPage.includes(n)));
+    const after = await widget.boundingBox();
+    assert(Math.abs(before.height-after.height)<=2, 'Partial page must retain widget height');
     await widget.locator('#asm-prev-bottom').click();assert.deepEqual(await widget.locator('.rps-card-name').allTextContents(),firstPage);
    }
    if(process.env.RPS_SCREENSHOT_DIR && width===390){
