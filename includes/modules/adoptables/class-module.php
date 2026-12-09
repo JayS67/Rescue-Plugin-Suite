@@ -1219,8 +1219,8 @@ final class Plugin_Adoptables_UI_Shortcode {
     <?php $inline_controls = !empty($o['visitor_view_switch']) && !empty($o['enable_filters']) && empty($o['show_top_navigation']); ?>
     <?php if ($inline_controls) : ?><div class="rps-gallery-controls"><?php endif; ?>
     <?php Plugin_UI_Suite_Plugin::render_widget_view_switch('adoptables'); ?>
-    <?php if (!empty($o['show_top_navigation']) || !empty($o['enable_filters'])) : ?>
-    <div class="rps-widget-toolbar flex items-center justify-between gap-3 mb-5">
+    <?php if (!empty($o['show_top_navigation']) || !empty($o['enable_filters']) || !empty($o['enable_general_apply'])) : ?>
+    <div data-rps-toolbar-align="<?php echo esc_attr($o['toolbar_alignment'] ?? 'right'); ?>" data-rps-toolbar-container="<?php echo !empty($o['toolbar_container'] ?? 1) ? 'true' : 'false'; ?>" class="rps-widget-toolbar flex items-center justify-between gap-3 mb-5">
       <?php if (!empty($o['show_top_navigation'])) : ?>
         <button id="asm-prev"
                 class="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-white shadow-md border-2 transition disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-xl"
@@ -1237,11 +1237,11 @@ final class Plugin_Adoptables_UI_Shortcode {
           </span>
         </div>
       <?php else : ?>
-        <div class="flex-1" aria-hidden="true"></div>
+        
       <?php endif; ?>
 
       <?php if (!empty($o['enable_general_apply']) && $apply_shortcode_value !== '') : ?>
-        <a class="rps-general-apply inline-flex items-center justify-center px-3 h-10 rounded-xl border-2 text-sm font-semibold" href="<?php echo esc_url(Plugin_UI_Suite_SEO::general_application_url()); ?>" style="background:var(--asm-brand);border-color:var(--asm-brand);color:#fff;"><?php echo esc_html($o['general_apply_button_text'] ?: 'Apply to adopt'); ?></a>
+        <a class="rps-general-apply inline-flex items-center justify-center px-3 h-10 rounded-xl border-2 text-sm font-semibold" href="<?php echo esc_url(Plugin_UI_Suite_SEO::general_application_url()); ?>" style="background:var(--asm-brand);border-color:var(--asm-brand);color:<?php echo esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])); ?>;"><?php echo esc_html($o['general_apply_button_text'] ?: 'Apply to adopt'); ?></a>
       <?php endif; ?>
       <button id="asm-open-filters" type="button" class="inline-flex items-center gap-2 px-4 h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_filters']) ? ' hidden' : ''; ?>" style="border-color:var(--asm-brand); color:var(--asm-brand);">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
@@ -1338,7 +1338,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     </div>
   </div>
 
-  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-modal" class="fixed inset-0 z-[2147483647] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-modal-name" aria-describedby="asm-field-desc" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
+  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> data-rps-photo-shape="<?php echo esc_attr($o['modal_photo_shape'] ?? 'rectangle'); ?>" id="asm-modal" class="fixed inset-0 z-[2147483647] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-modal-name" aria-describedby="asm-field-desc" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div id="asm-modal-backdrop" class="absolute inset-0 bg-black/50"></div>
 
     <div id="asm-modal-viewport" class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"
@@ -1623,7 +1623,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     favouritesLabel: <?php echo wp_json_encode((string)($o['favourites_label_text'] ?? 'Favourites')); ?>,
     favouriteButtonPosition: <?php echo wp_json_encode((string)($o['favourite_button_position'] ?? 'top_left')); ?>,
     enableCompareTool: <?php echo !empty($o['enable_compare_tool']) ? 'true' : 'false'; ?>,
-    profileBase: <?php echo wp_json_encode(home_url('/adopt/')); ?>,
+    profileBase: <?php echo wp_json_encode(Plugin_UI_Suite_SEO::profile_base(false)); ?>,
     routeAnimalId: <?php echo wp_json_encode(class_exists('Plugin_UI_Suite_SEO') && method_exists('Plugin_UI_Suite_SEO','current_route_id') ? Plugin_UI_Suite_SEO::current_route_id(false) : ''); ?>,
     listPage: <?php echo wp_json_encode(function_exists('get_permalink') ? (get_permalink() ?: home_url('/adopt/')) : home_url('/adopt/')); ?>,
     enableModals: <?php echo (array_key_exists('enable_modals', $o) ? !empty($o['enable_modals']) : !empty($o['enable_adoptables_modals'])) ? 'true' : 'false'; ?>,
@@ -1655,7 +1655,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       body.set("event", name);
       if (context) body.set("context", JSON.stringify(context));
       body.set("nonce", <?php echo wp_json_encode(wp_create_nonce('plugin_suite_track')); ?>);
-      fetch(<?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>, { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"}, body: body.toString() });
+      fetch(<?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>, { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"}, body: body.toString(), keepalive: true }).catch(() => {});
     } catch (e) {}
   }
 
@@ -2443,12 +2443,7 @@ final class Plugin_Adoptables_UI_Shortcode {
   }
 
   function updateSeoForAnimals(list){
-    if (!ROOT || !Array.isArray(list) || !list.length) return;
-    let script = ROOT.querySelector('script[type="application/ld+json"]');
-    if (!script) { script = document.createElement('script'); script.type = 'application/ld+json'; ROOT.appendChild(script); }
-    const imageBase = ASM_WIDGET.imageProxyBase;
-    const data = {"@context":"https://schema.org","@type":"ItemList","itemListElement": list.slice(0,12).map((a, idx) => ({"@type":"ListItem","position": idx + 1, "item": {"@type":"AnimalShelter","name": safeText(a.ANIMALNAME ?? a.AnimalName), "description": safeText(a.ANIMALCOMMENTS ?? a.DESCRIPTION ?? a.ANIMALDESCRIPTION), "image": `${imageBase}?animalid=${encodeURIComponent(String(getCatId(a)))}&seq=1`}}))};
-    script.textContent = JSON.stringify(data);
+    // The server owns ItemList metadata; filtering must not add competing schema.
   }
 
   function openModal(a){

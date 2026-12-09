@@ -818,3 +818,17 @@
 
 /* Keep actual outer gutters when a theme row spans the viewport. */
 [data-rps-ui].asm-featured-animal-widget { width:calc(100% - 2 * clamp(12px, 2vw, 24px)); max-width:1200px !important; }
+
+/* Explicit visitor control settings override fit-screen and theme treatments. */
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align=left] { justify-content:flex-start; }
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align=centre] { justify-content:center; }
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align=right] { justify-content:flex-end; }
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align=space-between] { justify-content:space-between; }
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-container=false] { background:transparent !important; border:0 !important; box-shadow:none !important; }
+[data-rps-modal][data-rps-photo-shape=square] :is(#asm-modal-media-col,#asm-plugin-modal-media-col) > .relative {
+  aspect-ratio:1 / 1 !important; height:auto !important; max-height:none !important;
+  width:min(100%, 390px) !important; margin-inline:auto;
+}
+.rps-public-profile { max-width:1040px; margin:24px auto; padding:20px; }
+[data-rps-ui] :is(a,button,input,select,textarea):focus-visible,
+[data-rps-modal] :is(a,button,input,select,textarea):focus-visible { outline:3px solid #401268; outline-offset:3px; }

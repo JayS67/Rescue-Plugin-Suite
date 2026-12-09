@@ -338,6 +338,7 @@ final class Plugin_UI_Suite_Plugin {
         'card_border_enabled' => 1, 'card_border_color' => '#401268', 'card_border_weight' => 2,
         'enable_deep_links' => 1, 'share_button_text' => 'Share', 'share_copied_text' => 'Link copied',
         'enable_apply_button' => 1, 'apply_button_text' => 'Apply', 'apply_form_shortcode' => 'adoption_form',
+        'toolbar_alignment' => 'right', 'toolbar_container' => 1, 'modal_photo_shape' => 'rectangle',
         'show_exit_tip' => 1, 'enable_general_apply' => 0, 'general_apply_button_text' => 'Apply to adopt',
         'apply_button_bg_color' => '#401268', 'apply_button_text_color' => '#ffffff', 'apply_button_border_color' => '#401268', 'apply_button_radius' => 16,
         'modal_contact_url' => '',
@@ -378,7 +379,7 @@ final class Plugin_UI_Suite_Plugin {
         'fs_badge_mobile' => 10, 'fs_badge_tablet' => 12, 'fs_badge_desktop' => 16,
         'fw_heading' => 800, 'fw_subheading' => 600, 'fw_footer' => 500, 'fw_page_label' => 600,
         'fw_card_name' => 800, 'fw_card_meta' => 600, 'fw_badge' => 800,
-        'enable_modals' => 1, 'enable_deep_links' => 1, 'share_button_text' => 'Share', 'share_copied_text' => 'Link copied', 'show_exit_tip' => 1,
+        'modal_photo_shape' => 'rectangle', 'enable_modals' => 1, 'enable_deep_links' => 1, 'share_button_text' => 'Share', 'share_copied_text' => 'Link copied', 'show_exit_tip' => 1,
         'modal_global_text' => 'Every adoption changes a life. Thank you for supporting rescue work. 🐾',
         'adoptables_cta_enabled' => 1,
         'adoptables_cta_text' => 'Looking for your next best friend?',
@@ -897,7 +898,7 @@ final class Plugin_UI_Suite_Plugin {
 	      const root=document.getElementById(<?php echo wp_json_encode($instance); ?>); if(!root) return;
 	      const endpoint=<?php echo wp_json_encode(rest_url('plugin/v1/adoptables')); ?>;
 	      const adoptablesPageUrl=<?php echo wp_json_encode($adoptables_page_url); ?>;
-	      const profileBase=<?php echo wp_json_encode(home_url('/adopt/')); ?>;
+	      const profileBase=<?php echo wp_json_encode(Plugin_UI_Suite_SEO::profile_base(false)); ?>;
 	      let animals=[];
 	      function safe(v){ return String(v ?? '').trim(); }
 	      function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -981,7 +982,7 @@ final class Plugin_UI_Suite_Plugin {
     $config = [
       'mode'=>$mode, 'ids'=>$ids, 'count'=>$count, 'catsOnly'=>!empty($options['cats_only']),
       'endpoint'=>rest_url('plugin/v1/adoptables'), 'imageEndpoint'=>rest_url('plugin/v1/animal-image'),
-      'pageUrl'=>$adoptables_page_url, 'profileBase'=>home_url('/adopt/'), 'button'=>$w['button_text'],
+      'pageUrl'=>$adoptables_page_url, 'profileBase'=>Plugin_UI_Suite_SEO::profile_base(false), 'button'=>$w['button_text'],
       'trackUrl'=>admin_url('admin-ajax.php'), 'nonce'=>wp_create_nonce('plugin_suite_track'),
     ];
     wp_enqueue_script('rescue-plugin-suite-featured', PLUGIN_SUITE_URL . 'assets/js/featured.js', [], PLUGIN_SUITE_VERSION, true);
@@ -1148,7 +1149,7 @@ final class Plugin_UI_Suite_Plugin {
     return ['paw_opacity'];
   }
   private static function bool_keys($section) {
-    return $section === 'adoptables' ? ['cats_only','show_top_navigation','show_reservation_label','show_pending_reservation_label','show_other_reservation_label','enable_deep_links','enable_apply_button','show_exit_tip','enable_general_apply','card_border_enabled','enable_filters','enable_filter_age','enable_filter_sex','enable_filter_breed','enable_exclude_pending_filter','detect_bonded_from_description','detect_indoor_only_from_description','enable_modal_slideshow_controls','show_card_breed','enable_favourites','enable_compare_tool','enable_modals','enable_adoptables_modals','visitor_view_switch'] : (($section === 'adopted') ? ['show_top_navigation','card_border_enabled','enable_modals','enable_deep_links','show_exit_tip','adoptables_cta_enabled','visitor_view_switch'] : (($section === 'stats') ? ['card_border_enabled'] : []));
+    return $section === 'adoptables' ? ['toolbar_container','cats_only','show_top_navigation','show_reservation_label','show_pending_reservation_label','show_other_reservation_label','enable_deep_links','enable_apply_button','show_exit_tip','enable_general_apply','card_border_enabled','enable_filters','enable_filter_age','enable_filter_sex','enable_filter_breed','enable_exclude_pending_filter','detect_bonded_from_description','detect_indoor_only_from_description','enable_modal_slideshow_controls','show_card_breed','enable_favourites','enable_compare_tool','enable_modals','enable_adoptables_modals','visitor_view_switch'] : (($section === 'adopted') ? ['show_top_navigation','card_border_enabled','enable_modals','enable_deep_links','show_exit_tip','adoptables_cta_enabled','visitor_view_switch'] : (($section === 'stats') ? ['card_border_enabled'] : []));
   }
   private static function textarea_keys($section) {
     $map = ['adoptables' => ['footer_text','modal_global_text','fallback_description','builder_card_order','builder_modal_order','builder_header_actions'], 'adopted' => ['footer_text','modal_global_text','builder_card_order','builder_modal_order'], 'stats' => ['footer_text','card_order','builder_card_order']];
@@ -1156,7 +1157,7 @@ final class Plugin_UI_Suite_Plugin {
   }
   private static function select_keys($section) {
     $map = ['adoptables' => ['reservation_label_halign','reservation_label_valign','display_style','favourite_button_position'], 'adopted' => ['date_label_halign','date_label_valign','display_style'], 'stats' => ['layout_mode']];
-    return array_merge($map[$section] ?? [], in_array($section, ['adoptables','adopted','stats'], true) ? ['layout_preset'] : [], in_array($section, ['adoptables','adopted'], true) ? ['card_design'] : []);
+    return array_merge($map[$section] ?? [], in_array($section, ['adoptables','adopted','stats'], true) ? ['layout_preset'] : [], in_array($section, ['adoptables','adopted'], true) ? ['card_design','modal_photo_shape','toolbar_alignment'] : []);
   }
   private static function icon_keys($section) { return $section === 'stats' ? ['icon_brought','icon_adopted','icon_vaccinated','icon_neutered','icon_chipped','icon_in_care'] : []; }
 
@@ -1174,6 +1175,8 @@ final class Plugin_UI_Suite_Plugin {
       elseif (in_array($key, self::select_keys($section), true)) {
         $val = sanitize_key($input[$key] ?? $defaults[$key]);
         if ($key === 'layout_preset') $out[$key] = in_array($val, $section === 'stats' ? ['tiles','compact','band'] : ['grid','list','blog'], true) ? $val : $defaults[$key];
+        elseif ($key === 'modal_photo_shape') $out[$key] = in_array($val, ['rectangle','square'], true) ? $val : $defaults[$key];
+        elseif ($key === 'toolbar_alignment') $out[$key] = in_array($val, ['left','centre','right','space-between'], true) ? $val : $defaults[$key];
         elseif ($key === 'card_design') $out[$key] = in_array($val, ['classic','compact','thumbnail'], true) ? $val : $defaults[$key];
         elseif ($section === 'adoptables' && $key === 'reservation_label_halign') $out[$key] = in_array($val, ['left','right'], true) ? $val : $defaults[$key];
         elseif ($section === 'adoptables' && $key === 'reservation_label_valign') $out[$key] = in_array($val, ['top','bottom'], true) ? $val : $defaults[$key];
@@ -1738,6 +1741,11 @@ final class Plugin_UI_Suite_Plugin {
     $layouts = $module === 'stats' ? ['tiles'=>'Comfortable tiles','compact'=>'Compact tiles','band'=>'Impact band'] : ['grid'=>'Grid cards','list'=>'List rows','blog'=>'Blog / story cards'];
     ob_start(); self::select_input($module, 'layout_preset', $options['layout_preset'] ?? array_key_first($layouts), $layouts); self::row('Layout style', ob_get_clean());
     if ($module === 'stats') return;
+    ob_start(); self::select_input($module, 'modal_photo_shape', $options['modal_photo_shape'] ?? 'rectangle', ['rectangle'=>'Current rectangular style','square'=>'Square']); self::row('Modal photographs', ob_get_clean());
+    if ($module === 'adoptables') {
+      ob_start(); self::select_input($module, 'toolbar_alignment', $options['toolbar_alignment'] ?? 'right', ['left'=>'Left','centre'=>'Centre','right'=>'Right','space-between'=>'Space between']); self::row('Adoption and filter controls alignment', ob_get_clean());
+      ob_start(); self::checkbox_input($module, 'toolbar_container', $options['toolbar_container'] ?? 1, 'Show the toolbar background and border'); self::row('Toolbar container', ob_get_clean());
+    }
     ob_start(); self::select_input($module, 'card_design', $options['card_design'] ?? 'classic', ['classic'=>'Classic photo card','compact'=>'Compact photo card','thumbnail'=>'Minimal photo card']); self::row('Card design', ob_get_clean());
     ob_start(); self::checkbox_input($module, 'visitor_view_switch', $options['visitor_view_switch'] ?? 0, 'Let visitors switch between grid and list views'); self::row('Visitor view selector', ob_get_clean() . '<p class="description">Your selected layout is the default. Visitor choices last for this browser session and do not change site settings.</p>');
   }

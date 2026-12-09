@@ -1,0 +1,77 @@
+const assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright');
+const {execFileSync}=require('node:child_process');
+const base=process.env.RPS_BASE || 'http://127.0.0.1:8086';
+const wp=(...args)=>execFileSync('wp',['--path=/tmp/rps-wp',...args],{encoding:'utf8'}).trim();
+const available='/rescue/find-a-cat/', adopted='/rescue/success-stories/';
+const configure=(code)=>wp('eval',code);
+async function redirect(path,target) {
+ const r=await fetch(base+path,{redirect:'manual'});
+ assert.equal(r.status,302,path+' temporary redirect');
+ assert.equal(r.headers.get('location'),base+target,path+' destination');
+}
+(async()=>{
+ wp('eval-file',process.cwd()+'/tests/rps-ci-custom-pages.php');
+ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]) {
+  wp('option','update','rps_fixture_state','available');
+  wp('option','update','rps_fixture_name','Mittens');
+  for(const path of ['/adopt/mittens-test-42/','/cats/42/','/happy-tails/mittens-test-42/','/?rps_cat=42','/adopt/?rps_cat=42',available+'old-name-test-42/']) await redirect(path,available+'mittens-test-42/');
+  wp('option','update','rps_fixture_state','adopted');
+  await redirect(available+'mittens-test-42/',adopted+'mittens-test-42/');
+  wp('option','update','rps_fixture_state','available');
+  await redirect(adopted+'mittens-test-42/',available+'mittens-test-42/');
+  wp('option','update','rps_fixture_name','Renamed');
+  await redirect(available+'mittens-test-42/',available+'renamed-test-42/');
+  wp('option','update','rps_fixture_name','Mittens');
+  const browser=await engine.launch();
+  try {
+   const nojs=await browser.newPage({javaScriptEnabled:false});
+   await nojs.goto(base+available+'mittens-test-42/');
+   assert.match(await nojs.locator('.rps-public-profile').innerText(),/Mittens[\s\S]*TEST-42[\s\S]*Fixture animal/);
+   assert.equal(await nojs.locator('head link[rel=canonical]').count(),1);
+   assert.equal(await nojs.locator('head link[rel=canonical]').getAttribute('href'),base+available+'mittens-test-42/');
+   assert.equal(await nojs.locator('head meta[name=description]').count(),1);
+   assert.match(await nojs.title(),/Mittens/);
+   await nojs.goto(base+available);
+   assert(await nojs.getByRole('link',{name:'Mittens',exact:true}).count());
+   const sitemap=await (await fetch(base+'/wp-sitemap-plugin-animals-1.xml')).text();
+   assert(sitemap.includes(base+available+'mittens-test-42/'));
+   await nojs.close();
+   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.route('**/wp-json/plugin/v1/animal-image?**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#e9ddee"/></svg>'}));
+   async function scan(selector) {
+    await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+    const violations=await page.evaluate(async selector=>(await axe.run(document.querySelector(selector),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),selector);
+    assert.deepEqual(violations,[],name+' '+selector+' accessibility');
+   }
+   await page.goto(base+available);
+   const link=page.locator('.asm-card-open').first();await link.waitFor();
+   await scan('#asm-adoptables-widget');
+   const toolbar=page.locator('[data-rps-toolbar-align]');
+   for (const [value,css] of [['left','flex-start'],['centre','center'],['right','flex-end'],['space-between','space-between']]) {
+    configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["adoptables"]["toolbar_alignment"]="'+value+'";update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
+    await page.reload();await link.waitFor();
+    assert.equal(await toolbar.evaluate(e=>getComputedStyle(e).justifyContent),css);
+   }
+   assert.equal(await toolbar.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+   await link.focus();await page.keyboard.press('Enter');
+   const modal=page.locator('#asm-modal');await modal.waitFor({state:'visible'});
+   await scan('#asm-modal');
+   for(let i=0;i<30;i++){await page.keyboard.press('Tab');assert(await modal.evaluate(e=>e.contains(document.activeElement)),'focus stays inside modal');}
+   const photo=await page.locator('#asm-modal-mainimg').boundingBox();assert(Math.abs(photo.width-photo.height)<3,'square available photo');
+   await page.keyboard.press('Escape');
+   assert.equal(new URL(page.url()).pathname,new URL(base+available).pathname);
+   assert(await link.evaluate(e=>document.activeElement===e),'focus restored');
+   wp('option','update','rps_fixture_state','adopted');
+   await page.goto(base+adopted+'mittens-test-42/');
+   await page.locator('#asm-plugin-modal').waitFor({state:'visible'});
+   await scan('#asm-plugin-modal');
+   const adoptedPhoto=await page.locator('#asm-plugin-modal-mainimg').boundingBox();assert(Math.abs(adoptedPhoto.width-adoptedPhoto.height)<3,'square adopted photo');
+   await page.keyboard.press('Escape');
+   await scan('#asm-successstories-widget');
+   assert.deepEqual(errors,[]);
+   console.log('PASS '+name+': custom nested pages, status/rename redirects, no-JS profile/listing, canonical/meta/sitemap, keyboard, axe WCAG 2.2 tags, alignment, both square galleries');
+  } finally {await browser.close();}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});

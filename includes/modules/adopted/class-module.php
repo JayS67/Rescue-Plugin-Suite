@@ -151,6 +151,7 @@ final class Plugin_Adopted_UI_Shortcode {
     if (class_exists('Plugin_UI_Suite_Plugin')) {
       $settings = Plugin_UI_Suite_Plugin::get_settings();
       $options['show_exit_tip'] = $settings['adopted']['show_exit_tip'] ?? 1;
+      $options['modal_photo_shape'] = $settings['adopted']['modal_photo_shape'] ?? 'rectangle';
     }
     return $options;
   }
@@ -893,7 +894,7 @@ final class Plugin_Adopted_UI_Shortcode {
     </div>
   </div>
 
-  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-plugin-modal" class="hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-plugin-modal-name" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
+  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> data-rps-photo-shape="<?php echo esc_attr($o['modal_photo_shape'] ?? 'rectangle'); ?>" id="asm-plugin-modal" class="hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-plugin-modal-name" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div id="asm-plugin-modal-backdrop" class="absolute inset-0 bg-black/50"></div>
     <div id="asm-plugin-modal-viewport" class="absolute inset-0 overflow-y-auto p-4 sm:p-6" style="min-height:100dvh;display:flex;align-items:center;justify-content:center;">
       <div id="asm-plugin-modal-panel" class="bg-white rounded-2xl shadow-2xl border-2 overflow-hidden flex flex-col" style="border-color:var(--plugin-brand);">
@@ -1182,7 +1183,7 @@ final class Plugin_Adopted_UI_Shortcode {
   ]); ?>;
 
   const CFG = {
-    profileBase: <?php echo wp_json_encode(home_url('/happy-tails/')); ?>,
+    profileBase: <?php echo wp_json_encode(Plugin_UI_Suite_SEO::profile_base(true)); ?>,
     routeAnimalId: <?php echo wp_json_encode(class_exists('Plugin_UI_Suite_SEO') && method_exists('Plugin_UI_Suite_SEO','current_route_id') ? Plugin_UI_Suite_SEO::current_route_id(true) : ''); ?>,
     listPage: <?php echo wp_json_encode(function_exists('get_permalink') ? (get_permalink() ?: home_url('/happy-tails/')) : home_url('/happy-tails/')); ?>,
     proxyBase: "/wp-json/plugin/v1",
