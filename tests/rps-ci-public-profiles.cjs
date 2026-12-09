@@ -16,6 +16,7 @@ async function redirect(path,target) {
   wp('option','update','rps_fixture_state','available');
   wp('option','update','rps_fixture_name','Mittens');
   for(const path of ['/adopt/mittens-test-42/','/adopt/42-mittens/','/happy-tails/?adopted=42','/cats/42/','/happy-tails/mittens-test-42/','/?rps_cat=42','/adopt/?rps_cat=42','/adopt/?cat=42',available+'old-name-test-42/']) await redirect(path,available+'mittens-test-42/');
+  await redirect('/cats/43/',available+'43/');
   wp('option','update','rps_fixture_state','adopted');
   await redirect(available+'mittens-test-42/',adopted+'mittens-test-42/');
   wp('option','update','rps_fixture_state','available');

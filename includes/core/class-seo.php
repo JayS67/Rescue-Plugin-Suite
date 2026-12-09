@@ -387,6 +387,8 @@ final class Plugin_UI_Suite_SEO {
     }
     if (count($exact) === 1) return reset($exact);
     if (count($exact) > 1) return null;
+    // Legacy numeric IDs must not be mistaken for a different animal's numeric code.
+    if (preg_match('/^(\d+)(?:-|$)/', $wanted, $m) && isset($records[$m[1]])) return $records[$m[1]];
     $matches = [];
     foreach ($records as $id=>$p) {
       $code = self::slug_part(self::shelter_code($p['animal']));
@@ -394,7 +396,6 @@ final class Plugin_UI_Suite_SEO {
     }
     if (count($matches) === 1) return reset($matches);
     if (count($matches) > 1) return null;
-    if (preg_match('/^(\d+)(?:-|$)/', $wanted, $m) && isset($records[$m[1]])) return $records[$m[1]];
     // Older name-only links remain resolvable only where unambiguous.
     $names = [];
     foreach ($records as $id=>$p) {

@@ -921,7 +921,7 @@ final class Plugin_Adopted_UI_Shortcode {
             </button>
           </div>
         </div>
-        <div id="asm-plugin-modal-scroll" class="flex-1 overflow-y-auto bg-white">
+        <div id="asm-plugin-modal-scroll" tabindex="0" role="region" aria-label="Adoption story details" class="flex-1 overflow-y-auto bg-white">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-0 bg-white">
             <div id="asm-plugin-modal-media-col" class="p-4 sm:p-6 bg-white">
               <div class="relative rounded-2xl overflow-hidden border bg-gray-50 w-full aspect-square max-w-[420px] mx-auto md:max-w-none">

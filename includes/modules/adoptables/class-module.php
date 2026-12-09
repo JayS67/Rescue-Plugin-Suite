@@ -1275,7 +1275,7 @@ final class Plugin_Adoptables_UI_Shortcode {
               <span aria-hidden="true">×</span>
             </button>
           </div>
-          <div id="asm-filters-scroll" class="flex-1 overflow-y-auto bg-white">
+          <div id="asm-filters-scroll" tabindex="0" role="region" aria-label="Animal filters" class="flex-1 overflow-y-auto bg-white">
             <div class="p-4 sm:p-6 bg-white">
               <div class="bg-white/90 backdrop-blur-sm rounded-2xl border shadow-sm p-3 sm:p-4" style="border-color:var(--asm-brand);">
                 <div class="rps-filter-grid grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
@@ -1371,14 +1371,14 @@ final class Plugin_Adoptables_UI_Shortcode {
                     class="inline-flex items-center gap-2 px-3 h-10 rounded-xl border-2 hover:shadow-md text-sm font-semibold hidden"
                     style="background:#ffffff;color:var(--asm-brand);border-color:var(--asm-brand);"
                     type="button">Back</button>
-            <button id="asm-modal-favourite" data-action-role="favourite"
+            <button id="asm-modal-favourite" aria-labelledby="asm-modal-favourite-text" data-action-role="favourite"
                     class="inline-flex items-center justify-center gap-2 w-9 sm:w-auto px-0 sm:px-3 h-9 sm:h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_favourites']) ? ' hidden' : ''; ?>"
                     style="border-color:var(--asm-brand); color:var(--asm-brand);"
                     type="button">
               <span id="asm-modal-favourite-icon" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.1 20.3l-.1.1-.1-.1C7.1 16 4 13.2 4 9.8 4 7.5 5.8 6 8 6c1.3 0 2.5.6 3.3 1.6C12.2 6.6 13.4 6 14.7 6 16.9 6 18.7 7.5 18.7 9.8c0 3.4-3.1 6.2-6.6 10.5z"/></svg></span>
               <span id="asm-modal-favourite-text" class="hidden sm:inline">Add to favourites</span>
             </button>
-            <button id="asm-modal-share" data-action-role="share"
+            <button id="asm-modal-share" aria-labelledby="asm-modal-share-text" data-action-role="share"
                     class="inline-flex items-center justify-center gap-2 w-9 sm:w-auto px-0 sm:px-3 h-9 sm:h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_deep_links']) ? ' hidden' : ''; ?>"
                     style="border-color:var(--asm-brand); color:var(--asm-brand);"
                     type="button">
@@ -1400,7 +1400,7 @@ final class Plugin_Adoptables_UI_Shortcode {
           </div>
         </div>
 
-        <div id="asm-modal-scroll" class="flex-1 overflow-y-auto bg-white">
+        <div id="asm-modal-scroll" tabindex="0" role="region" aria-label="Animal profile details" class="flex-1 overflow-y-auto bg-white">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-0 bg-white">
 
             <div id="asm-modal-media-col" class="asm-modal-col p-4 sm:p-6 bg-white">
@@ -1549,12 +1549,12 @@ final class Plugin_Adoptables_UI_Shortcode {
 
   <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-favourites-modal" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-favourites-modal-title" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div class="absolute inset-0 bg-black/50" id="asm-favourites-backdrop"></div>
-    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-3xl max-h-[80vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-favourites-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['favourites_modal_title'] ?? 'Saved favourites'); ?></h3><button id="asm-close-favourites-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-favourites-modal-body" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(80vh - 72px);"></div></div></div>
+    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-3xl max-h-[80vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-favourites-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['favourites_modal_title'] ?? 'Saved favourites'); ?></h3><button id="asm-close-favourites-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-favourites-modal-body" tabindex="0" role="region" aria-label="Saved animals" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(80vh - 72px);"></div></div></div>
   </div>
 
   <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-compare-modal" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-compare-modal-title" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div class="absolute inset-0 bg-black/50" id="asm-compare-backdrop"></div>
-    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-5xl max-h-[84vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-compare-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['compare_modal_title'] ?? 'Compare favourites'); ?></h3><button id="asm-close-compare-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-compare-modal-body" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(84vh - 72px);"></div></div></div>
+    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-5xl max-h-[84vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-compare-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['compare_modal_title'] ?? 'Compare favourites'); ?></h3><button id="asm-close-compare-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-compare-modal-body" tabindex="0" role="region" aria-label="Animal comparison" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(84vh - 72px);"></div></div></div>
   </div>
 
 </div>
