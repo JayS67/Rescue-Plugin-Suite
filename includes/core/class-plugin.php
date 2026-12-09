@@ -1552,7 +1552,7 @@ final class Plugin_UI_Suite_Plugin {
     echo '<div class="plugin-suite-preview-header"><h2 style="margin:0;">Live preview</h2><div class="plugin-suite-preview-switch">';
     foreach (['mobile'=>'Mobile','tablet'=>'Tablet','desktop'=>'PC'] as $device=>$label) printf('<button type="button" class="button plugin-preview-btn" data-ui="%1$s" data-src="%2$s">%3$s</button> ', esc_attr($ui), esc_url(self::preview_url($ui,$device)), esc_html($label));
     echo '</div></div>';
-    printf('<iframe class="plugin-suite-preview-frame" id="plugin-preview-%1$s" src="%2$s" loading="lazy"></iframe>', esc_attr($ui), esc_url(self::preview_url($ui,'desktop')));
+    printf('<iframe class="plugin-suite-preview-frame" id="plugin-preview-%1$s" title="%1$s live preview" src="%2$s" loading="lazy"></iframe>', esc_attr($ui), esc_url(self::preview_url($ui,'desktop')));
     echo '</div>';
   }
 
@@ -1561,7 +1561,7 @@ final class Plugin_UI_Suite_Plugin {
     echo '<div class="plugin-suite-preview-header"><h2 style="margin:0;">'.esc_html($title).'</h2><div class="plugin-suite-preview-switch">';
     foreach (['mobile'=>'Mobile','tablet'=>'Tablet','desktop'=>'PC'] as $device=>$label) printf('<button type="button" class="button plugin-preview-btn" data-ui="%1$s" data-src="%2$s">%3$s</button> ', esc_attr($ui), esc_url(self::preview_url($ui,$device)), esc_html($label));
     echo '</div></div>';
-    printf('<iframe class="plugin-suite-preview-frame" id="plugin-preview-%1$s" src="%2$s" loading="lazy"></iframe>', esc_attr($ui), esc_url(self::preview_url($ui,'desktop')));
+    printf('<iframe class="plugin-suite-preview-frame" id="plugin-preview-%1$s" title="%1$s live preview" src="%2$s" loading="lazy"></iframe>', esc_attr($ui), esc_url(self::preview_url($ui,'desktop')));
     echo '</div>';
   }
 

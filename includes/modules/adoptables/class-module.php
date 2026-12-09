@@ -1389,6 +1389,7 @@ final class Plugin_Adoptables_UI_Shortcode {
               </svg>
               <span id="asm-modal-share-text" class="hidden sm:inline"><?php echo esc_html($o['share_button_text'] ?? 'Share'); ?></span>
             </button>
+            <span id="asm-modal-share-status" class="rps-sr-only" role="status" aria-live="polite"></span>
             <button id="asm-modal-close" data-action-role="close"
                     class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md shrink-0"
                     style="border-color:var(--asm-brand);"
@@ -2081,7 +2082,7 @@ final class Plugin_Adoptables_UI_Shortcode {
   function anyDialogOpen(){ return dialogIds.some(id => isOpenDialog(qs(id))); }
   function focusableEls(container){
     if (!container) return [];
-    const selector = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const selector = 'iframe,a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
     return Array.from(container.querySelectorAll(selector)).filter(el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length));
   }
   function topDialog(){
@@ -2723,10 +2724,21 @@ final class Plugin_Adoptables_UI_Shortcode {
       let resizeObserver = null, mutationObserver = null, observedDoc = null;
       let pendingResize = 0, formWaitTimer = null, submitted = false, confirmed = false;
       const onSubmit = () => { submitted = true; };
+      const onFrameKey = event => {
+        if (event.key === 'Escape') { event.preventDefault(); closeModal(); return; }
+        if (event.key !== 'Tab' || !observedDoc) return;
+        const nodes = Array.from(observedDoc.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el => el.getClientRects().length);
+        if (!nodes.length || (event.shiftKey ? observedDoc.activeElement === nodes[0] : observedDoc.activeElement === nodes[nodes.length - 1])) {
+          const outer = focusableEls(modal), index = outer.indexOf(frame);
+          const target = event.shiftKey ? outer[index - 1] || outer[outer.length - 1] : outer[index + 1] || outer[0];
+          event.preventDefault();
+          (target || modal).focus({preventScroll:true});
+        }
+      };
       function disconnectFrameDocument() {
         if (resizeObserver) resizeObserver.disconnect();
         if (mutationObserver) mutationObserver.disconnect();
-        if (observedDoc) observedDoc.removeEventListener('submit', onSubmit, true);
+        if (observedDoc) { observedDoc.removeEventListener('submit', onSubmit, true); observedDoc.removeEventListener('keydown', onFrameKey); }
         resizeObserver = mutationObserver = observedDoc = null;
       }
       function measureFrame() {
@@ -2771,6 +2783,7 @@ final class Plugin_Adoptables_UI_Shortcode {
             observedDoc = doc;
             submitted = confirmed = false;
             doc.addEventListener('submit', onSubmit, true);
+            doc.addEventListener('keydown', onFrameKey);
             if (typeof ResizeObserver !== 'undefined') {
               resizeObserver = new ResizeObserver(scheduleMeasure);
               resizeObserver.observe(target);
@@ -2879,6 +2892,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const shareText = qs("asm-modal-share-text");
     if (shareBtn && shareText) {
       shareText.textContent = ASM_WIDGET.shareButtonText;
+      qs("asm-modal-share-status").textContent = "";
       shareBtn.onclick = async () => {
         const url = modalUrl(a);
         try {
@@ -2895,6 +2909,8 @@ final class Plugin_Adoptables_UI_Shortcode {
             input.remove();
           }
           shareText.textContent = ASM_WIDGET.shareCopiedText;
+          qs("asm-modal-share-status").textContent = ASM_WIDGET.shareCopiedText;
+          shareBtn.focus({preventScroll:true});
           window.setTimeout(() => { shareText.textContent = ASM_WIDGET.shareButtonText; }, 1800);
         } catch (err) {}
       };

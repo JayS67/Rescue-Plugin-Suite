@@ -76,6 +76,10 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([na
  await submit.scrollIntoViewIfNeeded();
  const sb=await submit.boundingBox(), cb=await scroll.boundingBox();
  assert(sb.y>=cb.y-2 && sb.y+sb.height<=cb.y+cb.height+2,'Submit lies within visible scroll region');
+ await submit.focus();await page.keyboard.press('Tab');
+ assert(await page.locator('#asm-modal').evaluate(e=>e.contains(document.activeElement)&&document.activeElement.tagName!=='IFRAME'),'Tab from final embedded field returns to dialog controls');
+ await frame.locator('input[name=q0]').focus();await page.keyboard.press('Shift+Tab');
+ assert(await page.locator('#asm-modal').evaluate(e=>e.contains(document.activeElement)&&document.activeElement.tagName!=='IFRAME'),'Shift-Tab from first embedded field stays in dialog');
  await submit.click();
  await frame.locator('#fixture-error').waitFor({state:'visible'});
  await page.waitForTimeout(400);

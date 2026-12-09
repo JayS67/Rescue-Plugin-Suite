@@ -916,6 +916,7 @@ final class Plugin_Adopted_UI_Shortcode {
               </svg>
               <span id="asm-plugin-modal-share-text" class="hidden sm:inline"><?php echo esc_html($o['share_button_text'] ?? 'Share'); ?></span>
             </button>
+            <span id="asm-plugin-modal-share-status" class="rps-sr-only" role="status" aria-live="polite"></span>
             <button id="asm-plugin-modal-close" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md shrink-0" style="border-color:var(--plugin-brand);" aria-label="Close" type="button">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--plugin-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
@@ -1570,6 +1571,7 @@ final class Plugin_Adopted_UI_Shortcode {
       shareBtn.classList.toggle("hidden", !CFG.enableDeepLinks);
       shareBtn.setAttribute("aria-label", `Share ${name}`);
       if (shareText) shareText.textContent = CFG.shareButtonText;
+      qs("asm-plugin-modal-share-status").textContent = "";
       shareBtn.onclick = async () => {
         const url = adoptedModalUrl(a);
         try {
@@ -1579,6 +1581,7 @@ final class Plugin_Adopted_UI_Shortcode {
             await navigator.clipboard.writeText(url);
             if (shareText) {
               shareText.textContent = CFG.shareCopiedText;
+              qs("asm-plugin-modal-share-status").textContent = CFG.shareCopiedText;
               window.setTimeout(() => { shareText.textContent = CFG.shareButtonText; }, 1600);
             }
           } else {
