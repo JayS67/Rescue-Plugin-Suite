@@ -888,14 +888,15 @@ final class Plugin_Adopted_UI_Shortcode {
     </div>
   </div>
 
-  <div data-rps-ui id="asm-plugin-modal" class="hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-plugin-modal-name" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
+  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-plugin-modal" class="hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-plugin-modal-name" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div id="asm-plugin-modal-backdrop" class="absolute inset-0 bg-black/50"></div>
     <div id="asm-plugin-modal-viewport" class="absolute inset-0 overflow-y-auto p-4 sm:p-6" style="min-height:100dvh;display:flex;align-items:center;justify-content:center;">
       <div id="asm-plugin-modal-panel" class="bg-white rounded-2xl shadow-2xl border-2 overflow-hidden flex flex-col" style="border-color:var(--plugin-brand);">
-        <div class="sticky top-0 z-20 bg-white flex items-center justify-between px-4 sm:px-6 py-4 border-b">
+        <div class="rps-dialog-header sticky top-0 z-20 bg-white flex items-center justify-between px-4 sm:px-6 py-4 border-b">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background:var(--plugin-brand);"><span class="text-white text-xl">🐱</span></div>
+            <div class="rps-dialog-legacy-icon w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background:var(--plugin-brand);"><span class="text-white text-xl">🐱</span></div>
             <div class="min-w-0">
+              <span class="rps-dialog-kicker" aria-hidden="true">Adoption story</span>
               <div id="asm-plugin-modal-name" class="truncate font-extrabold" style="color:var(--plugin-text);">Animal</div>
               <div id="asm-plugin-modal-meta" class="truncate font-semibold text-sm" style="color:var(--plugin-muted);">—</div>
             </div>
@@ -925,7 +926,8 @@ final class Plugin_Adopted_UI_Shortcode {
               <div id="asm-plugin-modal-thumbs" class="mt-3 flex gap-2 overflow-x-auto pb-1"></div>
             </div>
             <div id="asm-plugin-modal-info-col" class="p-4 sm:p-6 md:border-l bg-white">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div id="asm-plugin-modal-details" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <h3 class="rps-dialog-detail-heading">A little about me</h3>
                 <div class="bg-white rounded-2xl p-3 border shadow-sm"><div class="text-xs font-bold" style="color:var(--plugin-muted);">Adopted</div><div id="asm-plugin-modal-adopted-date" class="text-sm lg:text-base font-extrabold leading-snug" style="color:var(--plugin-text);">—</div></div>
                 <div class="bg-white rounded-2xl p-3 border shadow-sm"><div class="text-xs font-bold" style="color:var(--plugin-muted);">Age</div><div id="asm-plugin-modal-age" class="text-sm lg:text-base font-extrabold leading-snug" style="color:var(--plugin-text);">—</div></div>
                 <div class="bg-white rounded-2xl p-3 border shadow-sm"><div class="text-xs font-bold" style="color:var(--plugin-muted);">Sex</div><div id="asm-plugin-modal-sex" class="text-sm lg:text-base font-extrabold leading-snug" style="color:var(--plugin-text);">—</div></div>
@@ -957,7 +959,7 @@ final class Plugin_Adopted_UI_Shortcode {
             <div id="asm-plugin-modal-story-section" class="hidden px-4 sm:px-6 pt-0 pb-3 sm:pb-4 bg-white md:col-span-2 border-t">
               <div class="bg-white rounded-2xl px-3 sm:px-4 py-2 border shadow-sm">
                 <div id="asm-plugin-modal-story-wrap" class="hidden">
-                  <div class="text-base sm:text-lg font-extrabold mb-2" style="color:var(--plugin-muted);">Story</div>
+                  <div class="rps-dialog-section-title text-base sm:text-lg font-extrabold mb-2" style="color:var(--plugin-muted);">Story</div>
                   <div id="asm-plugin-modal-story" class="leading-relaxed" style="color:var(--plugin-text); white-space:pre-wrap; word-break:break-word;"></div>
                 </div>
                 <div id="asm-plugin-modal-global-text-wrap" class="hidden leading-relaxed text-sm sm:text-base" style="color:var(--plugin-text); white-space:pre-wrap; word-break:break-word;margin:0;">
@@ -1226,7 +1228,6 @@ final class Plugin_Adopted_UI_Shortcode {
   }
 
   function rowsFor(dev){
-    if (ROOT.dataset.rpsFit === "true") return 1;
     const value = CFG.rows && Object.prototype.hasOwnProperty.call(CFG.rows, dev) ? Number(CFG.rows[dev]) : 1;
     return Math.max(1, value || 1);
   }
@@ -1242,7 +1243,8 @@ final class Plugin_Adopted_UI_Shortcode {
   function perPageCount(){
     const dev = currentDevice();
     const cols = colsFor(dev);
-    const rows = rowsFor(dev);
+    const configuredRows = rowsFor(dev);
+    const rows = typeof window.RPSGalleryFit === 'function' ? window.RPSGalleryFit(ROOT, qs("asm-plugin-grid"), configuredRows, cols) : configuredRows;
     return Math.max(1, cols * rows);
   }
 

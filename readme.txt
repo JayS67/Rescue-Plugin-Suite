@@ -1,5 +1,10 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.0
+Stable tag: 15.3.1
+
+15.3.1
+- Screen-fit galleries retain titles, filters, pagination and footers; compact photographs and labels before reducing rows.
+- Editorial animal profiles, adoption stories and filter dialogs with shared brand accents and fixed controls.
+- Keep module settings, Classic presentation, custom apply button styling and accessible internal scrolling.
 
 15.3.0
 - Editorial brand preset with configurable heading font and secondary/accent colours.
