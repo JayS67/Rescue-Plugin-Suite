@@ -18,6 +18,9 @@ final class Plugin_UI_Suite_SEO {
     add_action('template_redirect', [__CLASS__, 'render_general_application'], 1);
     add_action('template_redirect', [__CLASS__, 'redirect_legacy_modal'], 2);
     add_action('template_redirect', [__CLASS__, 'render_profile_page']);
+    add_action('template_redirect', [__CLASS__, 'render_animal_sitemap'], 0);
+    add_filter('wpseo_sitemap_index', [__CLASS__, 'seo_sitemap_index']);
+    add_filter('rank_math/sitemap/index', [__CLASS__, 'seo_sitemap_index']);
     add_filter('the_content', [__CLASS__, 'profile_content'], 9);
     add_filter('do_shortcode_tag', [__CLASS__, 'listing_fallback'], 10, 2);
     add_action('update_option_plugin_ui_suite_settings_v83', [__CLASS__, 'remember_page_prefixes'], 10, 2);
@@ -670,6 +673,12 @@ final class Plugin_UI_Suite_SEO {
   }
 
   public static function page_level_schema() {
+    $profile = self::current_profile();
+    if ($profile && !empty($profile['animal']) && self::$pretty_widget_page) {
+      $schema = ['@context'=>'https://schema.org', '@type'=>'Article', 'headline'=>self::preview_title($profile), 'description'=>self::preview_description($profile), 'mainEntityOfPage'=>self::preview_url($profile), 'image'=>self::image_url($profile['animal']), 'about'=>['@type'=>'Thing','name'=>self::animal_name($profile['animal'])]];
+      echo '<script type="application/ld+json">' . wp_json_encode($schema, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) . '</script>';
+      return;
+    }
     if (!is_singular()) return;
     $post = get_queried_object();
     if (!$post || empty($post->post_content)) return;
@@ -719,8 +728,38 @@ final class Plugin_UI_Suite_SEO {
     }
   }
 
+  public static function seo_sitemap_index($xml) {
+    // SEO plugins can disable WP core sitemaps; provide real URL sets for them.
+    $pages = (int)ceil(count(self::sitemap_animals()) / 2000);
+    for ($page = 1; $page <= $pages; $page++) {
+      $xml .= '<sitemap><loc>' . esc_url(home_url('/rps-animals-sitemap-' . $page . '.xml')) . '</loc></sitemap>';
+    }
+    return $xml;
+  }
+
+  public static function render_animal_sitemap() {
+    global $wp;
+    if (!preg_match('/^rps-animals-sitemap(?:-([1-9][0-9]*))?\.xml$/', (string)$wp->request, $match)) return;
+    if (!(int)get_option('blog_public')) return;
+    $animals = self::sitemap_animals();
+    $page = isset($match[1]) ? (int)$match[1] : 0;
+    $pages = (int)ceil(count($animals) / 2000);
+    if ($page > $pages) { status_header(404); exit; }
+    status_header(200);
+    header('Content-Type: application/xml; charset=UTF-8');
+    echo '<?xml version="1.0" encoding="UTF-8"?>';
+    if (!$page) {
+      echo '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . self::seo_sitemap_index('') . '</sitemapindex>';
+    } else {
+      echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+      foreach (array_slice($animals, ($page - 1) * 2000, 2000) as $item) echo '<url><loc>' . esc_url($item['url']) . '</loc></url>';
+      echo '</urlset>';
+    }
+    exit;
+  }
+
   public static function robots_txt($output, $public) {
-    if ($public) $output .= "\nSitemap: " . esc_url_raw(home_url('/wp-sitemap.xml')) . "\n";
+    if ($public) $output .= "\nSitemap: " . esc_url_raw(home_url('/rps-animals-sitemap.xml')) . "\n";
     return $output;
   }
 

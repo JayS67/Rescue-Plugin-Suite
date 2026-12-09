@@ -7,7 +7,7 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     services:
       mysql:
         image: mysql:8.4
@@ -63,6 +63,15 @@ jobs:
           for i in {1..30}; do if curl -fsS http://127.0.0.1:8086/adopt/ >/dev/null; then break; fi; sleep 1; done
           node tests/rps-ci-browser.cjs
           node tests/rps-ci-public-profiles.cjs
+      - name: Verify Yoast and Rank Math without duplicate metadata
+        run: |
+          wp option update rps_fixture_state available --path=/tmp/rps-wp
+          for plugin in wordpress-seo seo-by-rank-math; do
+            wp plugin install "$plugin" --activate --path=/tmp/rps-wp
+            wp rewrite flush --path=/tmp/rps-wp
+            RPS_SEO_PLUGIN="$plugin" node tests/rps-ci-seo-plugins.cjs
+            wp plugin deactivate "$plugin" --path=/tmp/rps-wp
+          done
       - name: Verify a real WordPress subdirectory installation
         run: |
           mkdir -p /tmp/rps-root/sanctuary

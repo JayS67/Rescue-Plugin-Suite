@@ -21,6 +21,9 @@ function esc_url_raw($url) { return $url; }
 function rest_url($path) { return 'https://fixture.test/wp-json/'.$path; }
 function admin_url($path) { return 'https://fixture.test/wp-admin/'.$path; }
 require __DIR__.'/../includes/core/class-plugin.php';
+require __DIR__.'/../includes/core/class-seo.php';
+function home_url($path = '') { return 'https://fixture.test'.$path; }
+function wp_parse_url($url, $part = -1) { return parse_url($url,$part); }
 
 function check($condition, $message) { if (!$condition) throw new RuntimeException($message); }
 function config($markup) {

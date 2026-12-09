@@ -1222,7 +1222,8 @@ final class Plugin_Adoptables_UI_Shortcode {
     <?php if (!empty($o['show_top_navigation']) || !empty($o['enable_filters']) || !empty($o['enable_general_apply'])) : ?>
     <div data-rps-toolbar-align="<?php echo esc_attr($o['toolbar_alignment'] ?? 'right'); ?>" data-rps-toolbar-container="<?php echo !empty($o['toolbar_container'] ?? 1) ? 'true' : 'false'; ?>" class="rps-widget-toolbar flex items-center justify-between gap-3 mb-5">
       <?php if (!empty($o['show_top_navigation'])) : ?>
-        <button id="asm-prev"
+        <div class="rps-toolbar-pagination" role="group" aria-label="Animal pages">
+        <button type="button" id="asm-prev"
                 class="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-white shadow-md border-2 transition disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-xl"
                 style="border-color:var(--asm-brand);"
                 aria-label="Previous">
@@ -1236,8 +1237,17 @@ final class Plugin_Adoptables_UI_Shortcode {
             <?php echo esc_html($o['loading_page_label_text']); ?>
           </span>
         </div>
-      <?php else : ?>
-        
+
+        <button type="button" id="asm-next"
+                class="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-white shadow-md border-2 transition disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-xl"
+                style="border-color:var(--asm-brand);"
+                aria-label="Next">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2">
+            <path d="M9 6l6 6-6 6"/>
+          </svg>
+        </button>
+
+        </div>
       <?php endif; ?>
 
       <?php if (!empty($o['enable_general_apply']) && $apply_shortcode_value !== '') : ?>
@@ -1248,16 +1258,7 @@ final class Plugin_Adoptables_UI_Shortcode {
         <span>Filters</span>
       </button>
 
-      <?php if (!empty($o['show_top_navigation'])) : ?>
-        <button id="asm-next"
-                class="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-white shadow-md border-2 transition disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-xl"
-                style="border-color:var(--asm-brand);"
-                aria-label="Next">
-          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2">
-            <path d="M9 6l6 6-6 6"/>
-          </svg>
-        </button>
-      <?php endif; ?>
+
     </div>
     <?php endif; ?>
     <?php if ($inline_controls) : ?></div><?php endif; ?>

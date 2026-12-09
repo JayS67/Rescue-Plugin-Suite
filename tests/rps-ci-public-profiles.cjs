@@ -15,7 +15,7 @@ async function redirect(path,target) {
  for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]) {
   wp('option','update','rps_fixture_state','available');
   wp('option','update','rps_fixture_name','Mittens');
-  for(const path of ['/adopt/mittens-test-42/','/cats/42/','/happy-tails/mittens-test-42/','/?rps_cat=42','/adopt/?rps_cat=42',available+'old-name-test-42/']) await redirect(path,available+'mittens-test-42/');
+  for(const path of ['/adopt/mittens-test-42/','/adopt/42-mittens/','/happy-tails/?adopted=42','/cats/42/','/happy-tails/mittens-test-42/','/?rps_cat=42','/adopt/?rps_cat=42',available+'old-name-test-42/']) await redirect(path,available+'mittens-test-42/');
   wp('option','update','rps_fixture_state','adopted');
   await redirect(available+'mittens-test-42/',adopted+'mittens-test-42/');
   wp('option','update','rps_fixture_state','available');
@@ -36,6 +36,9 @@ async function redirect(path,target) {
    assert(await nojs.getByRole('link',{name:'Mittens',exact:true}).count());
    const sitemap=await (await fetch(base+'/wp-sitemap-rpsanimals-1.xml')).text();
    assert(sitemap.includes(base+available+'mittens-test-42/'));
+   const standalone=await (await fetch(base+'/rps-animals-sitemap-1.xml')).text();
+   assert(standalone.includes(base+available+'mittens-test-42/'));
+   assert.equal((await fetch(base+available+'unknown-cat-999999/')).status,404);
    await nojs.close();
    const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -43,6 +46,7 @@ async function redirect(path,target) {
    async function scan(selector) {
     await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
     const violations=await page.evaluate(async selector=>(await axe.run(document.querySelector(selector),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),selector);
+    if (violations.length) console.log(JSON.stringify(violations,null,2));
     assert.deepEqual(violations,[],name+' '+selector+' accessibility');
    }
    await page.goto(base+available);
