@@ -766,3 +766,16 @@
     min-block-size:44px;
   }
 }
+
+/* Prevent host-theme iframe sizing and grid intrinsic heights from introducing
+   nested scrolling in an expanded application view. */
+#asm-modal[data-rps-form-open=true] #asm-modal-scroll {
+  flex:1 1 0%; min-height:0!important; overflow-y:auto!important;
+  overflow-anchor:none; scroll-behavior:auto!important;
+}
+#asm-modal[data-rps-form-open=true] #asm-modal-scroll > .grid {
+  display:block; min-height:0; height:auto!important;
+}
+#asm-modal[data-rps-form-open=true] #asm-apply-form-mount iframe {
+  max-height:none!important; max-block-size:none!important; min-height:0!important;
+}

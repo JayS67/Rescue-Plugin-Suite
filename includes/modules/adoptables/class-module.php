@@ -2717,7 +2717,7 @@ final class Plugin_Adoptables_UI_Shortcode {
             const height = Math.ceil(Math.max(target.scrollHeight, target.getBoundingClientRect().height) + target.getBoundingClientRect().top);
             if (height > 0) {
               const wanted = Math.max(320, height + 12) + 'px';
-              if (frame.style.height !== wanted) frame.style.height = wanted;
+              if (frame.style.height !== wanted || frame.style.getPropertyPriority('height') !== 'important') frame.style.setProperty('height', wanted, 'important');
             }
             if (submitted && !confirmed && !doc.querySelector('form input, form select, form textarea') &&
                 /thank you|successfully submitted|submission successful|application (?:has been )?(?:received|submitted|sent)/i.test(doc.body.innerText || '')) {
@@ -2728,9 +2728,12 @@ final class Plugin_Adoptables_UI_Shortcode {
           if (typeof ResizeObserver !== 'undefined') {
             frameResizeObserver = new ResizeObserver(resizeFrame);
             frameResizeObserver.observe(doc.body);
+            const target = doc.getElementById('asm3-onlineform');
+            if (target) frameResizeObserver.observe(target);
           }
           frameMutationObserver = new MutationObserver(resizeFrame);
           frameMutationObserver.observe(doc.body, {childList:true,subtree:true,attributes:true,characterData:true});
+          frame.rpsResizeForm = resizeFrame;
           resizeFrame();
         } catch (e) { /* A cross-origin frame retains native scrolling. */ }
       };
@@ -2796,7 +2799,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     }
 
     function showFormView(){
-      ensureApplyForm();
+      if (scrollEl) scrollEl.scrollTop = 0;
       if (mediaCol) mediaCol.classList.add("hidden");
       if (infoCol) infoCol.classList.add("hidden");
       if (descCol) descCol.classList.add("hidden");
@@ -2804,10 +2807,10 @@ final class Plugin_Adoptables_UI_Shortcode {
       if (applyToggle) applyToggle.classList.add("hidden");
       if (applyBackTop) applyBackTop.classList.remove("hidden");
       modal.setAttribute('data-rps-form-open','true');
-      if (scrollEl) {
-        scrollEl.scrollTop = 0;
-        requestAnimationFrame(() => { scrollEl.scrollTop = 0; });
-      }
+      ensureApplyForm();
+      // An existing frame may have changed while the profile view was open.
+      const existingFrame = qs('asm-apply-form-mount')?.querySelector('iframe');
+      if (existingFrame && existingFrame.rpsResizeForm) existingFrame.rpsResizeForm();
     }
 
     const formWrap = qs("asm-apply-form-wrap");
