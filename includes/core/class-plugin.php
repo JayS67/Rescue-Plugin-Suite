@@ -418,6 +418,8 @@ final class Plugin_UI_Suite_Plugin {
         'manual_id' => '',
         'manual_ids' => '',
         'count' => 1,
+        'transparent_background' => 0,
+        'hide_header' => 0,
         'title_text' => 'Featured animal',
         'subtitle_text' => 'Meet the animals looking for a home',
         'button_text' => 'View animal',
@@ -655,8 +657,8 @@ final class Plugin_UI_Suite_Plugin {
   }
 
   /** Presentation flags belong only to outer widgets, never to dialogs. */
-  public static function widget_presentation_attributes($allow_fit = true) {
-    $global = self::get_settings()['global'];
+  public static function widget_presentation_attributes($allow_fit = true, $overrides = []) {
+    $global = array_merge(self::get_settings()['global'], $overrides);
     self::enqueue_widget_experience_assets();
     $theme = ($global['widget_theme'] ?? '') === 'classic' ? 'classic' : 'editorial';
     $fit = $allow_fit && !empty($global['widget_fit_screen']);
@@ -987,12 +989,15 @@ final class Plugin_UI_Suite_Plugin {
     ];
     wp_enqueue_script('rescue-plugin-suite-featured', PLUGIN_SUITE_URL . 'assets/js/featured.js', [], PLUGIN_SUITE_VERSION, true);
     $instance = wp_unique_id('rps-featured-');
+    $presentation = self::widget_presentation_attributes(true, !empty($w['transparent_background']) ? ['widget_transparent_background'=>1] : []);
     ob_start(); ?>
-    <section <?php echo self::widget_presentation_attributes(); ?> id="<?php echo esc_attr($instance); ?>" class="rps-widget asm-featured-animal-widget" aria-labelledby="<?php echo esc_attr($instance); ?>-asm-featured-title" data-rps-featured="<?php echo esc_attr(wp_json_encode($config)); ?>" style="--asm-featured-brand:<?php echo esc_attr($brand); ?>;--asm-featured-bg:<?php echo esc_attr($bg); ?>;--asm-featured-ink:<?php echo esc_attr(self::contrast_ink($brand)); ?>;background:var(--asm-featured-bg);">
+    <section <?php echo $presentation; ?> id="<?php echo esc_attr($instance); ?>" class="rps-widget asm-featured-animal-widget" <?php if (empty($w['hide_header'])): ?>aria-labelledby="<?php echo esc_attr($instance); ?>-asm-featured-title"<?php else: ?>aria-label="<?php echo esc_attr($title ?: 'Featured animals'); ?>"<?php endif; ?> data-rps-featured="<?php echo esc_attr(wp_json_encode($config)); ?>" style="--asm-featured-brand:<?php echo esc_attr($brand); ?>;--asm-featured-bg:<?php echo esc_attr($bg); ?>;--asm-featured-ink:<?php echo esc_attr(self::contrast_ink($brand)); ?>;background:var(--asm-featured-bg);">
+      <?php if (empty($w['hide_header'])): ?>
       <header class="rps-featured-heading">
         <h2 class="rps-widget-title" id="<?php echo esc_attr($instance); ?>-asm-featured-title"><?php echo esc_html($title); ?></h2>
         <p class="rps-widget-subtitle"><?php echo esc_html($subtitle); ?></p>
       </header>
+      <?php endif; ?>
       <div class="rps-featured-track" id="<?php echo esc_attr($instance); ?>-animals" aria-label="Featured animals" role="region" tabindex="0"></div>
       <p class="rps-featured-status" role="status">Loading featured animals…</p>
       <div class="rps-featured-navigation" hidden>
@@ -1297,7 +1302,7 @@ final class Plugin_UI_Suite_Plugin {
     } elseif ($active_tab === 'featured') {
       $fi = $input['featured'] ?? [];
       $clean['featured']['shortcode'] = self::sanitize_shortcode_tag($fi['shortcode'] ?? ($clean['featured']['shortcode'] ?? ($clean['widgets']['featured_shortcode'] ?? $defaults['featured']['shortcode']))) ?: ($clean['featured']['shortcode'] ?? $defaults['featured']['shortcode']);
-      if (array_key_exists('enabled', $fi)) $clean['featured']['enabled'] = !empty($fi['enabled']) ? 1 : 0;
+      foreach (['enabled','transparent_background','hide_header'] as $key) if (array_key_exists($key, $fi)) $clean['featured'][$key] = !empty($fi[$key]) ? 1 : 0;
       $clean['featured']['mode'] = in_array(($fi['mode'] ?? $clean['featured']['mode']), ['random','newest','manual'], true) ? ($fi['mode'] ?? $clean['featured']['mode']) : 'random';
       $clean['featured']['count'] = self::sanitise_int($fi['count'] ?? '', $clean['featured']['count'], 1, 12);
       if (array_key_exists('manual_ids', $fi)) $clean['featured']['manual_ids'] = self::normalise_featured_ids($fi['manual_ids']);
@@ -1952,7 +1957,10 @@ final class Plugin_UI_Suite_Plugin {
     $sub = self::subtab_nav('featured', ['dashboard'=>'Dashboard','appearance'=>'Appearance','filters'=>'Filters','embed'=>'Embed','analytics'=>'Analytics','help'=>'Help']);
     echo '<div class="plugin-suite-grid">';
     if ($sub === 'appearance') {
-      echo '<div class="plugin-suite-card"><h2>Appearance</h2><p class="description">Featured Animal inherits Adoptables colours and button styling so website displays stay consistent.</p></div>'; self::preview_frame_custom('featured','Featured Animal preview');
+      echo '<div class="plugin-suite-card"><h2>Appearance</h2><p class="description">Colours and button styling follow Adoptables. These options affect only Featured Animal.</p><table class="form-table">';
+      ob_start(); self::checkbox_input('featured','transparent_background',$f['transparent_background'],'Make the widget background transparent'); self::row('Transparent background', ob_get_clean());
+      ob_start(); self::checkbox_input('featured','hide_header',$f['hide_header'],'Hide the heading and subtitle'); self::row('Header', ob_get_clean());
+      echo '</table></div>'; self::preview_frame_custom('featured','Featured Animal preview');
     } elseif ($sub === 'filters') {
       echo '<div class="plugin-suite-card"><h2>Animal selection</h2><table class="form-table">'; ob_start(); self::select_input('featured','mode',$f['mode'],['random'=>'Random available animals','newest'=>'Newest intakes','manual'=>'Specific animal IDs']); self::row('Selection method', ob_get_clean()); ob_start(); self::number_input('featured','count',$f['count'],1,12); self::row('Number of animals (random or newest)', ob_get_clean()); ob_start(); self::text_input('featured','manual_ids',$f['manual_ids']); echo '<p class="description">Enter up to 12 animal IDs separated by commas, in display order. Manual mode shows available selected animals only.</p>'; self::row('Animal IDs (manual)', ob_get_clean()); echo '</table></div>';
     } elseif ($sub === 'embed') {

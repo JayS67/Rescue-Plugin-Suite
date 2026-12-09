@@ -7,6 +7,7 @@ $change = [
 'global'=>['widget_wave_style'=>'minimal'],
 'adoptables'=>['toolbar_alignment'=>'centre','toolbar_container'=>0,'modal_photo_shape'=>'square','show_exit_tip'=>1,'enable_general_apply'=>0,'general_apply_button_text'=>'Changed label','bonded_label_bg_color'=>'#112233','bonded_label_text_color'=>'#ffffff','indoor_only_label_bg_color'=>'#445566','indoor_only_label_text_color'=>'#ffffff'],
 'adopted'=>['modal_photo_shape'=>'square','show_exit_tip'=>1],
+'featured'=>['transparent_background'=>1,'hide_header'=>1],
 ][$tab];
 add_filter('wp_redirect', '__return_false');
 register_shutdown_function(function()use($old,$tab,$change){

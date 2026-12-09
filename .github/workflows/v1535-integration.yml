@@ -54,7 +54,7 @@ jobs:
           wp eval-file tests/rps-ci-seed.php --path=/tmp/rps-wp
       - name: Test settings persistence
         run: |
-          for tab in global adoptables adopted; do wp eval-file tests/rps-ci-settings.php "$tab" --path=/tmp/rps-wp; done
+          for tab in global adoptables adopted featured; do wp eval-file tests/rps-ci-settings.php "$tab" --path=/tmp/rps-wp; done
       - name: Install browsers
         run: npm ci && npx playwright install --with-deps chromium webkit
       - name: Run isolated WordPress browser integration

@@ -98,6 +98,19 @@ async function redirect(path,target) {
       assert((await page.locator('.rps-match-card').first().getAttribute('href')).startsWith(base+available));
     }
     await scan(selector);
+    if (path==='/featured/') {
+      await page.locator('.rps-featured-link').first().click();
+      await page.locator('#asm-modal-name').filter({hasText:'Mittens'}).waitFor({state:'visible'});
+      assert.equal(page.url(),base+available+'mittens-test-42/','Featured button opens correct animal profile');
+      configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["featured"]["transparent_background"]=1;$s["featured"]["hide_header"]=1;update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
+      await page.goto(base+path);await page.locator('.rps-featured-link').first().waitFor();
+      assert.equal(await page.locator('.rps-featured-heading').count(),0);
+      assert.equal(await page.locator(selector).evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+      await scan(selector);
+      await page.locator('.rps-featured-link').first().press('Enter');
+      await page.locator('#asm-modal-name').filter({hasText:'Mittens'}).waitFor({state:'visible'});
+      configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["featured"]["transparent_background"]=0;$s["featured"]["hide_header"]=0;update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
+    }
     if (path==='/shop/') {
       const trigger=page.locator('.ssshop-personalise').first();await trigger.focus();await page.keyboard.press('Enter');
       const dialog=page.locator('[data-ssshop-modal]:visible');await dialog.waitFor();
