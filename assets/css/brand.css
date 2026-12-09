@@ -781,3 +781,14 @@
   display:block !important; max-height:none !important; max-block-size:none !important;
   min-height:0 !important; aspect-ratio:auto !important; flex:none;
 }
+
+/* Loading/error feedback must not add a transient row below the form.
+   Keep it accessible and visible above the loading iframe, but do not
+   displace the measured form or its last field. */
+#asm-modal[data-rps-form-open=true] #asm-apply-form-wrap { position:relative; }
+#asm-modal[data-rps-form-open=true] #asm-apply-form-status:not(.hidden) {
+  position:absolute; inset-block-start:16px; inset-inline:16px;
+  z-index:2; margin:0; padding:8px; background:#fff; border-radius:8px;
+  pointer-events:none;
+}
+#asm-modal[data-rps-form-open=true] #asm-apply-form-status.hidden { display:none !important; }

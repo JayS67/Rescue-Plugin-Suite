@@ -2729,6 +2729,9 @@ final class Plugin_Adoptables_UI_Shortcode {
           const top = Math.max(0, rect.top + (doc.defaultView.scrollY || 0));
           const height = Math.ceil(top + Math.max(target.scrollHeight, rect.height) + 16);
           if (height > 32) {
+            // Resolve loading chrome in the same layout update that expands
+            // the form, before a visitor can scroll to its final fields.
+            if (status && target.querySelector('form,iframe,input,textarea,select,button')) status.classList.add('hidden');
             const wanted = Math.max(320, height) + 'px';
             if (frame.style.height !== wanted) frame.style.setProperty('height', wanted, 'important');
             // The outer modal owns vertical scrolling once the frame is expanded.
