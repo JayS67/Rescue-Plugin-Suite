@@ -1,5 +1,10 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.3
+Stable tag: 15.3.4
+
+15.3.4
+- Retain measured gallery row heights after pagination and filtering.
+- Introduce permanent ID-based animal links that resolve to the correct public animal widget.
+- Add exit tip and general adoption application controls; remove the modal form height cap.
 
 15.3.3
 - Align information panels in both animal grids and reserve empty pagination rows to maintain widget height.

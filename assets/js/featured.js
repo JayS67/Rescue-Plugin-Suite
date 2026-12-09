@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const animalId = animal => String(animal.ID ?? animal.ANIMALID ?? animal.AnimalID ?? animal.animalid ?? '').trim();
+  const animalId = animal => String(animal.ANIMALID ?? animal.AnimalID ?? animal.animalid ?? animal.ID ?? animal.Id ?? '').trim();
   const isCat = animal => Number(animal.SPECIESID ?? animal.SpeciesID ?? 0) === 2 || /\bcat(s)?\b/i.test(String(animal.SPECIESNAME ?? animal.SpeciesName ?? ''));
   const nameOf = animal => String(animal.ANIMALNAME ?? animal.AnimalName ?? 'Animal').trim() || 'Animal';
   const slugPart = value => String(value || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -75,11 +75,15 @@
       content.append(title);
       if (meta) content.append(make('p', 'rps-featured-meta', meta));
       // Do not produce a link back to a homepage with no animal directory.
-      if (config.pageUrl) {
+      if (config.profileBase || config.pageUrl) {
         const link = make('a', 'rps-featured-link', config.button);
-        const href = new URL(config.pageUrl, location.href);
-        href.searchParams.set('cat', modalSlug(animal));
-        link.href = href.href;
+        const id = animalId(animal).replace(/\D+/g, '');
+        if (config.profileBase && id) link.href = config.profileBase + encodeURIComponent(id) + '/';
+        else {
+          const href = new URL(config.pageUrl, location.href);
+          href.searchParams.set('rps_cat', modalSlug(animal));
+          link.href = href.href;
+        }
         link.setAttribute('aria-label', config.button + ': ' + name);
         link.addEventListener('click', () => {
           const body = new URLSearchParams({ action: 'plugin_suite_track', event: 'featured_widget_click', nonce: config.nonce });

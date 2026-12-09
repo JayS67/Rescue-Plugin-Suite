@@ -62,7 +62,7 @@ if (!function_exists('plugin_suite_normalise_animal')) {
     $sex = trim((string) plugin_suite_array_get($row, ['SEXNAME','SexName','SEX'], ''));
 
     return [
-      'id' => (string) plugin_suite_array_get($row, ['ID','ANIMALID','AnimalID','animalid'], ''),
+      'id' => (string) plugin_suite_array_get($row, ['ANIMALID','AnimalID','animalid','ID','Id'], ''),
       'name' => trim((string) plugin_suite_array_get($row, ['ANIMALNAME','AnimalName','NAME'], '')),
       'code' => trim((string) plugin_suite_array_get($row, ['CODE','ShelterCode','SHELTERCODE'], '')),
       'age_text' => trim((string) plugin_suite_array_get($row, ['ANIMALAGE','AnimalAge'], '')),

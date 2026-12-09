@@ -132,6 +132,7 @@ final class Plugin_Adopted_UI_Shortcode {
       'enable_modals'       => 1,
       'modal_max_width'     => 896,
       'enable_deep_links'   => 1,
+      'show_exit_tip' => 1,
       'share_button_text'   => 'Share',
       'share_copied_text'   => 'Link copied',
       'modal_global_text'   => '',
@@ -146,7 +147,12 @@ final class Plugin_Adopted_UI_Shortcode {
     $d = self::default_options();
     $saved = self::get_saved_options();
     if (!is_array($saved)) $saved = [];
-    return array_merge($d, $saved);
+    $options = array_merge($d, $saved);
+    if (class_exists('Plugin_UI_Suite_Plugin')) {
+      $settings = Plugin_UI_Suite_Plugin::get_settings();
+      $options['show_exit_tip'] = $settings['adopted']['show_exit_tip'] ?? 1;
+    }
+    return $options;
   }
 
   public static function sanitize_options($input) {
@@ -215,6 +221,7 @@ final class Plugin_Adopted_UI_Shortcode {
     $out['enable_modals'] = isset($input['enable_modals']) ? (int)!!$input['enable_modals'] : (int)$d['enable_modals'];
     $mmw = isset($input['modal_max_width']) ? intval($input['modal_max_width']) : intval($d['modal_max_width']);
     $out['modal_max_width'] = max(320, min(1400, $mmw));
+    $out['show_exit_tip'] = isset($input['show_exit_tip']) ? (int)!!$input['show_exit_tip'] : (int)$d['show_exit_tip'];
     $out['enable_deep_links'] = isset($input['enable_deep_links']) ? (int)!!$input['enable_deep_links'] : (int)$d['enable_deep_links'];
     $out['share_button_text'] = isset($input['share_button_text']) ? sanitize_text_field($input['share_button_text']) : $d['share_button_text'];
     $out['share_copied_text'] = isset($input['share_copied_text']) ? sanitize_text_field($input['share_copied_text']) : $d['share_copied_text'];
@@ -839,9 +846,7 @@ final class Plugin_Adopted_UI_Shortcode {
         $seo_story = trim((string)($seo_animal['ANIMALCOMMENTS'] ?? $seo_animal['WEBSITEMEDIANOTES'] ?? $seo_animal['DESCRIPTION'] ?? $seo_animal['ANIMALDESCRIPTION'] ?? ''));
         $seo_img = $seo_id !== '' ? rest_url('plugin/v1/animal-image') . '?animalid=' . rawurlencode($seo_id) . '&seq=1' : '';
         $seo_url = '';
-        if ($adopted_page_url !== '' && $seo_id !== '') {
-          $seo_url = add_query_arg(['adopted' => $seo_id], $adopted_page_url);
-        } elseif (class_exists('Plugin_UI_Suite_SEO') && $seo_id !== '') {
+        if (class_exists('Plugin_UI_Suite_SEO') && $seo_id !== '') {
           $seo_url = Plugin_UI_Suite_SEO::profile_url($seo_animal, true);
         }
       ?>
@@ -943,9 +948,11 @@ final class Plugin_Adopted_UI_Shortcode {
                   </a>
                 </div>
               <?php endif; ?>
+              <?php if (!empty($o['show_exit_tip'])) : ?>
               <div class="mt-4 text-sm leading-snug font-semibold" style="color:var(--plugin-muted);font-size:.875rem;line-height:1.45;">
                 Tip: Click the dark background (outside the card) or press ESC to close.
               </div>
+              <?php endif; ?>
               <div id="asm-plugin-modal-scroll-hint" class="asm-plugin-story-scroll-hint items-center justify-center mt-4 select-none" style="color:var(--plugin-muted);">
                 <div class="flex items-center gap-2 text-sm font-semibold">
                   <span>Scroll to read my story</span>
@@ -1175,7 +1182,7 @@ final class Plugin_Adopted_UI_Shortcode {
   ]); ?>;
 
   const CFG = {
-    profileBase: <?php echo wp_json_encode(home_url('/happy-endings/')); ?>,
+    profileBase: <?php echo wp_json_encode(home_url('/cats/')); ?>,
     proxyBase: "/wp-json/plugin/v1",
     brandColor: getComputedStyle(ROOT).getPropertyValue("--plugin-brand").trim() || "#ff647e",
     textColor: getComputedStyle(ROOT).getPropertyValue("--plugin-text").trim() || "#334155",
@@ -1275,22 +1282,14 @@ final class Plugin_Adopted_UI_Shortcode {
   }
 
   function adoptedModalUrl(animal){
-    const href = CFG.adoptedPageUrl || window.location.href;
-    const value = adoptedShareSlug(animal) || getNumericAnimalId(animal);
-    try {
-      const url = new URL(href, window.location.origin);
-      if (CFG.enableDeepLinks && value) url.searchParams.set("adopted", value);
-      return url.toString();
-    } catch (e) {
-      const sep = String(href).includes("?") ? "&" : "?";
-      return String(href) + sep + "adopted=" + encodeURIComponent(value);
-    }
+    const id = getNumericAnimalId(animal);
+    return CFG.enableDeepLinks && id ? CFG.profileBase + encodeURIComponent(id) + "/" : (CFG.adoptedPageUrl || window.location.href);
   }
 
   function syncAdoptedModalUrl(animal){
     if (!CFG.enableDeepLinks || !window.history || !window.history.replaceState) return;
     const url = new URL(window.location.href);
-    if (animal) url.searchParams.set("adopted", adoptedShareSlug(animal) || getNumericAnimalId(animal));
+    if (animal) url.searchParams.set("adopted", getNumericAnimalId(animal));
     else url.searchParams.delete("adopted");
     window.history.replaceState({}, "", url.toString());
   }
@@ -1778,6 +1777,7 @@ final class Plugin_Adopted_UI_Shortcode {
     if (labelTop) labelTop.textContent = text;
     labelBot.textContent = text;
 
+    if (typeof window.RPSGalleryFinalize === 'function') window.RPSGalleryFinalize(ROOT, grid);
     if (ROOT.dataset.rpsFit === 'true' && rows > 1 && ROOT.scrollHeight > ROOT.clientHeight + 2) {
       measuredFitRows = rows - 1;
       renderPage(start);
