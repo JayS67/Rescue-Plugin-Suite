@@ -2636,6 +2636,8 @@ final class Plugin_Adoptables_UI_Shortcode {
     let movedApplyForm = null;
     let movedApplyFormPlaceholder = null;
     let applyFormInitialising = false;
+    let disposeApplyFrame = null;
+    let refreshApplyFrame = null;
 
     function restoreMovedApplyForm(){
       if (movedApplyForm && movedApplyFormPlaceholder && movedApplyFormPlaceholder.parentNode) {
@@ -2645,7 +2647,13 @@ final class Plugin_Adoptables_UI_Shortcode {
       movedApplyForm = null;
       movedApplyFormPlaceholder = null;
     }
-    cleanupCurrentModal = restoreMovedApplyForm;
+    cleanupCurrentModal = () => {
+      restoreMovedApplyForm();
+      if (disposeApplyFrame) disposeApplyFrame();
+      const mount = qs('asm-apply-form-mount');
+      if (mount) mount.replaceChildren();
+      modal.removeAttribute('data-rps-form-open');
+    };
 
     function findExistingApplyForm(){
       const all = Array.from(document.querySelectorAll('.plugin-form-wrap, .rescue-suite-form-wrap'));
@@ -2657,7 +2665,10 @@ final class Plugin_Adoptables_UI_Shortcode {
       const mount = qs('asm-apply-form-mount');
       const status = qs('asm-apply-form-status');
       if (!mount || !ASM_WIDGET.applyFormEnabled) return;
-      if (mount.querySelector('#asm3-onlineform') || mount.querySelector('.plugin-form-wrap')) return;
+      if (mount.querySelector('#asm3-onlineform') || mount.querySelector('.plugin-form-wrap')) {
+        if (refreshApplyFrame) refreshApplyFrame();
+        return;
+      }
 
       const existing = findExistingApplyForm();
       if (existing) {
@@ -2694,89 +2705,102 @@ final class Plugin_Adoptables_UI_Shortcode {
 	      const frameDoc = (scriptUrl) => {
 	        const src = escAttr(scriptUrl);
 	        const scriptTag = '<scr' + 'ipt type="text/javascript" src="' + src + '"></scr' + 'ipt>';
-	        return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_top"><style>html,body{margin:0;padding:0;background:#fff;color:#334155;font-family:Arial,sans-serif;}body{display:flow-root;min-height:0;}input,select,textarea,button{font:inherit;max-width:100%;}img,iframe{max-width:100%;} .rescue-suite-form-wrap{padding:0;}.rescue-suite-form-wrap .asm3-onlineform-summary,.rescue-suite-form-wrap .onlineform-summary{display:none!important;}</style></head><body><section class="rescue-suite-form-wrap" aria-label="Online application form"><noscript><p>This application form requires JavaScript. Please contact the rescue if you need help applying.</p></noscript><div id="asm3-onlineform" aria-live="polite"></div>${scriptTag}</section></body></html>`;
+	        return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_top"><style>html,body{margin:0;padding:0;background:#fff;color:#334155;font-family:Arial,sans-serif;min-height:0;}body{display:flow-root;}html.rps-expanded-form,html.rps-expanded-form body{overflow-y:hidden;}input,select,textarea,button{font:inherit;max-width:100%;}img,iframe{max-width:100%;} .rescue-suite-form-wrap{padding:0;}.rescue-suite-form-wrap .asm3-onlineform-summary,.rescue-suite-form-wrap .onlineform-summary{display:none!important;}</style></head><body><section class="rescue-suite-form-wrap" aria-label="Online application form"><noscript><p>This application form requires JavaScript. Please contact the rescue if you need help applying.</p></noscript><div id="asm3-onlineform" aria-live="polite"></div>${scriptTag}</section></body></html>`;
 	      };
-	      wrap.appendChild(frame);
-	      mount.appendChild(wrap);
-	      let frameResizeObserver = null;
-      let frameMutationObserver = null;
-      let resizeFrame = null;
-      const watchFrameSize = () => {
-        if (frameResizeObserver) frameResizeObserver.disconnect();
-        if (frameMutationObserver) frameMutationObserver.disconnect();
+      let resizeObserver = null, mutationObserver = null, observedDoc = null;
+      let pendingResize = 0, formWaitTimer = null, submitted = false, confirmed = false;
+      const onSubmit = () => { submitted = true; };
+      function disconnectFrameDocument() {
+        if (resizeObserver) resizeObserver.disconnect();
+        if (mutationObserver) mutationObserver.disconnect();
+        if (observedDoc) observedDoc.removeEventListener('submit', onSubmit, true);
+        resizeObserver = mutationObserver = observedDoc = null;
+      }
+      function measureFrame() {
+        pendingResize = 0;
+        if (!frame.isConnected || formCol.classList.contains('hidden')) return;
         try {
           const doc = frame.contentDocument;
-          if (!doc || !doc.body) return;
-          let submitted = false;
-          let confirmed = false;
-          doc.addEventListener('submit', () => { submitted = true; }, true);
-          resizeFrame = () => {
-            if (!frame.isConnected || formCol.classList.contains('hidden')) return;
-            const target = doc.getElementById('asm3-onlineform');
-            if (!target) return;
-            const height = Math.ceil(Math.max(target.scrollHeight, target.getBoundingClientRect().height) + target.getBoundingClientRect().top);
-            if (height > 0) {
-              const wanted = Math.max(320, height + 12) + 'px';
-              if (frame.style.height !== wanted) frame.style.height = wanted;
-            }
-            if (submitted && !confirmed && !doc.querySelector('form input, form select, form textarea') &&
-                /thank you|successfully submitted|submission successful|application (?:has been )?(?:received|submitted|sent)/i.test(doc.body.innerText || '')) {
-              confirmed = true;
-              if (scrollEl) scrollEl.scrollTop = 0;
-            }
-          };
-          if (typeof ResizeObserver !== 'undefined') {
-            frameResizeObserver = new ResizeObserver(resizeFrame);
-            frameResizeObserver.observe(doc.body);
+          const target = doc && doc.getElementById('asm3-onlineform');
+          if (!target || !doc.body) return;
+          // The mount's document-space position must not change when the
+          // iframe has scrolled. Measure content, not the iframe viewport.
+          const rect = target.getBoundingClientRect();
+          const top = Math.max(0, rect.top + (doc.defaultView.scrollY || 0));
+          const height = Math.ceil(top + Math.max(target.scrollHeight, rect.height) + 16);
+          if (height > 32) {
+            // Resolve loading chrome in the same layout update that expands
+            // the form, before a visitor can scroll to its final fields.
+            if (status && target.querySelector('form,iframe,input,textarea,select,button')) status.classList.add('hidden');
+            const wanted = Math.max(320, height) + 'px';
+            if (frame.style.height !== wanted) frame.style.setProperty('height', wanted, 'important');
+            // The outer modal owns vertical scrolling once the frame is expanded.
+            // Never hide a cross-origin or unmeasurable form's native scrollbar.
+            doc.documentElement.classList.add('rps-expanded-form');
           }
-          frameMutationObserver = new MutationObserver(resizeFrame);
-          frameMutationObserver.observe(doc.body, {childList:true,subtree:true,attributes:true,characterData:true});
-          resizeFrame();
-        } catch (e) { /* A cross-origin frame retains native scrolling. */ }
+          if (submitted && !confirmed && !doc.querySelector('form input, form select, form textarea') &&
+              /thank you|successfully submitted|submission successful|application (?:has been )?(?:received|submitted|sent)/i.test(doc.body.innerText || '')) {
+            confirmed = true;
+            if (scrollEl) scrollEl.scrollTop = 0;
+          }
+        } catch (e) { /* Native frame scrolling remains available. */ }
+      }
+      function scheduleMeasure() {
+        if (!pendingResize) pendingResize = requestAnimationFrame(measureFrame);
+      }
+      function connectFrameDocument() {
+        try {
+          const doc = frame.contentDocument;
+          const target = doc && doc.getElementById('asm3-onlineform');
+          if (!target || !doc.body) return false;
+          if (observedDoc !== doc) {
+            disconnectFrameDocument();
+            observedDoc = doc;
+            submitted = confirmed = false;
+            doc.addEventListener('submit', onSubmit, true);
+            if (typeof ResizeObserver !== 'undefined') {
+              resizeObserver = new ResizeObserver(scheduleMeasure);
+              resizeObserver.observe(target);
+            }
+            mutationObserver = new MutationObserver(scheduleMeasure);
+            mutationObserver.observe(target, {childList:true,subtree:true,attributes:true,characterData:true});
+          }
+          scheduleMeasure();
+          return !!(target.querySelector('form,iframe,input,textarea,select,button') || target.children.length || target.textContent.trim());
+        } catch(e) { return false; }
+      }
+      refreshApplyFrame = () => { connectFrameDocument(); scheduleMeasure(); };
+      disposeApplyFrame = () => {
+        disconnectFrameDocument();
+        if (pendingResize) cancelAnimationFrame(pendingResize);
+        if (formWaitTimer) clearInterval(formWaitTimer);
+        frame.removeEventListener('load', refreshApplyFrame);
+        pendingResize = formWaitTimer = 0;
+        applyFormInitialising = false;
       };
-      frame.addEventListener('load', watchFrameSize);
-      const hasRenderedForm = () => {
-	        try {
-	          const doc = frame.contentDocument || frame.contentWindow?.document;
-	          const target = doc ? doc.getElementById('asm3-onlineform') : null;
-	          if (!target) return false;
-          if (resizeFrame) resizeFrame();
-	          return !!(target.querySelector('form, iframe, input, textarea, select, button') || target.children.length || target.textContent.trim());
-	        } catch (e) {
-	          return false;
-	        }
-	      };
-	      const showFormLoadError = () => {
-	        applyFormInitialising = false;
-	        if (status) {
-	          status.textContent = 'The application form loaded but did not render. Please refresh the page or use the application form below the animal listings.';
-          status.style.color = '#b91c1c';
-          status.classList.remove('hidden');
+      frame.addEventListener('load', refreshApplyFrame);
+      frame.srcdoc = frameDoc(ASM_WIDGET.applyFormScriptUrl);
+      wrap.appendChild(frame);
+      mount.appendChild(wrap);
+      let tries = 0;
+      formWaitTimer = window.setInterval(() => {
+        if (connectFrameDocument()) {
+          applyFormInitialising = false;
+          if (status) status.classList.add('hidden');
+          clearInterval(formWaitTimer);
+          formWaitTimer = null;
+        } else if (++tries >= 44) {
+          clearInterval(formWaitTimer);
+          formWaitTimer = null;
+          applyFormInitialising = false;
+          if (status) {
+            status.textContent = 'The application form could not be loaded. Please refresh the page or contact the rescue.';
+            status.style.color = '#b91c1c';
+            status.classList.remove('hidden');
+          }
         }
-      };
-	      let formWaitTimer = null;
-	      const waitForRenderedForm = () => {
-	        if (formWaitTimer) return;
-	        let tries = 0;
-	        formWaitTimer = window.setInterval(() => {
-	          if (hasRenderedForm()) {
-	            applyFormInitialising = false;
-	            if (status) status.classList.add('hidden');
-	            window.clearInterval(formWaitTimer);
-	            formWaitTimer = null;
-	            return;
-	          }
-	          tries += 1;
-		          if (tries >= 44) {
-		            window.clearInterval(formWaitTimer);
-		            formWaitTimer = null;
-		            showFormLoadError();
-		          }
-		        }, 250);
-		      };
-		      frame.addEventListener('load', waitForRenderedForm, { once: true });
-		      frame.srcdoc = frameDoc(ASM_WIDGET.applyFormScriptUrl);
-		      window.setTimeout(waitForRenderedForm, 100);
+      }, 250);
+
 	    }
 
     function showDetailsView(){
@@ -2796,7 +2820,6 @@ final class Plugin_Adoptables_UI_Shortcode {
     }
 
     function showFormView(){
-      ensureApplyForm();
       if (mediaCol) mediaCol.classList.add("hidden");
       if (infoCol) infoCol.classList.add("hidden");
       if (descCol) descCol.classList.add("hidden");
@@ -2804,6 +2827,8 @@ final class Plugin_Adoptables_UI_Shortcode {
       if (applyToggle) applyToggle.classList.add("hidden");
       if (applyBackTop) applyBackTop.classList.remove("hidden");
       modal.setAttribute('data-rps-form-open','true');
+      ensureApplyForm();
+      if (refreshApplyFrame) refreshApplyFrame();
       if (scrollEl) {
         scrollEl.scrollTop = 0;
         requestAnimationFrame(() => { scrollEl.scrollTop = 0; });
