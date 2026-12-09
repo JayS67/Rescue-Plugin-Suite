@@ -10,6 +10,11 @@ function get_transient($key) {
   global $reads; $reads++;
   return [['ANIMALID'=>'42', 'ANIMALNAME'=>'Mittens </script><script>alert(1)</script>', 'ANIMALCOMMENTS'=>'A friendly rescue cat.']];
 }
+function esc_url_raw($url) { return $url; }
+function get_posts($args) { return []; }
+function wp_parse_url($url, $part = -1) { return parse_url($url,$part); }
+function wp_validate_redirect($url, $fallback) { return $url ?: $fallback; }
+function untrailingslashit($value) { return rtrim($value,'/'); }
 function home_url($path = '') { return 'https://rescue.example' . $path; }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args); }
 function rest_url($path) { return 'https://rescue.example/wp-json/' . $path; }
@@ -29,7 +34,7 @@ function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags)
 function get_permalink($post) { return home_url('/adopt/'); }
 require dirname(__DIR__) . '/includes/core/class-seo.php';
 function ok($condition, $message) { if (!$condition) throw new RuntimeException($message); echo "ok: $message\n"; }
-$canonical = 'https://rescue.example/cats/42-mittens/';
+$canonical = 'https://rescue.example/cats/42/';
 $_GET['cat'] = '42';
 $_SERVER['REQUEST_URI'] = '/adopt/?cat=42&utm_source=mail';
 ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Modal and tracking variants select the crawlable profile canonical');
@@ -37,7 +42,7 @@ $_SERVER['REQUEST_URI'] = '//other.example/adopt/?cat=42';
 ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Request URI cannot change the canonical host');
 unset($_GET['cat']);
 $queries[Plugin_UI_Suite_SEO::ADOPTABLE_VAR] = '42-old-name';
-ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Old profile slugs canonicalise to the current profile name');
+ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Old profile slugs canonicalise to the stable animal ID');
 ob_start(); Plugin_UI_Suite_SEO::head_metadata(); $head = ob_get_clean();
 ok(substr_count($head, 'rel="canonical"') === 1 && in_array('rel_canonical', $removed, true), 'Exactly one suite canonical replaces the WordPress page canonical');
 ok(strpos($head, 'utm_source') === false, 'Tracking parameters are excluded from metadata');
@@ -48,7 +53,7 @@ ob_start(); Plugin_UI_Suite_SEO::page_level_schema(); $schema = ob_get_clean();
 ok(substr_count($schema, '</script>') === 2 && strpos($schema, '\\u003C') !== false, 'Feed text cannot terminate JSON-LD script elements');
 $queries = [];
 $_GET = ['adopted'=>'42'];
-ok(Plugin_UI_Suite_SEO::filter_canonical('original') === 'https://rescue.example/happy-endings/42-mittens/', 'Adopted modal variants canonicalise to the adopted profile');
+ok(Plugin_UI_Suite_SEO::filter_canonical('original') === 'https://rescue.example/cats/42/', 'Adopted modal variants retain the same stable animal ID');
 $_GET = ['cat'=>'mittens-script-script-alert-1-script'];
 ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Name-based shared modal links select the same canonical');
 $_GET = ['cat'=>'42'];

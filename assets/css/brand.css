@@ -734,3 +734,16 @@
 @media (forced-colors: active) {
   [data-rps-waves=layered]::before,[data-rps-waves=layered]::after { display: none; }
 }
+
+
+/* Application content expands inside the modal's single scroll region. */
+#asm-modal[data-rps-form-open=true] #asm-modal-animal-nav { display:none !important; }
+#asm-modal[data-rps-form-open=true] #asm-modal-scroll { overflow-y:auto !important; touch-action:pan-y; }
+#asm-modal[data-rps-form-open=true] :is(#asm-modal-form-col,#asm-apply-form-wrap,#asm-apply-form-mount,.plugin-form-wrap,.rescue-suite-form-wrap) {
+  max-height:none !important; max-block-size:none !important; min-height:0; height:auto; overflow:visible !important;
+}
+#asm-modal[data-rps-form-open=true] #asm-apply-form-mount iframe { display:block; width:100%; max-width:100%; border:0; }
+#rps-general-application .rescue-suite-form-wrap { max-height:none !important; max-block-size:none !important; overflow:visible !important; }
+#asm-adoptables-widget .rps-general-apply { min-height:44px; text-decoration:none; }
+@media (max-width:480px) { #asm-adoptables-widget .rps-general-apply { padding-inline:8px; font-size:12px; } }
+:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-stable-gallery=true][data-rps-view=grid][data-rps-fit=true]:not([data-rps-layout=blog]) .rps-animal-card:not(:has(> .asm-fav-toggle)) .rps-card-footer { min-block-size:0; }

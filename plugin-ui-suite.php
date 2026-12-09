@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Rescue Plugin Suite
  * Description: Unified commercial plugin suite for adoptables, adopted animals, statistics, forms and Rescue Shop, with shared settings, previews, proxy integration, setup wizard, diagnostics and snapshots.
- * Version: 15.3.3
+ * Version: 15.3.4
  * Author: Jordan Sutton | Webstax
  */
 

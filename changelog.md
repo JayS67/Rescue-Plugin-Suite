@@ -1,3 +1,10 @@
+## 15.3.4
+
+- Preserve measured gallery row heights, including empty results after filtering.
+- Stable `/cats/{id}/` links across adoption states; preserve legacy routes and resolve to the appropriate public widget.
+- Optional exit tips in both profile modals and an optional general adoption application button.
+- Expand adoption forms within the existing modal scroll region; stop repeated forced scroll resets.
+
 ## 15.3.3
 
 - Reserve full-page grid tracks and consistent information slots in Adoptables and Adopted, including incomplete last pages.

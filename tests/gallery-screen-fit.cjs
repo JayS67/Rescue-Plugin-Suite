@@ -10,7 +10,7 @@ const css = ['utilities.css','frontend.css','widget-layouts.css','widget-experie
 const fit = fs.readFileSync(path.join(rootPath,'assets/js/widget-layouts.js'),'utf8');
 const between = (a,b) => php.slice(php.indexOf(a),php.indexOf(b,php.indexOf(a)));
 const renderer = between('  function currentDevice(){','  function parsePossibleJson(') + between('  function cardExcerpt(','  let currentModalIndex');
-const names=['Saffron','Jaffa','Dusty','Nutella','Disney','Princess','Biscuit','Milo','Willow','Ruby'];
+const names=['Saffron','Jaffa','Dusty','Nutella','Disney','Princess','Biscuit','Milo'];
 const ages=['2 years 4 months','1 year 3 months','3 years 6 months','6 years','1 year 4 months','1 year 4 months'];
 const animals=names.map((name,i)=>({ANIMALID:i+1,ANIMALNAME:name,ANIMALAGE:ages[i%6],SEXNAME:i%2?'Male':'Female',BREEDNAME:'Domestic shorthair',ANIMALCOMMENTS:'A lovely cat.',pending:i===4||i===5}));
 const photos = process.env.RPS_GALLERY_PHOTOS;

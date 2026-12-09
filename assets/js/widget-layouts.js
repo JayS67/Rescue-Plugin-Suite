@@ -41,17 +41,35 @@
   }
   window.RPSGalleryFit = fitGallery;
 
-  // Explicit row tracks keep the pager in place when the final page is short.
-  // Fit calculations remain responsive; there are no fake focusable cards.
+  // Preserve full-page tracks even when no animals match the current filter.
+  const gallerySizes = new WeakMap();
   function reserveGallery(root, grid, rows) {
     if (!root || !grid) return;
     const count = Math.max(1, Math.floor(Number(rows) || 1));
     root.dataset.rpsStableGallery = 'true';
     const scaled = root.dataset.rpsFit === 'true' && root.dataset.rpsGalleryScaled === 'true';
-    const track = scaled ? 'minmax(var(--rps-gallery-row-size, 150px), 1fr)' : 'minmax(auto, 1fr)';
-    grid.style.setProperty('grid-template-rows', 'repeat(' + count + ', ' + track + ')');
+    const key = [root.clientWidth, window.innerHeight, root.dataset.rpsView, root.dataset.rpsLayout, scaled, count].join(':');
+    let size = gallerySizes.get(grid);
+    if (!size || size.key !== key) {
+      size = { key, count, floor: 0 };
+      gallerySizes.set(grid, size);
+    }
+    const planned = scaled ? (parseFloat(grid.style.getPropertyValue('--rps-gallery-row-size')) || 150) : 0;
+    const floor = Math.max(planned, size.floor);
+    grid.style.gridTemplateRows = 'repeat(' + count + ', minmax(' + (floor ? floor + 'px' : 'auto') + ', 1fr))';
+  }
+  function finalizeGallery(root, grid) {
+    const size = gallerySizes.get(grid);
+    if (!size) return;
+    if (grid.querySelector('.rps-animal-card')) {
+      const tracks = getComputedStyle(grid).gridTemplateRows.split(/\s+/).map(parseFloat).filter(Number.isFinite);
+      const actual = Math.ceil(Math.max(0, ...tracks));
+      if (actual) size.floor = Math.max(size.floor, actual);
+    }
+    if (size.floor) grid.style.gridTemplateRows = 'repeat(' + size.count + ', minmax(' + size.floor + 'px, 1fr))';
   }
   window.RPSGalleryReserve = reserveGallery;
+  window.RPSGalleryFinalize = finalizeGallery;
 
   function init(root) {
     if (root.dataset.rpsViewSwitch !== 'true' || root.dataset.rpsViewReady === 'true') return;

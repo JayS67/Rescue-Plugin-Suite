@@ -1240,6 +1240,9 @@ final class Plugin_Adoptables_UI_Shortcode {
         <div class="flex-1" aria-hidden="true"></div>
       <?php endif; ?>
 
+      <?php if (!empty($o['enable_general_apply']) && $apply_shortcode_value !== '') : ?>
+        <a class="rps-general-apply inline-flex items-center justify-center px-3 h-10 rounded-xl border-2 text-sm font-semibold" href="<?php echo esc_url(add_query_arg('rps_general_application','1',home_url('/'))); ?>" style="background:var(--asm-brand);border-color:var(--asm-brand);color:#fff;"><?php echo esc_html($o['general_apply_button_text'] ?: 'Apply to adopt'); ?></a>
+      <?php endif; ?>
       <button id="asm-open-filters" type="button" class="inline-flex items-center gap-2 px-4 h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_filters']) ? ' hidden' : ''; ?>" style="border-color:var(--asm-brand); color:var(--asm-brand);">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
         <span>Filters</span>
@@ -1458,9 +1461,11 @@ final class Plugin_Adoptables_UI_Shortcode {
                   <div class="bg-white rounded-2xl p-3 border shadow-sm"><div class="text-xs font-bold" style="color:#475569;">Special needs</div><div id="asm-field-special-needs" class="text-sm lg:text-base font-extrabold" style="color:#334155;">Unknown</div></div>
                 </div>
 
+                <?php if (!empty($o['show_exit_tip']) && trim((string)$o['tips_text']) !== '') : ?>
                 <div id="asm-tips" class="mt-4" data-layout-role="tips" style="color:#475569;">
                   <?php echo esc_html($o['tips_text']); ?>
                 </div>
+                <?php endif; ?>
 
                 <div class="hidden md:flex items-center justify-center mt-4 select-none" id="asm-scroll-hint" data-layout-role="scroll_hint" style="color:#475569;">
                   <div class="flex items-center gap-2 text-sm font-semibold">
@@ -1749,15 +1754,15 @@ final class Plugin_Adoptables_UI_Shortcode {
   }
 
   function modalUrl(animal){
-    const url = new URL(window.location.href);
-    if (ASM_WIDGET.enableDeepLinks && animal) url.searchParams.set("cat", catShareSlug(animal));
-    return url.toString();
+    if (!ASM_WIDGET.enableDeepLinks || !animal) return window.location.href;
+    const id = String(getCatId(animal)).replace(/\D+/g, "");
+    return id ? ASM_WIDGET.profileBase + encodeURIComponent(id) + "/" : window.location.href;
   }
 
   function syncModalUrl(animal){
     if (!ASM_WIDGET.enableDeepLinks || !window.history || !window.history.replaceState) return;
     const url = new URL(window.location.href);
-    if (animal) url.searchParams.set("cat", catShareSlug(animal));
+    if (animal) url.searchParams.set("cat", String(getCatId(animal)));
     else url.searchParams.delete("cat");
     window.history.replaceState({}, "", url.toString());
   }
@@ -2290,6 +2295,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     if (label && label.parentElement) label.parentElement.style.display = 'none';
     labelB.textContent = text;
 
+    if (typeof window.RPSGalleryFinalize === 'function') window.RPSGalleryFinalize(ROOT, grid);
     // Saved card extras and theme typography can make rendered rows taller
     // than the initial estimate. Repaginate against the actual widget, rather
     // than compressing photographs or leaving the navigation off-screen.
@@ -2356,7 +2362,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const hasPrev = currentModalIndex > 0;
     const hasNext = currentModalIndex >= 0 && currentModalIndex < total - 1;
     const navigation = qs("asm-modal-animal-nav");
-    if (navigation) navigation.hidden = total <= 1;
+    if (navigation) navigation.hidden = total <= 1 || currentModalIndex < 0 || qs("asm-modal")?.dataset.rpsFormOpen === 'true';
     prevBtn.classList.toggle("hidden", !hasPrev);
     nextBtn.classList.toggle("hidden", !hasNext);
     prevBtn.disabled = !hasPrev;
@@ -2641,8 +2647,9 @@ final class Plugin_Adoptables_UI_Shortcode {
     cleanupCurrentModal = restoreMovedApplyForm;
 
     function findExistingApplyForm(){
-      const all = Array.from(document.querySelectorAll('.plugin-form-wrap'));
-      return all.find(wrap => !formCol.contains(wrap) && wrap.querySelector('#asm3-onlineform')) || null;
+      const all = Array.from(document.querySelectorAll('.plugin-form-wrap, .rescue-suite-form-wrap'));
+      return all.find(wrap => !formCol.contains(wrap) && wrap.querySelector('#asm3-onlineform') &&
+        Array.from(wrap.querySelectorAll('script[src]')).some(script => script.src === ASM_WIDGET.applyFormScriptUrl)) || null;
     }
 
     function ensureApplyForm(){
@@ -2681,22 +2688,56 @@ final class Plugin_Adoptables_UI_Shortcode {
 	      wrap.setAttribute('aria-label', 'Online application form');
 	      const frame = document.createElement('iframe');
 	      frame.title = 'Online application form';
-	      frame.style.cssText = 'display:block;width:100%;min-height:860px;border:0;background:#fff;';
+	      frame.style.cssText = 'display:block;width:100%;height:860px;border:0;background:#fff;';
 		      frame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
 	      const frameDoc = (scriptUrl) => {
 	        const src = escAttr(scriptUrl);
 	        const scriptTag = '<scr' + 'ipt type="text/javascript" src="' + src + '"></scr' + 'ipt>';
-	        return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_top"><style>html,body{margin:0;padding:0;background:#fff;color:#334155;font-family:Arial,sans-serif;}body{min-height:760px;}input,select,textarea,button{font:inherit;max-width:100%;}img,iframe{max-width:100%;} .rescue-suite-form-wrap{padding:0;}.rescue-suite-form-wrap .asm3-onlineform-summary,.rescue-suite-form-wrap .onlineform-summary{display:none!important;}</style></head><body><section class="rescue-suite-form-wrap" aria-label="Online application form"><noscript><p>This application form requires JavaScript. Please contact the rescue if you need help applying.</p></noscript><div id="asm3-onlineform" aria-live="polite"></div>${scriptTag}</section></body></html>`;
+	        return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_top"><style>html,body{margin:0;padding:0;background:#fff;color:#334155;font-family:Arial,sans-serif;}body{display:flow-root;min-height:0;}input,select,textarea,button{font:inherit;max-width:100%;}img,iframe{max-width:100%;} .rescue-suite-form-wrap{padding:0;}.rescue-suite-form-wrap .asm3-onlineform-summary,.rescue-suite-form-wrap .onlineform-summary{display:none!important;}</style></head><body><section class="rescue-suite-form-wrap" aria-label="Online application form"><noscript><p>This application form requires JavaScript. Please contact the rescue if you need help applying.</p></noscript><div id="asm3-onlineform" aria-live="polite"></div>${scriptTag}</section></body></html>`;
 	      };
 	      wrap.appendChild(frame);
 	      mount.appendChild(wrap);
-	      const hasRenderedForm = () => {
+	      let frameResizeObserver = null;
+      let frameMutationObserver = null;
+      let resizeFrame = null;
+      const watchFrameSize = () => {
+        if (frameResizeObserver) frameResizeObserver.disconnect();
+        if (frameMutationObserver) frameMutationObserver.disconnect();
+        try {
+          const doc = frame.contentDocument;
+          if (!doc || !doc.body) return;
+          let submitted = false;
+          let confirmed = false;
+          doc.addEventListener('submit', () => { submitted = true; }, true);
+          resizeFrame = () => {
+            if (!frame.isConnected || formCol.classList.contains('hidden')) return;
+            const height = Math.ceil(Math.max(doc.body.scrollHeight, doc.body.getBoundingClientRect().height));
+            if (height > 0) {
+              const wanted = Math.max(320, height + 12) + 'px';
+              if (frame.style.height !== wanted) frame.style.height = wanted;
+            }
+            if (submitted && !confirmed && !doc.querySelector('form input, form select, form textarea') &&
+                /thank you|successfully submitted|submission successful|application (?:has been )?(?:received|submitted|sent)/i.test(doc.body.innerText || '')) {
+              confirmed = true;
+              if (scrollEl) scrollEl.scrollTop = 0;
+            }
+          };
+          if (typeof ResizeObserver !== 'undefined') {
+            frameResizeObserver = new ResizeObserver(resizeFrame);
+            frameResizeObserver.observe(doc.body);
+          }
+          frameMutationObserver = new MutationObserver(resizeFrame);
+          frameMutationObserver.observe(doc.body, {childList:true,subtree:true,attributes:true,characterData:true});
+          resizeFrame();
+        } catch (e) { /* A cross-origin frame retains native scrolling. */ }
+      };
+      frame.addEventListener('load', watchFrameSize);
+      const hasRenderedForm = () => {
 	        try {
 	          const doc = frame.contentDocument || frame.contentWindow?.document;
 	          const target = doc ? doc.getElementById('asm3-onlineform') : null;
 	          if (!target) return false;
-	          const height = Math.max(doc.body?.scrollHeight || 0, doc.documentElement?.scrollHeight || 0);
-	          if (height > 200) frame.style.minHeight = `${Math.min(Math.max(height + 20, 860), 1800)}px`;
+          if (resizeFrame) resizeFrame();
 	          return !!(target.querySelector('form, iframe, input, textarea, select, button') || target.children.length || target.textContent.trim());
 	        } catch (e) {
 	          return false;
@@ -2742,6 +2783,8 @@ final class Plugin_Adoptables_UI_Shortcode {
       if (formCol) formCol.classList.add("hidden");
       if (applyToggle) applyToggle.classList.toggle("hidden", !ASM_WIDGET.applyFormEnabled);
       if (applyBackTop) applyBackTop.classList.add("hidden");
+      modal.removeAttribute('data-rps-form-open');
+      updateModalNav();
       restoreMovedApplyForm();
       if (scrollEl) {
         scrollEl.scrollTop = 0;
@@ -2757,6 +2800,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       if (formCol) formCol.classList.remove("hidden");
       if (applyToggle) applyToggle.classList.add("hidden");
       if (applyBackTop) applyBackTop.classList.remove("hidden");
+      modal.setAttribute('data-rps-form-open','true');
       if (scrollEl) {
         scrollEl.scrollTop = 0;
         requestAnimationFrame(() => { scrollEl.scrollTop = 0; });
@@ -2767,123 +2811,17 @@ final class Plugin_Adoptables_UI_Shortcode {
     if (formWrap && !formWrap.dataset.successScrollBound) {
       formWrap.dataset.successScrollBound = "1";
 
-      const successPattern = /(thank you|successfully submitted|submitted successfully|submission successful|application (?:has been )?(?:received|submitted|sent)|form (?:has been )?(?:submitted|sent)|we have received|your response has been recorded)/i;
-      let submissionArmedUntil = 0;
-      let knownControlCount = 0;
-      let iframeLoads = new WeakMap();
-
-      const formViewIsOpen = () => !!formCol && !formCol.classList.contains("hidden");
-
-      const forceModalFormTop = (smooth = false) => {
-        if (!formViewIsOpen()) return;
-        const behaviour = smooth ? "smooth" : "auto";
-        const mount = qs("asm-apply-form-mount");
-        const panel = qs("asm-modal-panel");
-        const modal = qs("asm-modal");
-        const candidates = [scrollEl, panel, formCol, formWrap, mount];
-
-        let node = formWrap.parentElement;
-        while (node && node !== document.body) {
-          candidates.push(node);
-          if (node === modal) break;
-          node = node.parentElement;
-        }
-
-        [...new Set(candidates.filter(Boolean))].forEach((el) => {
-          try { el.scrollTo({ top: 0, left: 0, behavior: behaviour }); }
-          catch (e) { el.scrollTop = 0; el.scrollLeft = 0; }
-          el.scrollTop = 0;
-        });
-
-        // ASM can add an inner scrolling wrapper, so reset any scrollable descendants too.
-        formWrap.querySelectorAll('*').forEach((el) => {
-          if (el.scrollTop > 0 || el.scrollHeight > el.clientHeight + 8) el.scrollTop = 0;
-        });
-
-        requestAnimationFrame(() => {
-          if (scrollEl) scrollEl.scrollTop = 0;
-          if (panel) panel.scrollTop = 0;
-          requestAnimationFrame(() => {
-            if (scrollEl) scrollEl.scrollTop = 0;
-            if (panel) panel.scrollTop = 0;
-          });
-        });
-      };
-
-      const repeatTopCorrection = () => {
-        [0, 120, 300, 600, 1000, 1600, 2400, 3500, 5000].forEach((delay, index) => {
-          window.setTimeout(() => forceModalFormTop(index === 1), delay);
-        });
-      };
-
-      const armSubmissionWatch = () => {
-        if (!formViewIsOpen()) return;
-        submissionArmedUntil = Date.now() + 12000;
-        knownControlCount = formWrap.querySelectorAll('input,select,textarea,button').length;
-        // The response can arrive quickly, but do not jump immediately before ASM has processed the click.
-        [500, 1000, 1800, 3000, 5000, 8000].forEach((delay) => {
-          window.setTimeout(() => {
-            if (Date.now() <= submissionArmedUntil && formViewIsOpen()) {
-              const text = (formWrap.innerText || formWrap.textContent || '').replace(/\s+/g, ' ').trim();
-              const controls = formWrap.querySelectorAll('input,select,textarea,button').length;
-              if (successPattern.test(text) || (knownControlCount > 2 && controls < Math.max(2, Math.floor(knownControlCount / 3)))) {
-                repeatTopCorrection();
-                submissionArmedUntil = 0;
-              }
-            }
-          }, delay);
-        });
-      };
-
-      formWrap.addEventListener("submit", armSubmissionWatch, true);
-      formWrap.addEventListener("pointerdown", (event) => {
-        const target = event.target && event.target.closest ? event.target.closest('button,input[type="submit"],input[type="button"],a') : null;
-        if (!target) return;
-        const label = String(target.textContent || target.value || target.getAttribute("aria-label") || "").trim();
-        if (target.matches('[type="submit"]') || /submit|send|apply|finish|complete|next/i.test(label)) armSubmissionWatch();
-      }, true);
-      formWrap.addEventListener("click", (event) => {
-        const target = event.target && event.target.closest ? event.target.closest('button,input[type="submit"],input[type="button"],a') : null;
-        if (!target) return;
-        const label = String(target.textContent || target.value || target.getAttribute("aria-label") || "").trim();
-        if (target.matches('[type="submit"]') || /submit|send|apply|finish|complete/i.test(label)) armSubmissionWatch();
-      }, true);
-
-      const bindIframeLoads = () => {
-        formWrap.querySelectorAll('iframe').forEach((frame) => {
-          if (iframeLoads.has(frame)) return;
-          iframeLoads.set(frame, 0);
-          frame.addEventListener('load', () => {
-            const count = (iframeLoads.get(frame) || 0) + 1;
-            iframeLoads.set(frame, count);
-            // A second iframe load commonly represents the submitted confirmation page.
-            if (count > 1 || Date.now() <= submissionArmedUntil) repeatTopCorrection();
-          });
-        });
-      };
-
+      const successPattern = /(thank you|successfully submitted|submitted successfully|submission successful|application (?:has been )?(?:received|submitted|sent))/i;
+      let submitted = false;
+      formWrap.addEventListener('submit', () => { submitted = true; }, true);
       const observer = new MutationObserver(() => {
-        bindIframeLoads();
-        if (!formViewIsOpen()) return;
-        const text = (formWrap.innerText || formWrap.textContent || "").replace(/\s+/g, " ").trim();
-        const controls = formWrap.querySelectorAll('input,select,textarea,button').length;
-        const successVisible = successPattern.test(text);
-        const formWasReplaced = Date.now() <= submissionArmedUntil && knownControlCount > 2 && controls < Math.max(2, Math.floor(knownControlCount / 3));
-        if (successVisible || formWasReplaced) {
-          repeatTopCorrection();
-          submissionArmedUntil = 0;
-        }
+        if (!submitted || formCol.classList.contains('hidden')) return;
+        if (formWrap.querySelector('form input, form select, form textarea')) return;
+        if (!successPattern.test(formWrap.innerText || '')) return;
+        submitted = false;
+        if (scrollEl) scrollEl.scrollTop = 0;
       });
-      observer.observe(formWrap, { childList: true, subtree: true, characterData: true, attributes: true });
-      bindIframeLoads();
-
-      // Final fallback: while the application view is open, recognise confirmation text
-      // even where ASM changes content without firing a conventional submit event.
-      window.setInterval(() => {
-        if (!formViewIsOpen()) return;
-        const text = (formWrap.innerText || formWrap.textContent || "").replace(/\s+/g, " ").trim();
-        if (successPattern.test(text)) repeatTopCorrection();
-      }, 500);
+      observer.observe(formWrap, { childList: true, subtree: true, characterData: true });
     }
 
     showDetailsView();
@@ -3016,6 +2954,7 @@ final class Plugin_Adoptables_UI_Shortcode {
         return;
       }
       if(!isOpen || activeDialog !== modal) return;
+      if (qs("asm-modal")?.dataset.rpsFormOpen === 'true') return;
       if(e.key === "ArrowLeft") openAdjacentModal(-1);
       if(e.key === "ArrowRight") openAdjacentModal(1);
     });

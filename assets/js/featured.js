@@ -75,11 +75,15 @@
       content.append(title);
       if (meta) content.append(make('p', 'rps-featured-meta', meta));
       // Do not produce a link back to a homepage with no animal directory.
-      if (config.pageUrl) {
+      if (config.profileBase || config.pageUrl) {
         const link = make('a', 'rps-featured-link', config.button);
-        const href = new URL(config.pageUrl, location.href);
-        href.searchParams.set('cat', modalSlug(animal));
-        link.href = href.href;
+        const id = animalId(animal).replace(/\D+/g, '');
+        if (config.profileBase && id) link.href = config.profileBase + encodeURIComponent(id) + '/';
+        else {
+          const href = new URL(config.pageUrl, location.href);
+          href.searchParams.set('cat', modalSlug(animal));
+          link.href = href.href;
+        }
         link.setAttribute('aria-label', config.button + ': ' + name);
         link.addEventListener('click', () => {
           const body = new URLSearchParams({ action: 'plugin_suite_track', event: 'featured_widget_click', nonce: config.nonce });

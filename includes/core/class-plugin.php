@@ -338,6 +338,7 @@ final class Plugin_UI_Suite_Plugin {
         'card_border_enabled' => 1, 'card_border_color' => '#401268', 'card_border_weight' => 2,
         'enable_deep_links' => 1, 'share_button_text' => 'Share', 'share_copied_text' => 'Link copied',
         'enable_apply_button' => 1, 'apply_button_text' => 'Apply', 'apply_form_shortcode' => 'adoption_form',
+        'show_exit_tip' => 1, 'enable_general_apply' => 0, 'general_apply_button_text' => 'Apply to adopt',
         'apply_button_bg_color' => '#401268', 'apply_button_text_color' => '#ffffff', 'apply_button_border_color' => '#401268', 'apply_button_radius' => 16,
         'modal_contact_url' => '',
         'custom_button_1_enabled' => 0, 'custom_button_1_text' => '', 'custom_button_1_url' => '', 'custom_button_1_new_tab' => 0, 'custom_button_1_style' => 'primary',
@@ -377,7 +378,7 @@ final class Plugin_UI_Suite_Plugin {
         'fs_badge_mobile' => 10, 'fs_badge_tablet' => 12, 'fs_badge_desktop' => 16,
         'fw_heading' => 800, 'fw_subheading' => 600, 'fw_footer' => 500, 'fw_page_label' => 600,
         'fw_card_name' => 800, 'fw_card_meta' => 600, 'fw_badge' => 800,
-        'enable_modals' => 1, 'enable_deep_links' => 1, 'share_button_text' => 'Share', 'share_copied_text' => 'Link copied',
+        'enable_modals' => 1, 'enable_deep_links' => 1, 'share_button_text' => 'Share', 'share_copied_text' => 'Link copied', 'show_exit_tip' => 1,
         'modal_global_text' => 'Every adoption changes a life. Thank you for supporting rescue work. 🐾',
         'adoptables_cta_enabled' => 1,
         'adoptables_cta_text' => 'Looking for your next best friend?',
@@ -860,13 +861,14 @@ final class Plugin_UI_Suite_Plugin {
 	      const root=document.getElementById(<?php echo wp_json_encode($instance); ?>); if(!root) return;
 	      const endpoint=<?php echo wp_json_encode(rest_url('plugin/v1/adoptables')); ?>;
 	      const adoptablesPageUrl=<?php echo wp_json_encode($adoptables_page_url); ?>;
+	      const profileBase=<?php echo wp_json_encode(home_url('/cats/')); ?>;
 	      let animals=[];
 	      function safe(v){ return String(v ?? '').trim(); }
 	      function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 	      function escAttr(s){ return escHtml(s).replace(/"/g,String.fromCharCode(38,113,117,111,116,59)).replace(/'/g,String.fromCharCode(38,35,48,51,57,59)); }
 	      function slugifyPart(value){ return String(value || '').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').replace(/-{2,}/g,'-'); }
 	      function catModalSlug(a){ const id=String(a.ID ?? a.ANIMALID ?? a.AnimalID ?? '').replace(/\D+/g,''); const name=slugifyPart(a.ANIMALNAME ?? a.AnimalName ?? ''); const code=slugifyPart(a.CODE ?? a.SHELTERCODE ?? a.ShelterCode ?? ''); return [name, code].filter(Boolean).join('-') || id; }
-	      function modalLink(a){ const href=adoptablesPageUrl || window.location.href; try { const url=new URL(href, window.location.origin); url.searchParams.set('cat', catModalSlug(a)); return url.toString(); } catch(e) { const sep=String(href).includes('?') ? '&' : '?'; return String(href) + sep + 'cat=' + encodeURIComponent(catModalSlug(a)); } }
+	      function modalLink(a){ const id=String(a.ID ?? a.ANIMALID ?? a.AnimalID ?? a.animalid ?? '').replace(/\D+/g,''); return id ? profileBase + encodeURIComponent(id) + '/' : (adoptablesPageUrl || window.location.href); }
 	      function descText(a){ return safe(a.ANIMALCOMMENTS ?? a.WEBSITEMEDIANOTES ?? a.DESCRIPTION ?? a.ANIMALDESCRIPTION).toLowerCase(); }
       function sexValue(a){ const raw=safe(a.SEXNAME ?? a.SexName ?? a.SEX); if(/^f/i.test(raw) || raw==='0') return 'Female'; if(/^m/i.test(raw) || raw==='1') return 'Male'; return raw; }
       function ageMonths(a){
@@ -943,7 +945,7 @@ final class Plugin_UI_Suite_Plugin {
     $config = [
       'mode'=>$mode, 'ids'=>$ids, 'count'=>$count, 'catsOnly'=>!empty($options['cats_only']),
       'endpoint'=>rest_url('plugin/v1/adoptables'), 'imageEndpoint'=>rest_url('plugin/v1/animal-image'),
-      'pageUrl'=>$adoptables_page_url, 'button'=>$w['button_text'],
+      'pageUrl'=>$adoptables_page_url, 'profileBase'=>home_url('/cats/'), 'button'=>$w['button_text'],
       'trackUrl'=>admin_url('admin-ajax.php'), 'nonce'=>wp_create_nonce('plugin_suite_track'),
     ];
     wp_enqueue_script('rescue-plugin-suite-featured', PLUGIN_SUITE_URL . 'assets/js/featured.js', [], PLUGIN_SUITE_VERSION, true);
@@ -1110,7 +1112,7 @@ final class Plugin_UI_Suite_Plugin {
     return ['paw_opacity'];
   }
   private static function bool_keys($section) {
-    return $section === 'adoptables' ? ['cats_only','show_top_navigation','show_reservation_label','show_pending_reservation_label','show_other_reservation_label','enable_deep_links','enable_apply_button','card_border_enabled','enable_filters','enable_filter_age','enable_filter_sex','enable_filter_breed','enable_exclude_pending_filter','detect_bonded_from_description','detect_indoor_only_from_description','enable_modal_slideshow_controls','show_card_breed','enable_favourites','enable_compare_tool','enable_modals','enable_adoptables_modals','visitor_view_switch'] : (($section === 'adopted') ? ['show_top_navigation','card_border_enabled','enable_modals','enable_deep_links','adoptables_cta_enabled','visitor_view_switch'] : (($section === 'stats') ? ['card_border_enabled'] : []));
+    return $section === 'adoptables' ? ['cats_only','show_top_navigation','show_reservation_label','show_pending_reservation_label','show_other_reservation_label','enable_deep_links','enable_apply_button','show_exit_tip','enable_general_apply','card_border_enabled','enable_filters','enable_filter_age','enable_filter_sex','enable_filter_breed','enable_exclude_pending_filter','detect_bonded_from_description','detect_indoor_only_from_description','enable_modal_slideshow_controls','show_card_breed','enable_favourites','enable_compare_tool','enable_modals','enable_adoptables_modals','visitor_view_switch'] : (($section === 'adopted') ? ['show_top_navigation','card_border_enabled','enable_modals','enable_deep_links','show_exit_tip','adoptables_cta_enabled','visitor_view_switch'] : (($section === 'stats') ? ['card_border_enabled'] : []));
   }
   private static function textarea_keys($section) {
     $map = ['adoptables' => ['footer_text','modal_global_text','fallback_description','builder_card_order','builder_modal_order','builder_header_actions'], 'adopted' => ['footer_text','modal_global_text','builder_card_order','builder_modal_order'], 'stats' => ['footer_text','card_order','builder_card_order']];
@@ -1762,6 +1764,9 @@ final class Plugin_UI_Suite_Plugin {
     foreach (['share_button_text'=>'Share button text','share_copied_text'=>'Share copied text','apply_button_text'=>'Apply button text','apply_form_shortcode'=>'Form shortcode tag','modal_contact_url'=>'Contact page URL'] as $k=>$label){ ob_start(); self::text_input('adoptables',$k,$o[$k] ?? ''); self::row($label, ob_get_clean()); }
     ob_start(); self::checkbox_input('adoptables','enable_deep_links',$o['enable_deep_links'] ?? 1,'Enable direct links and sharing to each cat modal'); self::row('Deep links and share', ob_get_clean());
     ob_start(); self::checkbox_input('adoptables','enable_apply_button',$o['enable_apply_button'] ?? 1,'Show Apply button in the modal'); self::row('Apply button', ob_get_clean());
+    ob_start(); self::checkbox_input('adoptables','show_exit_tip',$o['show_exit_tip'] ?? 1,'Show the exit tip in animal profiles'); self::row('Exit tip', ob_get_clean());
+    ob_start(); self::checkbox_input('adoptables','enable_general_apply',$o['enable_general_apply'] ?? 0,'Show a general application button above the gallery'); self::row('General adoption application', ob_get_clean() . '<p class="description">Opens the configured adoption form on its own page without selecting a cat.</p>');
+    ob_start(); self::text_input('adoptables','general_apply_button_text',$o['general_apply_button_text'] ?? 'Apply to adopt'); self::row('General application button text', ob_get_clean());
     echo '</table></div>';
 
     echo '<div class="plugin-suite-card plugin-suite-subsection '.($sub==='filters'?'active':'').'" data-subtab="filters"><h2>Filters & extras</h2><table class="form-table">';
@@ -1809,6 +1814,7 @@ final class Plugin_UI_Suite_Plugin {
     } elseif($sub==='modal') {
       echo '<div class="plugin-suite-card" style="grid-column:1/-1;"><h2>Modal</h2><table class="form-table">';
       ob_start(); self::checkbox_input('adopted','enable_modals',$o['enable_modals'] ?? 1,'Enable adopted animal modals'); self::row('Adopted modals', ob_get_clean());
+      ob_start(); self::checkbox_input('adopted','show_exit_tip',$o['show_exit_tip'] ?? 1,'Show the exit tip in adopted animal profiles'); self::row('Exit tip', ob_get_clean());
       ob_start(); self::checkbox_input('adopted','enable_deep_links',$o['enable_deep_links'] ?? 1,'Enable direct links and sharing to each adopted cat modal'); self::row('Deep links and share', ob_get_clean());
       foreach (['share_button_text'=>'Share button text','share_copied_text'=>'Share copied text'] as $k=>$label){ ob_start(); self::text_input('adopted',$k,$o[$k] ?? ''); self::row($label, ob_get_clean()); }
       ob_start(); self::textarea_input('adopted','modal_global_text',$o['modal_global_text'] ?? '',5); self::row('Modal text below story', ob_get_clean() . '<p class="description">Shown below the story section in adopted modals.</p>');
