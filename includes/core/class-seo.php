@@ -87,13 +87,13 @@ final class Plugin_UI_Suite_SEO {
     $prefixes = self::public_prefixes();
     $slug = null;
     foreach ($prefixes as $prefix) {
-      if (preg_match('~^' . preg_quote($prefix, '~') . '/([^/]+)/?$~', $request, $m)) {
+      if (preg_match('~^' . ($prefix === '' ? '' : preg_quote($prefix, '~') . '/') . '([^/]+)/?$~', $request, $m)) {
         $slug = rawurldecode($m[1]);
         break;
       }
     }
     if ($slug === null) return;
-    $existing = get_page_by_path($request, OBJECT, ['page']);
+    $existing = get_page_by_path($request, OBJECT, ['page', 'post']);
     if ($existing && $existing->post_status === 'publish') return;
     $p = self::resolve_public_animal($slug);
     if (!$p) return;
@@ -148,7 +148,7 @@ final class Plugin_UI_Suite_SEO {
         }
       }
     }
-    // Only navigate to local widget pages, and never back into a resolver route.
+    // Only use clean local page URLs under the WordPress home path.
     $path = trim((string)wp_parse_url($base, PHP_URL_PATH), '/');
     if ($base === '' || wp_parse_url($base, PHP_URL_HOST) !== wp_parse_url(home_url('/'), PHP_URL_HOST) || wp_parse_url($base, PHP_URL_QUERY) || wp_parse_url($base, PHP_URL_FRAGMENT)) return '';
     $home_path = trim((string)wp_parse_url(home_url('/'), PHP_URL_PATH), '/');
@@ -167,7 +167,7 @@ final class Plugin_UI_Suite_SEO {
     $prefixes = ['adopt', 'happy-tails', 'cats', 'happy-endings'];
     foreach ([false, true] as $status) $prefixes[] = self::relative_path(self::profile_base($status));
     foreach ((array)get_option('rps_animal_previous_pages', []) as $url) $prefixes[] = self::relative_path($url);
-    $prefixes = array_values(array_unique(array_filter($prefixes)));
+    $prefixes = array_values(array_unique($prefixes));
     usort($prefixes, function($a, $b) { return strlen($b) - strlen($a); });
     return $prefixes;
   }
@@ -466,7 +466,7 @@ final class Plugin_UI_Suite_SEO {
       // Recover it only on a known suite listing path, never on a category archive.
       global $wp;
       $path = trim((string)($wp->request ?? ''), '/');
-      if (in_array($path, self::public_prefixes(), true)) $profile = self::resolve_public_animal(wp_unslash($_GET['cat']));
+      if ($path !== '' && in_array($path, self::public_prefixes(), true)) $profile = self::resolve_public_animal(wp_unslash($_GET['cat']));
     }
     if (!$profile) return;
     $destination = self::ui_modal_url($profile['animal'], $profile['adopted']);

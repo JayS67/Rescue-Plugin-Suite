@@ -106,6 +106,10 @@ async function redirect(path,target) {
       await page.keyboard.press('Escape');assert(await trigger.evaluate(e=>e===document.activeElement));
     }
    }
+   configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["global"]["adoptables_page_url"]=home_url("/");update_option("show_on_front","page");update_option("page_on_front",get_page_by_path("rescue/find-a-cat")->ID);update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
+   await redirect(available+'mittens-test-42/','/mittens-test-42/');
+   assert((await(await fetch(base+'/mittens-test-42/')).text()).includes('rps-public-profile-title'));
+   configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["global"]["adoptables_page_url"]=home_url("/rescue/find-a-cat/");update_option("show_on_front","posts");update_option("page_on_front",0);update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
    assert.deepEqual(errors,[]);
    assert.deepEqual(a11y,[],name+' complete widget accessibility scans');
    console.log('PASS '+name+': custom nested pages, status/rename redirects, no-JS profile/listing, canonical/meta/sitemap, keyboard, axe WCAG 2.2 tags, alignment, both square galleries');

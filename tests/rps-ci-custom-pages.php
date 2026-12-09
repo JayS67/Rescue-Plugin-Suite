@@ -17,6 +17,7 @@ foreach (['impact'=>'[stats]','match'=>'[adoption_match_quiz]','shop'=>'[straysa
 }
 if (!get_page_by_path('fixture-card', OBJECT, 'ssshop_product')) {
   $id=wp_insert_post(['post_title'=>'Fixture card','post_name'=>'fixture-card','post_type'=>'ssshop_product','post_status'=>'publish','post_content'=>'A fixture greeting card.']);
+  update_post_meta($id,'_ssshop_visibility','catalogue');
   update_post_meta($id,'_ssshop_type','digital');
   update_post_meta($id,'_ssshop_digital_kind','ecard');
   update_post_meta($id,'_ssshop_price_pence',100);
