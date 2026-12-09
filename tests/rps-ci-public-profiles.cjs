@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
 const {execFileSync}=require('node:child_process');
 const base=process.env.RPS_BASE || 'http://127.0.0.1:8086';
-const wp=(...args)=>execFileSync('wp',['--path=/tmp/rps-wp',...args],{encoding:'utf8'}).trim();
+const wp=(...args)=>execFileSync('wp',['--path='+(process.env.RPS_WP_PATH || '/tmp/rps-wp'),...args],{encoding:'utf8'}).trim();
 const available='/rescue/find-a-cat/', adopted='/rescue/success-stories/';
 const configure=(code)=>wp('eval',code);
 async function redirect(path,target) {
@@ -34,7 +34,7 @@ async function redirect(path,target) {
    assert.match(await nojs.title(),/Mittens/);
    await nojs.goto(base+available);
    assert(await nojs.getByRole('link',{name:'Mittens',exact:true}).count());
-   const sitemap=await (await fetch(base+'/wp-sitemap-plugin-animals-1.xml')).text();
+   const sitemap=await (await fetch(base+'/wp-sitemap-rpsanimals-1.xml')).text();
    assert(sitemap.includes(base+available+'mittens-test-42/'));
    await nojs.close();
    const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
@@ -70,6 +70,11 @@ async function redirect(path,target) {
    const adoptedPhoto=await page.locator('#asm-plugin-modal-mainimg').boundingBox();assert(Math.abs(adoptedPhoto.width-adoptedPhoto.height)<3,'square adopted photo');
    await page.keyboard.press('Escape');
    await scan('#asm-successstories-widget');
+   wp('option','update','rps_fixture_state','available');
+   for (const [path,selector] of [['/featured/','.asm-featured-animal-widget'],['/impact/','.plugin-stats-ui-wrap'],['/match/','.asm-adoption-quiz-widget'],['/shop/','.ssshop']]) {
+    await page.goto(base+path);await page.locator(selector).waitFor();
+    await scan(selector);
+   }
    assert.deepEqual(errors,[]);
    console.log('PASS '+name+': custom nested pages, status/rename redirects, no-JS profile/listing, canonical/meta/sitemap, keyboard, axe WCAG 2.2 tags, alignment, both square galleries');
   } finally {await browser.close();}

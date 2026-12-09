@@ -2098,6 +2098,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     if (!exists) dialogStack.push({ el: dialog, trigger });
     dialog.classList.remove('hidden');
     dialog.setAttribute('aria-hidden','false');
+    window.RescuePluginSuite?.isolateDialog(dialog, true);
     if (window.RescuePluginSuite) window.RescuePluginSuite.lockScroll('adoptables');
     window.setTimeout(() => {
       const target = initialFocus || focusableEls(dialog)[0] || dialog;
@@ -2108,6 +2109,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     if (!dialog) return;
     dialog.classList.add('hidden');
     dialog.setAttribute('aria-hidden','true');
+    window.RescuePluginSuite?.isolateDialog(dialog, false);
     const idx = dialogStack.findIndex(entry => entry.el === dialog);
     const entry = idx >= 0 ? dialogStack.splice(idx, 1)[0] : null;
     if (!anyDialogOpen() && window.RescuePluginSuite) window.RescuePluginSuite.unlockScroll('adoptables');

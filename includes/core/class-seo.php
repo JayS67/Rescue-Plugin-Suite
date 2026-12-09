@@ -727,7 +727,7 @@ final class Plugin_UI_Suite_SEO {
   public static function register_sitemap_provider($server) {
     if (!class_exists('WP_Sitemaps_Provider')) return;
     $provider = new class extends WP_Sitemaps_Provider {
-      public function __construct() { $this->name='plugin-animals'; $this->object_type='plugin-animals'; }
+      public function __construct() { $this->name='rpsanimals'; $this->object_type='plugin-animals'; }
       public function get_url_list($page_num, $object_subtype='') {
         $urls=[];
         foreach (array_slice(Plugin_UI_Suite_SEO::sitemap_animals(), max(0, ((int)$page_num - 1)) * 2000, 2000) as $item) $urls[]=['loc'=>$item['url']];
@@ -735,7 +735,7 @@ final class Plugin_UI_Suite_SEO {
       }
       public function get_max_num_pages($object_subtype='') { return (int) ceil(count(Plugin_UI_Suite_SEO::sitemap_animals()) / 2000); }
     };
-    $server->registry->add_provider('plugin-animals', $provider);
+    $server->registry->add_provider('rpsanimals', $provider);
   }
 
   public static function sitemap_animals() {

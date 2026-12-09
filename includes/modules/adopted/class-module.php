@@ -1471,6 +1471,7 @@ final class Plugin_Adopted_UI_Shortcode {
     if (!modal) return;
     modal.classList.add("hidden");
     modal.setAttribute("aria-hidden", "true");
+    window.RescuePluginSuite?.isolateDialog(modal, false);
     syncAdoptedModalUrl(null);
     unlockModalPage();
     if (lastModalTrigger && typeof lastModalTrigger.focus === 'function') lastModalTrigger.focus();
@@ -1707,6 +1708,7 @@ final class Plugin_Adopted_UI_Shortcode {
     modal.classList.add("asm-plugin-modal-ready");
     modal.classList.remove("hidden");
     modal.setAttribute("aria-hidden", "false");
+    window.RescuePluginSuite?.isolateDialog(modal, true);
     lockModalPage();
     const closeButton = qs('asm-plugin-modal-close');
     if (closeButton) closeButton.focus();

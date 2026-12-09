@@ -63,6 +63,14 @@ jobs:
           for i in {1..30}; do if curl -fsS http://127.0.0.1:8086/adopt/ >/dev/null; then break; fi; sleep 1; done
           node tests/rps-ci-browser.cjs
           node tests/rps-ci-public-profiles.cjs
+      - name: Verify a real WordPress subdirectory installation
+        run: |
+          mkdir -p /tmp/rps-root/sanctuary
+          cp -a /tmp/rps-wp/. /tmp/rps-root/sanctuary/
+          wp search-replace 'http://127.0.0.1:8086' 'http://127.0.0.1:8087/sanctuary' --all-tables --path=/tmp/rps-root/sanctuary
+          wp rewrite flush --path=/tmp/rps-root/sanctuary
+          RPS_WP_PATH=/tmp/rps-root/sanctuary php -S 127.0.0.1:8087 -t /tmp/rps-root tests/rps-ci-router.php > /tmp/rps-subdir-server.log 2>&1 &
+          RPS_BASE=http://127.0.0.1:8087/sanctuary RPS_WP_PATH=/tmp/rps-root/sanctuary node tests/rps-ci-public-profiles.cjs
       - name: WordPress server diagnostics
         if: failure()
         run: tail -n 100 /tmp/rps-wp-server.log || true

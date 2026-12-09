@@ -57,3 +57,29 @@
     saved = []; fixed = false;
   };
 })();
+
+(function () {
+  'use strict';
+  const suite = window.RescuePluginSuite = window.RescuePluginSuite || {};
+  const stack = [], changed = new Map();
+  // Exclude background content from keyboard and screen-reader navigation.
+  // Restore host-owned inert values when the last suite dialog closes.
+  suite.isolateDialog = function (dialog, open) {
+    for (const [element, original] of changed) element.inert = original;
+    changed.clear();
+    const index = stack.indexOf(dialog);
+    if (index >= 0) stack.splice(index, 1);
+    if (open) stack.push(dialog);
+    let current = stack[stack.length - 1];
+    while (current && current !== document.body) {
+      const parent = current.parentElement;
+      if (!parent) break;
+      for (const sibling of parent.children) {
+        if (sibling === current || ['SCRIPT','STYLE','LINK'].includes(sibling.tagName)) continue;
+        changed.set(sibling, sibling.inert);
+        sibling.inert = true;
+      }
+      current = parent;
+    }
+  };
+})();
