@@ -16,7 +16,7 @@ async function redirect(path,target) {
   wp('option','update','rps_fixture_state','available');
   wp('option','update','rps_fixture_name','Mittens');
   for(const path of ['/adopt/mittens-test-42/','/adopt/42-mittens/','/happy-tails/?adopted=42','/cats/42/','/happy-tails/mittens-test-42/','/?rps_cat=42','/adopt/?rps_cat=42','/adopt/?cat=42',available+'old-name-test-42/']) await redirect(path,available+'mittens-test-42/');
-  await redirect('/cats/43/',available+'43/');
+  await redirect('/cats/43/',available+'cat-43-f43/');
   wp('option','update','rps_fixture_state','adopted');
   await redirect(available+'mittens-test-42/',adopted+'mittens-test-42/');
   wp('option','update','rps_fixture_state','available');
@@ -42,13 +42,13 @@ async function redirect(path,target) {
    assert.equal((await fetch(base+available+'unknown-cat-999999/')).status,404);
    await nojs.close();
    const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
-   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const errors=[],a11y=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/wp-json/plugin/v1/animal-image?**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#e9ddee"/></svg>'}));
    async function scan(selector) {
     await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
     const violations=await page.evaluate(async selector=>(await axe.run(document.querySelector(selector),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),selector);
     if (violations.length) console.log(JSON.stringify(violations,null,2));
-    assert.deepEqual(violations,[],name+' '+selector+' accessibility');
+    if (violations.length) a11y.push({selector,violations});
    }
    await page.goto(base+available);
    const link=page.locator('.asm-card-open').first();await link.waitFor();
@@ -70,6 +70,17 @@ async function redirect(path,target) {
    await page.keyboard.press('Escape');
    assert.equal(new URL(page.url()).pathname,new URL(base+available).pathname);
    assert(await link.evaluate(e=>document.activeElement===e),'focus restored');
+   await page.locator('[data-favid="42"]').click();await page.locator('[data-favid="43"]').click();
+   await page.locator('#asm-open-filters').press('Enter');
+   await scan('#asm-filters-wrap');
+   await page.locator('#asm-favourites-count-btn').press('Enter');
+   await scan('#asm-favourites-modal');
+   await page.keyboard.press('Escape');
+   assert(await page.locator('#asm-favourites-count-btn').evaluate(e=>e===document.activeElement));
+   await page.locator('#asm-compare-favourites-btn').press('Enter');
+   await scan('#asm-compare-modal');
+   await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+
    wp('option','update','rps_fixture_state','adopted');
    await page.goto(base+adopted+'mittens-test-42/');
    await page.locator('#asm-plugin-modal').waitFor({state:'visible'});
@@ -81,6 +92,11 @@ async function redirect(path,target) {
    for (const [path,selector] of [['/featured/','.asm-featured-animal-widget'],['/impact/','.plugin-stats-ui-wrap'],['/match/','.asm-adoption-quiz-widget'],['/shop/','.ssshop']]) {
     await page.goto(base+path);await page.locator(selector).waitFor();
     if (path==='/featured/') await page.locator('.rps-featured-card').first().waitFor();
+    if (path==='/match/') {
+      await page.locator('[id$="-asm-quiz-run"]').press('Enter');
+      await page.locator('.rps-match-card').first().waitFor();
+      assert((await page.locator('.rps-match-card').first().getAttribute('href')).startsWith(base+available));
+    }
     await scan(selector);
     if (path==='/shop/') {
       const trigger=page.locator('.ssshop-personalise').first();await trigger.focus();await page.keyboard.press('Enter');
@@ -91,6 +107,7 @@ async function redirect(path,target) {
     }
    }
    assert.deepEqual(errors,[]);
+   assert.deepEqual(a11y,[],name+' complete widget accessibility scans');
    console.log('PASS '+name+': custom nested pages, status/rename redirects, no-JS profile/listing, canonical/meta/sitemap, keyboard, axe WCAG 2.2 tags, alignment, both square galleries');
   } finally {await browser.close();}
  }

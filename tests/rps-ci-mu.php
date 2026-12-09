@@ -5,7 +5,7 @@ function rps_ci_animals($adopted = false) {
   $state = get_option('rps_fixture_state', 'available');
   $rows = [];
   if (($state === 'adopted') === $adopted) $rows[] = ['ID'=>$adopted?901:42,'ANIMALID'=>42,'ANIMALNAME'=>get_option('rps_fixture_name','Mittens'),'CODE'=>'TEST-42','ANIMALAGE'=>'2 years 4 months','SEXNAME'=>'Female','SPECIESID'=>2,'SPECIESNAME'=>'Cat','BREEDNAME'=>'Domestic shorthair','DAYSONSHELTER'=>90,'WEBSITEIMAGECOUNT'=>1,'MOVEMENTDATE'=>date('Y-m-d'),'ANIMALCOMMENTS'=>'Fixture animal. Bonded with another cat. Indoor only.'];
-  if (!$adopted) for ($i=43;$i<=49;$i++) $rows[] = ['ID'=>$i,'ANIMALID'=>$i,'ANIMALNAME'=>'Cat '.$i,'CODE'=>$i===44?'43':'','SPECIESID'=>2,'SPECIESNAME'=>'Cat','ANIMALAGE'=>'3 years','SEXNAME'=>'Male','BREEDNAME'=>'Domestic shorthair','WEBSITEIMAGECOUNT'=>1,'DAYSONSHELTER'=>30];
+  if (!$adopted) for ($i=43;$i<=49;$i++) $rows[] = ['ID'=>$i,'ANIMALID'=>$i,'ANIMALNAME'=>'Cat '.$i,'CODE'=>$i===43?'F43':($i===44?'43':''),'SPECIESID'=>2,'SPECIESNAME'=>'Cat','ANIMALAGE'=>'3 years','SEXNAME'=>'Male','BREEDNAME'=>'Domestic shorthair','WEBSITEIMAGECOUNT'=>1,'DAYSONSHELTER'=>30];
   return $rows;
 }
 add_filter('pre_http_request', function($pre, $args, $url) {
