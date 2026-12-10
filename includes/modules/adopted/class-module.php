@@ -1235,8 +1235,14 @@ final class Plugin_Adopted_UI_Shortcode {
     const configured = Number(getComputedStyle(ROOT).getPropertyValue(prop)) || 2;
     if (ROOT.dataset.rpsFit !== 'true') return configured;
     if (ROOT.dataset.rpsView === 'list') return 1;
-    const width = Math.max(1, qs("asm-plugin-grid").clientWidth || ROOT.clientWidth);
-    return Math.max(1, Math.min(configured, Math.floor((width + 12) / 152)));
+    const grid = qs("asm-plugin-grid");
+    const width = Math.max(1, grid.clientWidth || ROOT.clientWidth);
+    const originalCapacity = Math.floor((width + 12) / 152);
+    // A standard phone can fit three compact cards. Reserve the actual gaps,
+    // and retain the existing cap on narrower embeds and other layouts.
+    const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+    const threeFit = dev === "m" && ROOT.dataset.rpsLayout !== "blog" && width - 2 * gap >= 300;
+    return Math.max(1, Math.min(configured, threeFit ? Math.max(3, originalCapacity) : originalCapacity));
   }
 
   function rowsFor(dev){
