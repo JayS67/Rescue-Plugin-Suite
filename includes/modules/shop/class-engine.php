@@ -295,7 +295,8 @@ final class Rescue_Shop_Engine {
  public static function checkout_return(){ /* Payment state is changed only by a verified webhook. */ }
  private static function basket_url(){return self::shortcode_page_url('rescue_shop_basket','/basket/');}
  public static function catalogue($atts=[]){self::assets();$atts=shortcode_atts(['category'=>'','featured'=>'','limit'=>'24'],$atts,'straysafe_shop');$meta=[['key'=>'_ssshop_visibility','value'=>'catalogue']];if($atts['featured']==='yes')$meta[]=['key'=>'_ssshop_featured','value'=>'yes'];$args=['post_type'=>self::POST_TYPE,'post_status'=>'publish','posts_per_page'=>max(1,min(100,absint($atts['limit']))),'meta_query'=>$meta];if($atts['category']!=='')$args['tax_query']=[['taxonomy'=>self::TAXONOMY,'field'=>'slug','terms'=>sanitize_title($atts['category'])]];$q=new WP_Query($args);$s=self::cart_summary();$cats=get_terms(['taxonomy'=>self::TAXONOMY,'hide_empty'=>true]);$sustain=trim((string)get_option('ssshop_sustainability',''));if($sustain==='')$sustain='Choose digital where available for a paper-free way to send something special while supporting cats in need.';$mode=self::storefront_background_mode();
-  $presentation=Plugin_UI_Suite_Plugin::widget_presentation_attributes(true,$mode==='inherit'?[]:['widget_transparent_background'=>$mode==='transparent']);
+  // The catalogue grows with the page, even when the suite uses one-screen widgets.
+  $presentation=Plugin_UI_Suite_Plugin::widget_presentation_attributes(false,$mode==='inherit'?[]:['widget_transparent_background'=>$mode==='transparent']);
   $label=trim((string)get_option('ssshop_header_label',''));
   $title=get_option('ssshop_title_hidden','0')==='1'?'':trim((string)get_option('ssshop_shop_title','Rescue Shop'));
   $intro=trim((string)get_option('ssshop_intro',''));

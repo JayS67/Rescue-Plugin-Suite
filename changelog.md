@@ -1,3 +1,6 @@
+## 15.3.9
+- Let the Shop catalogue scroll with the page without changing other widgets or the personalisation dialog.
+
 ## 15.3.8
 - Fix the Adopted widget so its three-column mobile setting is respected when there is room for three cards.
 
