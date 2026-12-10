@@ -383,7 +383,7 @@
 @container rps-animals (max-width: 767px) {
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-name {
     font-family: inherit !important;
-    color: var(--plugin-text, #334155) !important;
+    color: var(--asm-card-text, var(--plugin-text, #334155)) !important;
     font-size: 16px;
     font-weight: 800;
     letter-spacing: 0;

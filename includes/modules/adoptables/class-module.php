@@ -746,6 +746,17 @@ final class Plugin_Adoptables_UI_Shortcode {
     wp_enqueue_style('rescue-plugin-suite-utilities', PLUGIN_SUITE_URL . 'assets/css/utilities.css', [], PLUGIN_SUITE_VERSION);
   }
 
+  /** Use the saved hue on the white cards without sacrificing normal text contrast. */
+  private static function card_text_ink($brand) {
+    $brand = sanitize_hex_color($brand) ?: '#401268';
+    if (Plugin_UI_Suite_Plugin::contrast_ink($brand) === '#ffffff') return $brand;
+    $hex = substr($brand, 1);
+    if (strlen($hex) === 3) $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+    // 46% of any sRGB channel is at most 117, which meets 4.5:1 on white.
+    $channels = array_map(static fn($channel) => (int)floor(hexdec($channel) * 0.46), str_split($hex, 2));
+    return sprintf('#%02x%02x%02x', ...$channels);
+  }
+
   public static function render_shortcode($atts = [], $content = null) {
     self::enqueue_assets();
 
@@ -785,6 +796,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       && strtolower((string)$o['apply_button_border_color']) === '#401268';
     $vars = [
       "--asm-brand: " . esc_attr($o['brand_color']),
+      "--asm-card-text: " . esc_attr(self::card_text_ink($o['brand_color'])),
       "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])),
       "--asm-bg: " . esc_attr($o['background_color']),
       "--asm-paw-opacity: " . esc_attr((string)$o['paw_opacity']),
@@ -1143,6 +1155,10 @@ final class Plugin_Adoptables_UI_Shortcode {
   #asm-adoptables-widget .asm-ad-card .asm-ad-imgwrap img{
     display:block;
     border-radius: 0 !important;
+  }
+
+  #asm-adoptables-widget .asm-ad-card :is(.rps-card-name,.rps-card-meta,.rps-card-breed,.rps-card-excerpt,.rps-card-link) {
+    color:var(--asm-card-text) !important;
   }
 
   #asm-adoptables-widget .asm-ad-card-pad{ padding: var(--asm-card-pad, 12px) !important; }
