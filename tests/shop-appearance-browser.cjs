@@ -23,7 +23,12 @@ const { webkit } = require('playwright');
     assert.equal((await edit.goto(new URL('/wp-login.php', base).href)).status(), 200);
     await edit.locator('#user_login').fill(process.env.SHOP_TEST_USER || 'fixtureadmin');
     await edit.locator('#user_pass').fill(process.env.SHOP_TEST_PASSWORD || 'fixture-only-password');
-    await edit.locator('#wp-submit').click();
+    const [login] = await Promise.all([
+      edit.waitForResponse(r => new URL(r.url()).pathname === '/wp-login.php' && r.request().method() === 'POST'),
+      edit.locator('#wp-submit').click()
+    ]);
+    assert.equal(login.status(), 302, 'Fixture administrator signed in');
+    await edit.waitForURL(url => url.pathname.startsWith('/wp-admin/'));
     assert.equal((await edit.goto(settings.href)).status(), 200);
     const original = {
       header: await locate('Hide header').isChecked(),
