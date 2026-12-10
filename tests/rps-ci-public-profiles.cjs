@@ -79,7 +79,7 @@ async function redirect(path,target) {
    const photo=await page.locator('#asm-modal-mainimg').boundingBox();assert(Math.abs(photo.width-photo.height)<3,'square available photo '+JSON.stringify(photo));
    await page.keyboard.press('Escape');
    assert.equal(new URL(page.url()).pathname,new URL(base+available).pathname);
-   assert(await link.evaluate(e=>document.activeElement===e),'focus restored');
+   await page.waitForFunction(()=>document.activeElement===document.querySelector('.asm-card-open'));
    await page.locator('[data-favid="42"]').click();await page.locator('[data-favid="43"]').click();
    await page.locator('#asm-open-filters').press('Enter');
    await scan('#asm-filters-wrap');
@@ -126,7 +126,7 @@ async function redirect(path,target) {
       const dialog=page.locator('[data-ssshop-modal]:visible');await dialog.waitFor();
       await scan('[data-ssshop-modal]:not([hidden])');
       for(let i=0;i<40;i++){await page.keyboard.press('Tab');assert(await dialog.evaluate(e=>e.contains(document.activeElement)));}
-      await page.keyboard.press('Escape');assert(await trigger.evaluate(e=>e===document.activeElement));
+      await page.keyboard.press('Escape');await page.waitForFunction(()=>document.activeElement===document.querySelector('.ssshop-personalise'));
     }
    }
    configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["global"]["adoptables_page_url"]=home_url("/");update_option("show_on_front","page");update_option("page_on_front",get_page_by_path("rescue/find-a-cat")->ID);update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
