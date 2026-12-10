@@ -313,7 +313,7 @@ final class Plugin_UI_Suite_Plugin {
       ],
       'adoptables' => [
         'hide_widget_title' => 0, 'hide_widget_header' => 0, 'hide_widget_footer' => 0, 'transparent_widget_background' => 0,
-        'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'paw_opacity' => '0.15', 'paw_count' => 50,
+        'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'text_muted_color' => '#475569', 'paw_opacity' => '0.15', 'paw_count' => 50,
         'title_text' => 'Meet Our Adoptable Animals', 'subtitle_text' => 'Longest in our care are shown first',
         'footer_text' => 'Every adoption changes a life. Thank you for supporting rescue work. 🐾',
         'loading_status_text' => 'Loading adoptable animals...', 'loading_page_label_text' => 'Loading...',
@@ -1199,7 +1199,7 @@ final class Plugin_UI_Suite_Plugin {
 
   private static function colour_keys($section) {
     $map = [
-      'adoptables' => ['brand_color','background_color','modal_divider_color','card_border_color','apply_button_bg_color','apply_button_text_color','apply_button_border_color','bonded_label_bg_color','bonded_label_text_color','indoor_only_label_bg_color','indoor_only_label_text_color'],
+      'adoptables' => ['brand_color','background_color','text_muted_color','modal_divider_color','card_border_color','apply_button_bg_color','apply_button_text_color','apply_button_border_color','bonded_label_bg_color','bonded_label_text_color','indoor_only_label_bg_color','indoor_only_label_text_color'],
       'adopted' => ['brand_color','background_color','text_primary_color','text_muted_color','card_border_color'],
       'stats' => ['brand_color','background_color','card_border_color'],
     ];
@@ -1854,7 +1854,7 @@ final class Plugin_UI_Suite_Plugin {
 
     echo '<div class="plugin-suite-card plugin-suite-subsection '.($sub==='design'?'active':'').'" data-subtab="design"><h2>Design</h2><table class="form-table">';
     self::render_gallery_visibility_row('adoptables', $o);
-    foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','modal_divider_color'=>'Modal divider colour','card_border_color'=>'Card border colour'] as $k=>$label){ ob_start(); self::colour_input('adoptables',$k,$o[$k]); self::row($label, ob_get_clean()); }
+    foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','text_muted_color'=>'Muted text colour','modal_divider_color'=>'Modal divider colour','card_border_color'=>'Card border colour'] as $k=>$label){ ob_start(); self::colour_input('adoptables',$k,$o[$k]); self::row($label, ob_get_clean()); }
     foreach ([['paw_opacity','Paw print opacity',0,0.25,0.01],['paw_count','Paw print count',0,80,1],['font_family','Font family',0,0,0],['card_padding','Card padding (px)',0,120,1],['card_radius','Card corner radius (px)',0,120,1],['card_border_weight','Card border weight (px)',0,20,1]] as $r){ ob_start(); if($r[0]==='font_family') self::text_input('adoptables',$r[0],$o[$r[0]]); else self::number_input('adoptables',$r[0],$o[$r[0]],$r[2],$r[3],$r[4]); self::row($r[1], ob_get_clean()); }
     ob_start(); self::checkbox_input('adoptables','card_border_enabled',$o['card_border_enabled'],'Show card border'); self::row('Card border', ob_get_clean());
     ob_start(); self::checkbox_input('adoptables','show_card_breed',$o['show_card_breed'] ?? 1,'Show breed on animal cards'); self::row('Card breed label', ob_get_clean() . '<p class="description">Breed stays available in filters and animal profiles when the card label is hidden.</p>');
