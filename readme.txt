@@ -1,5 +1,8 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.9
+Stable tag: 15.3.10
+
+15.3.10
+- Use the saved Adoptables brand colour for cat card text, with a darker shade where needed for contrast.
 
 15.3.9
 - Let the Shop catalogue scroll with the page without changing other widgets or the personalisation dialog.
