@@ -1,5 +1,10 @@
 === Rescue Plugin Suite ===
 Stable tag: 15.3.5
+- Derive animal permalinks from configured pages, retain legacy links and redirect adoption/return/rename links to current profiles.
+- Render indexable animal profiles and sitemap entries with SEO-plugin metadata integration.
+- Add toolbar alignment/container controls and square modal photos in both galleries.
+- Add Featured Animal transparent background and hidden-header options; repair configured-page View animal links.
+- Improve keyboard focus, dialog isolation, form navigation, accessible control names and announcements.
 
 15.3.5
 - Clean adoption form URL and consistent form header; centre featured widgets; persist editorial badge colours as configurable settings.

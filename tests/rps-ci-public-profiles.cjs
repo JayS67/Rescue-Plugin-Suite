@@ -1,12 +1,22 @@
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
 const {execFileSync}=require('node:child_process');
+// Buffer each local HTTP response before the next WP mutation. Avoid Node fetch's
+// Undici parser assertion with the disposable PHP server's closing connections.
+const request=url=>new Promise((resolve,reject)=>{
+ require('node:http').get(url,{agent:false},response=>{
+  let body='';response.setEncoding('utf8');
+  response.on('data',chunk=>body+=chunk);
+  response.on('end',()=>resolve({status:response.statusCode,headers:{get:key=>response.headers[key.toLowerCase()]},text:async()=>body}));
+  response.on('error',reject);
+ }).on('error',reject);
+});
 const base=process.env.RPS_BASE || 'http://127.0.0.1:8086';
 const wp=(...args)=>execFileSync('wp',['--path='+(process.env.RPS_WP_PATH || '/tmp/rps-wp'),...args],{encoding:'utf8'}).trim();
 const available='/rescue/find-a-cat/', adopted='/rescue/success-stories/';
 const configure=(code)=>wp('eval',code);
 async function redirect(path,target) {
- const r=await fetch(base+path,{redirect:'manual'});
+ const r=await request(base+path,{redirect:'manual'});
  assert.equal(r.status,302,path+' temporary redirect');
  assert.equal(r.headers.get('location'),base+target,path+' destination');
 }
@@ -35,11 +45,11 @@ async function redirect(path,target) {
    assert.match(await nojs.title(),/Mittens/);
    await nojs.goto(base+available);
    assert(await nojs.getByRole('link',{name:'Mittens',exact:true}).count());
-   const sitemap=await (await fetch(base+'/wp-sitemap-rpsanimals-1.xml')).text();
+   const sitemap=await (await request(base+'/wp-sitemap-rpsanimals-1.xml')).text();
    assert(sitemap.includes(base+available+'mittens-test-42/'));
-   const standalone=await (await fetch(base+'/rps-animals-sitemap-1.xml')).text();
+   const standalone=await (await request(base+'/rps-animals-sitemap-1.xml')).text();
    assert(standalone.includes(base+available+'mittens-test-42/'));
-   assert.equal((await fetch(base+available+'unknown-cat-999999/')).status,404);
+   assert.equal((await request(base+available+'unknown-cat-999999/')).status,404);
    await nojs.close();
    const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
    const errors=[],a11y=[];page.on('pageerror',e=>errors.push(e.message));
@@ -121,7 +131,7 @@ async function redirect(path,target) {
    }
    configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["global"]["adoptables_page_url"]=home_url("/");update_option("show_on_front","page");update_option("page_on_front",get_page_by_path("rescue/find-a-cat")->ID);update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
    await redirect(available+'mittens-test-42/','/mittens-test-42/');
-   assert((await(await fetch(base+'/mittens-test-42/')).text()).includes('rps-public-profile-title'));
+   assert((await(await request(base+'/mittens-test-42/')).text()).includes('rps-public-profile-title'));
    configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["global"]["adoptables_page_url"]=home_url("/rescue/find-a-cat/");update_option("show_on_front","posts");update_option("page_on_front",0);update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
    assert.deepEqual(errors,[]);
    assert.deepEqual(a11y,[],name+' complete widget accessibility scans');
