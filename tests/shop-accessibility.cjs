@@ -24,6 +24,7 @@ const { chromium } = require('playwright');
     // A card-title click may already have opened the editor.
     if (!(await page.locator('[data-ssshop-modal]:visible').count())) await root.locator('.ssshop-personalise').first().click();
     const modal = page.locator('[data-ssshop-modal]:visible');
+    await modal.locator('.ssshop-design-tools summary').click();
     await modal.locator('[data-add-text]').click();
     let block = modal.locator('[data-preview-text-block]').first();
     await block.focus();
