@@ -1,3 +1,6 @@
+## 15.3.8
+- Fix the Adopted widget so its three-column mobile setting is respected when there is room for three cards.
+
 ## 15.3.7
 - Move the Adopted story hint directly above “A little about me”.
 - Add per-widget checkboxes for hiding decorative titles, headers and footers and using a transparent background.
