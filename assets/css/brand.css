@@ -836,3 +836,9 @@
 #asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align] { flex-wrap:wrap; }
 #asm-adoptables-widget .rps-toolbar-pagination { display:flex; align-items:center; gap:12px; width:100%; }
 #asm-adoptables-widget[data-rps-ui][data-rps-fit=true] .rps-gallery-controls .rps-widget-toolbar[data-rps-toolbar-align] { flex:1 1 100%; }
+/* WebKit cannot always resolve a percentage image height inside an auto-height
+   aspect-ratio box. Give the image its own square used size as well. */
+[data-rps-modal][data-rps-photo-shape=square] :is(#asm-modal-mainimg,#asm-plugin-modal-mainimg) {
+  width:100% !important; height:auto !important; aspect-ratio:1 / 1 !important;
+  max-height:none !important; object-fit:cover; display:block;
+}

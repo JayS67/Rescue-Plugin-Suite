@@ -66,7 +66,7 @@ async function redirect(path,target) {
    const modal=page.locator('#asm-modal');await modal.waitFor({state:'visible'});
    await scan('#asm-modal');
    for(let i=0;i<30;i++){await page.keyboard.press('Tab');assert(await modal.evaluate(e=>e.contains(document.activeElement)),'focus stays inside modal');}
-   const photo=await page.locator('#asm-modal-mainimg').boundingBox();assert(Math.abs(photo.width-photo.height)<3,'square available photo');
+   const photo=await page.locator('#asm-modal-mainimg').boundingBox();assert(Math.abs(photo.width-photo.height)<3,'square available photo '+JSON.stringify(photo));
    await page.keyboard.press('Escape');
    assert.equal(new URL(page.url()).pathname,new URL(base+available).pathname);
    assert(await link.evaluate(e=>document.activeElement===e),'focus restored');
@@ -85,7 +85,7 @@ async function redirect(path,target) {
    await page.goto(base+adopted+'mittens-test-42/');
    await page.locator('#asm-plugin-modal').waitFor({state:'visible'});
    await scan('#asm-plugin-modal');
-   const adoptedPhoto=await page.locator('#asm-plugin-modal-mainimg').boundingBox();assert(Math.abs(adoptedPhoto.width-adoptedPhoto.height)<3,'square adopted photo');
+   const adoptedPhoto=await page.locator('#asm-plugin-modal-mainimg').boundingBox();assert(Math.abs(adoptedPhoto.width-adoptedPhoto.height)<3,'square adopted photo '+JSON.stringify(adoptedPhoto));
    await page.keyboard.press('Escape');
    await scan('#asm-successstories-widget');
    wp('option','update','rps_fixture_state','available');
