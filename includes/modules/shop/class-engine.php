@@ -57,6 +57,9 @@ final class Rescue_Shop_Engine {
  public static function register_settings(){
   foreach(['ssshop_shop_title','ssshop_intro','ssshop_sustainability'] as $k)register_setting('ssshop_shop_settings',$k,['type'=>'string','sanitize_callback'=>'sanitize_text_field']);
   register_setting('ssshop_shop_settings','ssshop_header_visible',['type'=>'string','sanitize_callback'=>static function($v){return $v==='0'?'0':'1';}]);
+  foreach(['ssshop_title_hidden','ssshop_transparent_background'] as $k){
+   register_setting('ssshop_shop_settings',$k,['type'=>'string','sanitize_callback'=>static function($v){return $v==='1'?'1':'0';}]);
+  }
   register_setting('ssshop_shop_settings','ssshop_header_label',['type'=>'string','sanitize_callback'=>'sanitize_text_field']);
   register_setting('ssshop_shop_settings','ssshop_background_mode',['type'=>'string','sanitize_callback'=>[__CLASS__,'sanitize_background_mode']]);
   foreach(['ssshop_background_color','ssshop_button_color'] as $k){
@@ -84,9 +87,16 @@ final class Rescue_Shop_Engine {
   return is_string($value)?(sanitize_hex_color(trim($value))?:''):'';
  }
 
+ private static function storefront_background_mode() {
+  $mode=self::sanitize_background_mode(get_option('ssshop_background_mode','inherit'));
+  // Before the checkbox, transparency was a value of the background selector.
+  $transparent=get_option('ssshop_transparent_background',$mode==='transparent'?'1':'0')==='1';
+  return $transparent?'transparent':($mode==='transparent'?'inherit':$mode);
+ }
+
  private static function appearance_attributes($storefront=false) {
   $button=self::sanitize_appearance_color(get_option('ssshop_button_color',''));
-  $mode=$storefront?self::sanitize_background_mode(get_option('ssshop_background_mode','inherit')):'inherit';
+  $mode=$storefront?self::storefront_background_mode():'inherit';
   $background=$mode==='custom'?(self::sanitize_appearance_color(get_option('ssshop_background_color',''))?:'#fcf5fd'):'';
   $styles=[];
   if($button!==''){
@@ -103,21 +113,29 @@ final class Rescue_Shop_Engine {
  }
 
  private static function appearance_rows() {
-  $header=get_option('ssshop_header_visible','1')!=='0';
+  $headerHidden=get_option('ssshop_header_visible','1')==='0';
+  $titleHidden=get_option('ssshop_title_hidden','0')==='1';
+  $transparent=self::storefront_background_mode()==='transparent';
   $mode=self::sanitize_background_mode(get_option('ssshop_background_mode','inherit'));
+  if($mode==='transparent')$mode='inherit';
   echo '<h2>Storefront appearance</h2><table class="form-table" role="presentation">'
-   .'<tr><th><label for="ssshop_header_visible">Shop header</label></th><td><select id="ssshop_header_visible" name="ssshop_header_visible" aria-describedby="ssshop-header-help">'
-   .'<option value="1" '.selected($header,true,false).'>Show</option><option value="0" '.selected($header,false,false).'>Hide</option></select>'
-   .'<p class="description" id="ssshop-header-help">Hides the heading and subheading, not the basket link. Useful if your WordPress page already has a heading.</p></td></tr>'
+   .'<tr><th><label for="ssshop_title_hidden">Hide title</label></th><td><input type="hidden" name="ssshop_title_hidden" value="0">'
+   .'<input type="checkbox" id="ssshop_title_hidden" name="ssshop_title_hidden" value="1" '.checked($titleHidden,true,false).' aria-describedby="ssshop-title-help">'
+   .'<p class="description" id="ssshop-title-help">Hides only the shop title. The small label and subheading can still appear.</p></td></tr>'
+   .'<tr><th><label for="ssshop_header_visible">Hide header</label></th><td><input type="hidden" name="ssshop_header_visible" value="1">'
+   .'<input type="checkbox" id="ssshop_header_visible" name="ssshop_header_visible" value="0" '.checked($headerHidden,true,false).' aria-describedby="ssshop-header-help">'
+   .'<p class="description" id="ssshop-header-help">Hides the title, small label and subheading. Visitors can still open their basket.</p></td></tr>'
+   .'<tr><th><label for="ssshop_transparent_background">Transparent background</label></th><td><input type="hidden" name="ssshop_transparent_background" value="0">'
+   .'<input type="checkbox" id="ssshop_transparent_background" name="ssshop_transparent_background" value="1" '.checked($transparent,true,false).' aria-describedby="ssshop-transparent-help">'
+   .'<p class="description" id="ssshop-transparent-help">Shows the page behind the shop. Untick to restore the background chosen below.</p></td></tr>'
    .'<tr><th><label for="ssshop_header_label">Small label above title</label></th><td><input class="regular-text" id="ssshop_header_label" name="ssshop_header_label" value="'.esc_attr(get_option('ssshop_header_label','')).'"></td></tr>'
    .'<tr><th><label for="ssshop_shop_title">Shop title</label></th><td><input class="regular-text" id="ssshop_shop_title" name="ssshop_shop_title" value="'.esc_attr(get_option('ssshop_shop_title','Rescue Shop')).'"></td></tr>'
    .'<tr><th><label for="ssshop_intro">Shop subheading</label></th><td><input class="regular-text" id="ssshop_intro" name="ssshop_intro" value="'.esc_attr(get_option('ssshop_intro','')).'"></td></tr>'
    .'<tr><th><label for="ssshop_background_mode">Shop background</label></th><td><select id="ssshop_background_mode" name="ssshop_background_mode">'
    .'<option value="inherit" '.selected($mode,'inherit',false).'>Use suite appearance</option>'
-   .'<option value="transparent" '.selected($mode,'transparent',false).'>Transparent</option>'
    .'<option value="custom" '.selected($mode,'custom',false).'>Custom colour</option></select></td></tr>'
    .'<tr><th><label for="ssshop_background_color">Custom background colour</label></th><td><input type="text" class="regular-text" id="ssshop_background_color" name="ssshop_background_color" value="'.esc_attr(self::sanitize_appearance_color(get_option('ssshop_background_color',''))).'" placeholder="#fcf5fd" pattern="#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})" aria-describedby="ssshop-background-help" spellcheck="false">'
-   .'<p class="description" id="ssshop-background-help">Enter a hex colour, for example #fcf5fd. Only used when Custom colour is selected.</p></td></tr>'
+   .'<p class="description" id="ssshop-background-help">Enter a hex colour, for example #fcf5fd. Used when Custom colour is selected and transparency is off.</p></td></tr>'
    .'<tr><th><label for="ssshop_button_color">Primary button colour</label></th><td><input type="text" class="regular-text" id="ssshop_button_color" name="ssshop_button_color" value="'.esc_attr(self::sanitize_appearance_color(get_option('ssshop_button_color',''))).'" placeholder="#401268" pattern="#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})" aria-describedby="ssshop-button-help" spellcheck="false">'
    .'<p class="description" id="ssshop-button-help">Enter a hex colour, or leave blank to keep the default. Button text automatically uses black or white for contrast.</p></td></tr></table>';
  }
@@ -276,15 +294,15 @@ final class Rescue_Shop_Engine {
 
  public static function checkout_return(){ /* Payment state is changed only by a verified webhook. */ }
  private static function basket_url(){return self::shortcode_page_url('rescue_shop_basket','/basket/');}
- public static function catalogue($atts=[]){self::assets();$atts=shortcode_atts(['category'=>'','featured'=>'','limit'=>'24'],$atts,'straysafe_shop');$meta=[['key'=>'_ssshop_visibility','value'=>'catalogue']];if($atts['featured']==='yes')$meta[]=['key'=>'_ssshop_featured','value'=>'yes'];$args=['post_type'=>self::POST_TYPE,'post_status'=>'publish','posts_per_page'=>max(1,min(100,absint($atts['limit']))),'meta_query'=>$meta];if($atts['category']!=='')$args['tax_query']=[['taxonomy'=>self::TAXONOMY,'field'=>'slug','terms'=>sanitize_title($atts['category'])]];$q=new WP_Query($args);$s=self::cart_summary();$cats=get_terms(['taxonomy'=>self::TAXONOMY,'hide_empty'=>true]);$sustain=trim((string)get_option('ssshop_sustainability',''));if($sustain==='')$sustain='Choose digital where available for a paper-free way to send something special while supporting cats in need.';$mode=self::sanitize_background_mode(get_option('ssshop_background_mode','inherit'));
+ public static function catalogue($atts=[]){self::assets();$atts=shortcode_atts(['category'=>'','featured'=>'','limit'=>'24'],$atts,'straysafe_shop');$meta=[['key'=>'_ssshop_visibility','value'=>'catalogue']];if($atts['featured']==='yes')$meta[]=['key'=>'_ssshop_featured','value'=>'yes'];$args=['post_type'=>self::POST_TYPE,'post_status'=>'publish','posts_per_page'=>max(1,min(100,absint($atts['limit']))),'meta_query'=>$meta];if($atts['category']!=='')$args['tax_query']=[['taxonomy'=>self::TAXONOMY,'field'=>'slug','terms'=>sanitize_title($atts['category'])]];$q=new WP_Query($args);$s=self::cart_summary();$cats=get_terms(['taxonomy'=>self::TAXONOMY,'hide_empty'=>true]);$sustain=trim((string)get_option('ssshop_sustainability',''));if($sustain==='')$sustain='Choose digital where available for a paper-free way to send something special while supporting cats in need.';$mode=self::storefront_background_mode();
   $presentation=Plugin_UI_Suite_Plugin::widget_presentation_attributes(true,$mode==='inherit'?[]:['widget_transparent_background'=>$mode==='transparent']);
-  $showHeader=get_option('ssshop_header_visible','1')!=='0';
+  $label=trim((string)get_option('ssshop_header_label',''));
+  $title=get_option('ssshop_title_hidden','0')==='1'?'':trim((string)get_option('ssshop_shop_title','Rescue Shop'));
+  $intro=trim((string)get_option('ssshop_intro',''));
+  $showHeader=get_option('ssshop_header_visible','1')!=='0'&&($label!==''||$title!==''||$intro!=='');
   ob_start();
   echo '<section '.$presentation.' class="ssshop ssshop-catalogue"'.self::appearance_attributes(true).' aria-label="Rescue shop">';
   if($showHeader){
-   $label=trim((string)get_option('ssshop_header_label',''));
-   $title=trim((string)get_option('ssshop_shop_title','Rescue Shop'));
-   $intro=trim((string)get_option('ssshop_intro',''));
    echo '<header class="ssshop-header"><div class="ssshop-intro-copy">';
    if($label!=='')echo '<p class="ssshop-header-label">'.esc_html($label).'</p>';
    if($title!=='')echo '<h2>'.esc_html($title).'</h2>';

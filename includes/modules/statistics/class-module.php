@@ -772,6 +772,8 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
       if (in_array($value, ['1','true','yes','on'], true)) return true;
       if (in_array($value, ['0','false','no','off'], true)) return false;
     }
+    $quick = ['title'=>'hide_title','heading'=>'hide_header','subheading'=>'hide_header','background'=>'transparent_background','footer'=>'hide_footer'];
+    if (!empty($stats[$quick[$part]])) return false;
     $value = $stats[$part . '_visibility'] ?? 'inherit';
     return $value === 'show' ? true : ($value === 'hide' ? false : null);
   };
@@ -779,12 +781,14 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
   $heading = $visibility('heading');
   $subheading = $visibility('subheading');
   $background = $visibility('background');
+  $footer = $visibility('footer');
   $override_titles = $title !== null || $heading !== null;
   $render_title = !$override_titles || ($title ?? !empty($global['widget_show_titles']));
   $render_heading = !$override_titles || ($heading ?? !empty($global['widget_show_titles']));
   $overrides = $override_titles ? ['widget_show_titles' => 1] : [];
   if ($subheading !== null) $overrides['widget_show_subtitles'] = (int)$subheading;
   if ($background !== null) $overrides['widget_transparent_background'] = (int)!$background;
+  if ($footer !== null) $overrides['widget_show_footers'] = (int)$footer;
 
   wp_enqueue_style('rescue-plugin-suite-utilities', PLUGIN_SUITE_URL . 'assets/css/utilities.css', [], PLUGIN_SUITE_VERSION);
   wp_enqueue_style('rescue-plugin-suite-frontend', PLUGIN_SUITE_URL . 'assets/css/frontend.css', ['rescue-plugin-suite-utilities'], PLUGIN_SUITE_VERSION);
@@ -1042,11 +1046,13 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
           <?php endforeach; ?>
         </div>
 
+        <?php if ($footer !== false) : ?>
         <div class="text-center mt-8 sm:mt-10">
           <p class="rps-widget-footer plugin-paragraph font-medium px-2" style="color:#475569;">
             <?php echo esc_html($opts['footer_text']); ?>
           </p>
         </div>
+        <?php endif; ?>
       </div>
     </div>
 

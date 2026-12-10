@@ -9,13 +9,15 @@ A widget with its main heading turned off keeps an accessible region label.
 
 ## Impact visibility
 
-In **Statistics → Design**, choose **Use global setting**, **Show** or **Hide** for
-the introductory title line, main heading, selected-year subheading and outer
-background. These defaults only affect Statistics. To override a single embed,
-use the matching Statistics block controls or set one or more shortcode options:
+In **Statistics → Design**, tick **Hide title**, **Hide header**, **Hide footer**
+or **Transparent background**. Hide title hides the introductory line. Hide header
+hides the main heading and selected-year subheading, but leaves the year selector.
+Unticking a box restores its saved advanced visibility choice or the global setting.
+These defaults only affect Statistics. To override a single embed, use the matching
+Statistics block controls or set one or more shortcode options:
 
 ```text
-[stats show_title="0" show_heading="0" show_subheading="0" show_background="0"]
+[stats show_title="0" show_heading="0" show_subheading="0" show_background="0" show_footer="0"]
 ```
 
 Omitted options follow the saved Statistics defaults. Turning off the background

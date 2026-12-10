@@ -12,6 +12,8 @@ $settings['global']['widget_show_titles'] = 0;
 $settings['global']['widget_show_subtitles'] = 0;
 $settings['global']['widget_transparent_background'] = 1;
 foreach (['title','heading','subheading','background'] as $part) $settings['stats'][$part . '_visibility'] = 'inherit';
+$checkboxes = ['hide_title','hide_header','hide_footer','transparent_background'];
+foreach ($checkboxes as $key) $settings['stats'][$key] = 0;
 $settings['stats']['paw_count'] = 2;
 $settings['shortcodes']['statistics'] = 'test_rescue_impact';
 update_option(Plugin_UI_Suite_Plugin::OPT_KEY, $settings, false);
@@ -47,25 +49,46 @@ ob_start();
 $tab->invoke(null, $old['stats'], $old['global']);
 $admin = ob_get_clean();
 foreach (['title','heading','subheading','background'] as $part) {
-  $check($has($admin, 'name="suite[stats]['.$part.'_visibility]"'), 'Statistics Design exposes '.$part.' visibility');
+  $check($has($admin, 'name="suite[stats]['.$part.'_visibility]"'), 'Statistics Design preserves advanced '.$part.' visibility');
 }
+foreach ($checkboxes as $key) {
+  $check($has($admin, 'type="checkbox" name="suite[stats]['.$key.']"'), 'Statistics Design exposes '.$key.' as a checkbox');
+}
+$check($has($admin, '<summary>Advanced visibility settings</summary>'), 'Advanced choices remain available without crowding the quick controls');
 
-$change = ['title_visibility'=>'hide','heading_visibility'=>'show','subheading_visibility'=>'show','background_visibility'=>'hide'];
+$advanced = ['title_visibility'=>'hide','heading_visibility'=>'show','subheading_visibility'=>'show','background_visibility'=>'hide'];
+$change = $advanced + array_fill_keys($checkboxes, '1');
 add_filter('wp_redirect', '__return_false');
-register_shutdown_function(static function () use ($old, $change, $check, $has, $enabled) {
+register_shutdown_function(static function () use ($old, $change, $advanced, $checkboxes, $check, $has, $enabled) {
   $new = Plugin_UI_Suite_Plugin::get_settings();
-  foreach ($change as $key => $value) $check($new['stats'][$key] === $value, 'WordPress admin save persists '.$key);
+  foreach ($change as $key => $value) $check((string)$new['stats'][$key] === $value, 'WordPress admin save persists '.$key);
   $check($new['global'] === $old['global'] && $new['adoptables'] === $old['adoptables'] && $new['adopted'] === $old['adopted']
     && $new['featured'] === $old['featured'], 'Statistics settings do not modify global, Adoptables, Adopted or Featured settings');
   $default = do_shortcode('[stats]');
-  $check(!$has($default, 'Together, we make a difference') && $has($default, '<h2')
-    && $enabled($default, 'show-subtitles') && $enabled($default, 'transparent') && !$has($default, 'class="paw-bg"'),
-    'Saved Statistics settings are used by an unmodified embed');
-  $pair = do_shortcode('[stats show_title="1" show_heading="0" show_subheading="invalid" show_background="1"][stats]');
+  $check(!$has($default, 'Together, we make a difference') && !$has($default, '<h2')
+    && !$has($default, 'plugin-subheading') && !$has($default, 'rps-widget-footer')
+    && $enabled($default, 'transparent') && !$has($default, 'class="paw-bg"'),
+    'Checked boxes hide just the requested parts on an unmodified embed');
+  $check($has($default, 'aria-label="Impact statistics year"') && $has($default, 'data-plugin-grid')
+    && $has($default, 'role="status"') && $has($default, 'aria-label="Our Rescue Impact"'),
+    'Hidden impacts header keeps the data, year selector, status and accessible label');
+  $pair = do_shortcode('[stats show_title="1" show_heading="1" show_subheading="1" show_background="1" show_footer="1"][stats]');
   $check(substr_count($pair, 'Together, we make a difference') === 1 && substr_count($pair, '<h2') === 1
     && substr_count($pair, 'data-rps-transparent="false"') === 1
     && substr_count($pair, 'data-rps-transparent="true"') === 1
-    && substr_count($pair, 'plugin-subheading') >= 2, 'One embed can override saved defaults without affecting another; invalid overrides inherit');
+    && substr_count($pair, 'class="rps-widget-footer') === 1, 'One embed can override checked settings without affecting another');
+  $block = do_blocks('<!-- wp:asm-suite/statistics {"show_footer":true} /-->');
+  $check($has($block, 'class="rps-widget-footer') && !$has($block, '<h2'), 'Statistics block can restore just the footer');
+  $sanitize = new ReflectionMethod('Plugin_UI_Suite_Plugin','sanitize_section');
+  $sanitize->setAccessible(true);
+  $new['stats'] = $sanitize->invoke(null, 'stats', array_fill_keys($checkboxes, '0'), $new['stats']);
+  foreach ($checkboxes as $key) $check($new['stats'][$key] === 0, 'Unchecked value persists for '.$key);
+  foreach ($advanced as $key => $value) $check($new['stats'][$key] === $value, 'Unticking preserves saved '.$key);
+  update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$new,false);
+  $restored = do_shortcode('[stats]');
+  $check(!$has($restored, 'Together, we make a difference') && $has($restored, '<h2')
+    && $has($restored, 'plugin-subheading') && $has($restored, 'class="rps-widget-footer')
+    && $enabled($restored, 'transparent'), 'Unticking restores the earlier advanced choices and the global footer default');
 });
 $_POST=['active_tab'=>'stats','active_subtab'=>'design','suite'=>['stats'=>$change],'_wpnonce'=>wp_create_nonce('plugin_ui_suite_save')];
 $_REQUEST=$_POST;

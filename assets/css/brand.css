@@ -843,3 +843,12 @@
   width:100% !important; height:auto !important; aspect-ratio:1 / 1 !important;
   max-height:none !important; object-fit:cover; display:block;
 }
+
+/* Per-widget header controls remove decoration, not status or gallery filters. */
+:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-hide-header=true] .rps-widget-heading,
+.rps-widget[data-rps-hide-header=true] .rps-widget-heading {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  border-radius: 0 !important; padding: 0 !important; margin: 0 !important;
+}
+.rps-widget[data-rps-hide-header=true] .rps-widget-heading::before,
+.rps-widget[data-rps-hide-header=true] .rps-widget-heading::after { display: none !important; }
