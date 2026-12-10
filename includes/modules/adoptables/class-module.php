@@ -66,6 +66,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     return [
       'brand_color'      => '#ff647e',
       'background_color' => '#f9d6dd',
+      'text_muted_color' => '#475569',
 
       'paw_opacity' => 0.08,
       'paw_count'   => 10,
@@ -198,6 +199,7 @@ final class Plugin_Adoptables_UI_Shortcode {
 
     $out['brand_color']      = isset($input['brand_color']) ? sanitize_hex_color($input['brand_color']) : $d['brand_color'];
     $out['background_color'] = isset($input['background_color']) ? sanitize_hex_color($input['background_color']) : $d['background_color'];
+    $out['text_muted_color'] = sanitize_hex_color($input['text_muted_color'] ?? '') ?: $d['text_muted_color'];
 
     $po = isset($input['paw_opacity']) ? (float)$input['paw_opacity'] : (float)$d['paw_opacity'];
     if (!is_finite($po)) $po = (float)$d['paw_opacity'];
@@ -797,6 +799,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     $vars = [
       "--asm-brand: " . esc_attr($o['brand_color']),
       "--asm-card-text: " . esc_attr(self::card_text_ink($o['brand_color'])),
+      "--asm-card-muted: " . esc_attr(sanitize_hex_color($o['text_muted_color'] ?? '') ?: '#475569'),
       "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])),
       "--asm-bg: " . esc_attr($o['background_color']),
       "--asm-paw-opacity: " . esc_attr((string)$o['paw_opacity']),
@@ -1157,8 +1160,11 @@ final class Plugin_Adoptables_UI_Shortcode {
     border-radius: 0 !important;
   }
 
-  #asm-adoptables-widget .asm-ad-card :is(.rps-card-name,.rps-card-meta,.rps-card-breed,.rps-card-excerpt,.rps-card-link) {
+  #asm-adoptables-widget .asm-ad-card :is(.rps-card-name,.rps-card-excerpt,.rps-card-link) {
     color:var(--asm-card-text) !important;
+  }
+  #asm-adoptables-widget .asm-ad-card :is(.rps-card-meta,.rps-card-breed) {
+    color:var(--asm-card-muted) !important;
   }
 
   #asm-adoptables-widget .asm-ad-card-pad{ padding: var(--asm-card-pad, 12px) !important; }

@@ -1,5 +1,8 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.10
+Stable tag: 15.3.11
+
+15.3.11
+- Use the configured Muted text colour for age, sex and breed in both Adoptables and Adopted cards.
 
 15.3.10
 - Use the saved Adoptables brand colour for cat card text, with a darker shade where needed for contrast.

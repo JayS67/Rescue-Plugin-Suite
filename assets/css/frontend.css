@@ -112,6 +112,7 @@
 .rps-animal-card .rps-card-meta { display: block; margin: 8px 0 0; color: var(--rps-muted); font-size: 13px; font-weight: 400; line-height: 1.6; white-space: normal; }
 .rps-animal-card .rps-card-footer { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; padding: var(--asm-card-pad, var(--plugin-card-pad, 18px)); border-top: 1px solid #edf0f5; }
 .rps-card-breed { font-size: 12px; font-weight: 500; color: var(--rps-muted); overflow-wrap: anywhere; }
+#asm-successstories-widget .rps-animal-card :is(.rps-card-meta,.rps-card-breed) { color: var(--plugin-muted, var(--rps-muted)) !important; }
 .rps-card-link { display: inline-flex; gap: 10px; align-items: center; color: var(--rps-accent); font-size: 12px; font-weight: 700; }
 .rps-card-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; flex-shrink: 0; }
 #asm-adoptables-widget .asm-fav-toggle { min-width: 44px; min-height: 44px; border-width: 1px; box-shadow: 0 2px 8px #20283812; }
