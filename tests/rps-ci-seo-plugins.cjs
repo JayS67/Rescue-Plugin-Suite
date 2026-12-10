@@ -16,7 +16,7 @@ const {chromium}=require('playwright');
   assert.match(await page.title(),/Mittens/);
   assert.match(await page.locator('.rps-public-profile').innerText(),/Fixture animal/);
   const index=await(await fetch(base+'/sitemap_index.xml')).text();
-  assert(index.includes(base+'/rps-animals-sitemap-1.xml'),'Animal sitemap included in SEO plugin index');
+  assert(index.includes(base+'/rps-animals-sitemap-1.xml'),'Animal sitemap included in '+process.env.RPS_SEO_PLUGIN+' index: '+index.slice(0,1500));
   const sitemap=await(await fetch(base+'/rps-animals-sitemap-1.xml')).text();
   assert(sitemap.includes(url));
   console.log('PASS '+process.env.RPS_SEO_PLUGIN+': one correct canonical/description/social URL and live sitemap index integration');

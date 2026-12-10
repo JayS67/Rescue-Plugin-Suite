@@ -67,7 +67,9 @@ jobs:
         run: |
           wp option update rps_fixture_state available --path=/tmp/rps-wp
           for plugin in wordpress-seo seo-by-rank-math; do
-            wp plugin install "$plugin" --activate --path=/tmp/rps-wp
+            wp plugin install "$plugin" --activate --skip-plugins --skip-themes --path=/tmp/rps-wp
+            wp plugin is-active "$plugin" --path=/tmp/rps-wp
+            wp plugin list --status=active --fields=name,version --path=/tmp/rps-wp
             wp rewrite flush --path=/tmp/rps-wp
             RPS_SEO_PLUGIN="$plugin" node tests/rps-ci-seo-plugins.cjs
             wp plugin deactivate "$plugin" --path=/tmp/rps-wp
