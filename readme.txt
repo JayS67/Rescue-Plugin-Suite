@@ -1,5 +1,11 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.6
+Stable tag: 15.3.7
+
+15.3.7
+- Move the Adopted story hint directly above “A little about me”.
+- Add per-widget checkboxes for hiding decorative titles, headers and footers and using a transparent background.
+- Keep functional controls, prior style choices and square photo sizing unchanged.
+
 
 15.3.6
 - Fix Featured Previous/Next navigation and open View animal in the Adoptables modal when enabled.
