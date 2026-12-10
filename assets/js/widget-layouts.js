@@ -41,6 +41,32 @@
   }
   window.RPSGalleryFit = fitGallery;
 
+  // Recalculate the layout without detaching photos of unchanged cards. Mobile
+  // browser chrome can resize the viewport repeatedly while the page scrolls.
+  const galleryCardMarkup = new WeakMap();
+  function syncGalleryCards(grid, cards) {
+    let current = grid.firstElementChild;
+    let template;
+    for (const markup of cards) {
+      const following = current && current.nextElementSibling;
+      if (!current || galleryCardMarkup.get(current) !== markup) {
+        template = template || document.createElement('template');
+        template.innerHTML = markup;
+        const card = template.content.firstElementChild;
+        galleryCardMarkup.set(card, markup);
+        if (current) current.replaceWith(card);
+        else grid.append(card);
+      }
+      current = following;
+    }
+    while (current) {
+      const following = current.nextElementSibling;
+      current.remove();
+      current = following;
+    }
+  }
+  window.RPSGalleryCards = syncGalleryCards;
+
   // Preserve full-page tracks even when no animals match the current filter.
   const gallerySizes = new WeakMap();
   function reserveGallery(root, grid, rows) {

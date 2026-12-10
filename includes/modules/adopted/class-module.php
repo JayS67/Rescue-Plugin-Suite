@@ -1803,7 +1803,9 @@ final class Plugin_Adopted_UI_Shortcode {
     const end   = Math.min(start + perPage, shown.length);
     const slice = shown.slice(start, end);
 
-    grid.innerHTML = slice.map(cardTemplate).join("");
+    const cards = slice.map(cardTemplate);
+    if (typeof window.RPSGalleryCards === 'function') window.RPSGalleryCards(grid, cards);
+    else grid.innerHTML = cards.join("");
     grid.setAttribute("aria-busy", "false");
     updateStructuredData(shown);
 
