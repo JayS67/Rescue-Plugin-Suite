@@ -98,6 +98,40 @@ async function redirect(path,target) {
    const adoptedPhoto=await page.locator('#asm-plugin-modal-mainimg').boundingBox();assert(Math.abs(adoptedPhoto.width-adoptedPhoto.height)<3,'square adopted photo '+JSON.stringify(adoptedPhoto));
    await page.keyboard.press('Escape');
    await scan('#asm-successstories-widget');
+
+   // Anonymous visitors must observe the suite toggle even if an older option
+   // mirror is stale. A cross-origin preview's history cannot block the modal.
+   const localListing=base+adopted;
+   for (const [enabled,mirror,crossOrigin] of [[1,0,false],[1,1,true],[0,1,false]]) {
+    const configuredBase=new URL(localListing);
+    if(crossOrigin) configuredBase.protocol=configuredBase.protocol==='https:'?'http:':'https:';
+    configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["global"]["adopted_page_url"]='+JSON.stringify(configuredBase.href)
+     +';$s["adopted"]["enable_modals"]='+enabled+';update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);'
+     +'$legacy=get_option(Plugin_Adopted_UI_Shortcode::OPT_KEY,[]);$legacy["enable_modals"]='+mirror
+     +';update_option(Plugin_Adopted_UI_Shortcode::OPT_KEY,$legacy);');
+    await page.goto(localListing);
+    const adoptedCard=page.locator('#asm-plugin-grid a[data-animalid="42"]');
+    await adoptedCard.waitFor();
+    const adoptedModal=page.locator('#asm-plugin-modal');
+    const profileUrl=await adoptedCard.getAttribute('href');
+    assert.equal(new URL(profileUrl).pathname,adopted+'mittens-test-42/');
+    if (!enabled) {
+     assert.equal(await adoptedCard.getAttribute('aria-haspopup'),null);
+     await adoptedCard.click();
+     await page.waitForURL(profileUrl);
+     assert.equal(await adoptedModal.isVisible(),false);
+    } else {
+     assert.equal(await adoptedCard.getAttribute('aria-haspopup'),'dialog');
+     await adoptedCard.click();
+     await adoptedModal.waitFor({state:'visible'});
+     assert.equal(await page.locator('#asm-plugin-modal-name').textContent(),'Mittens');
+     assert.equal(page.url(),crossOrigin?localListing:profileUrl);
+     await page.keyboard.press('Escape');
+     await adoptedModal.waitFor({state:'hidden'});
+     assert.equal(page.url(),localListing);
+    }
+   }
+   configure('$s=Plugin_UI_Suite_Plugin::get_settings();$s["adopted"]["enable_modals"]=1;update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);');
    wp('option','update','rps_fixture_state','available');
    for (const [path,selector] of [['/featured/','.asm-featured-animal-widget'],['/impact/','.plugin-stats-ui-wrap'],['/match/','.asm-adoption-quiz-widget'],['/shop/','.ssshop']]) {
     await page.goto(base+path);await page.locator(selector).waitFor();

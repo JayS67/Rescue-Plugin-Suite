@@ -390,6 +390,7 @@ final class Plugin_UI_Suite_Plugin {
       ],
       'stats' => [
         'layout_preset' => 'tiles',
+        'title_visibility' => 'inherit', 'heading_visibility' => 'inherit', 'subheading_visibility' => 'inherit', 'background_visibility' => 'inherit',
         'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'min_year' => 2026, 'paw_opacity' => '0.15', 'paw_count' => 50,
         'title_text' => 'Our Rescue Impact', 'year_label_prefix' => "This Year's Statistics -",
         'footer_text' => 'Every number represents a life changed. Thank you for supporting rescue work. 🐾', 'font_family' => '',
@@ -610,6 +611,18 @@ final class Plugin_UI_Suite_Plugin {
     return self::resolve_section_style('adoptables', array_merge($defaults, $section), $settings);
   }
 
+  /**
+   * The saved suite toggles win over a stale legacy option mirror. Keep the
+   * fallback for imports that only contain the older widget option.
+   */
+  public static function get_adopted_modal_options($fallback) {
+    $saved = self::load_saved_settings();
+    foreach (['enable_modals', 'enable_deep_links'] as $key) {
+      if (isset($saved['adopted'][$key])) $fallback[$key] = (int) !!$saved['adopted'][$key];
+    }
+    return $fallback;
+  }
+
   private static function sanitize_shortcode_tag($value) {
     $value = strtolower((string)$value);
     $value = preg_replace('/[^a-z0-9_\-]/', '', $value);
@@ -774,7 +787,7 @@ final class Plugin_UI_Suite_Plugin {
 
   public static function enqueue_block_editor_assets() {
     if (!function_exists('wp_enqueue_script')) return;
-    wp_enqueue_script('plugin-suite-block-preview', PLUGIN_SUITE_URL . 'assets/js/block-preview.js', ['wp-blocks','wp-element','wp-components','wp-block-editor','wp-server-side-render'], PLUGIN_SUITE_VERSION, true);
+    wp_enqueue_script('plugin-suite-block-preview', PLUGIN_SUITE_URL . 'assets/js/block-preview.js', ['wp-blocks','wp-element','wp-components','wp-block-editor','wp-server-side-render','wp-hooks'], PLUGIN_SUITE_VERSION, true);
   }
 
   private static function ensure_webhook_retry_schedule() {
@@ -791,12 +804,25 @@ final class Plugin_UI_Suite_Plugin {
       'asm-suite/adoption-form' => ['title' => 'ASM Suite Adoption Form', 'shortcode' => 'adoption_form'],
     ];
     foreach ($blocks as $name => $meta) {
+      $attributes = ['source' => ['type'=>'string'], 'layout' => ['type'=>'string'], 'filters' => ['type'=>'boolean'], 'style' => ['type'=>'string']];
+      $stats_attributes = $name === 'asm-suite/statistics' ? ['show_title', 'show_heading', 'show_subheading', 'show_background'] : [];
+      foreach ($stats_attributes as $key) $attributes[$key] = ['type' => 'boolean'];
       register_block_type($name, [
         'api_version' => 2,
         'title' => $meta['title'],
         'category' => 'widgets',
-        'attributes' => ['source' => ['type'=>'string'], 'layout' => ['type'=>'string'], 'filters' => ['type'=>'boolean'], 'style' => ['type'=>'string']],
-        'render_callback' => function($attrs = []) use ($meta) { $pairs = ''; foreach (['source','layout','style'] as $key) { if (!empty($attrs[$key])) $pairs .= ' ' . $key . '="' . esc_attr($attrs[$key]) . '"'; } if (array_key_exists('filters', (array)$attrs)) $pairs .= ' filters="' . (!empty($attrs['filters']) ? '1' : '0') . '"'; return do_shortcode('[' . $meta['shortcode'] . $pairs . ']'); },
+        'attributes' => $attributes,
+        'render_callback' => function($attrs = []) use ($meta, $stats_attributes) {
+          $pairs = '';
+          foreach (['source','layout','style'] as $key) {
+            if (!empty($attrs[$key])) $pairs .= ' ' . $key . '="' . esc_attr($attrs[$key]) . '"';
+          }
+          if (array_key_exists('filters', (array)$attrs)) $pairs .= ' filters="' . (!empty($attrs['filters']) ? '1' : '0') . '"';
+          foreach ($stats_attributes as $key) {
+            if (isset($attrs[$key]) && is_bool($attrs[$key])) $pairs .= ' ' . $key . '="' . ($attrs[$key] ? '1' : '0') . '"';
+          }
+          return do_shortcode('[' . $meta['shortcode'] . $pairs . ']');
+        },
       ]);
     }
   }
@@ -856,7 +882,7 @@ final class Plugin_UI_Suite_Plugin {
     $c = self::sanitize_shortcode_tag($map['statistics'] ?? 'stats');
     if ($a && class_exists('Plugin_Adoptables_UI_Shortcode') && $a !== Plugin_Adoptables_UI_Shortcode::SHORTCODE) add_shortcode($a, ['Plugin_Adoptables_UI_Shortcode', 'render_shortcode']);
     if ($b && class_exists('Plugin_Adopted_UI_Shortcode') && $b !== Plugin_Adopted_UI_Shortcode::SHORTCODE) add_shortcode($b, ['Plugin_Adopted_UI_Shortcode', 'render_shortcode']);
-    if ($c && $c !== 'stats') add_shortcode($c, function(){ return do_shortcode('[stats]'); });
+    if ($c && $c !== 'stats' && function_exists('plugin_stats_ui_render_shortcode')) add_shortcode($c, 'plugin_stats_ui_render_shortcode');
   }
 
   public static function register_featured_shortcodes() {
@@ -985,6 +1011,7 @@ final class Plugin_UI_Suite_Plugin {
       'mode'=>$mode, 'ids'=>$ids, 'count'=>$count, 'catsOnly'=>!empty($options['cats_only']),
       'endpoint'=>rest_url('plugin/v1/adoptables'), 'imageEndpoint'=>rest_url('plugin/v1/animal-image'),
       'pageUrl'=>$adoptables_page_url, 'profileBase'=>Plugin_UI_Suite_SEO::profile_base(false), 'button'=>$w['button_text'],
+      'openModal'=>array_key_exists('enable_modals', $options) ? !empty($options['enable_modals']) : !empty($options['enable_adoptables_modals']),
       'trackUrl'=>admin_url('admin-ajax.php'), 'nonce'=>wp_create_nonce('plugin_suite_track'),
     ];
     wp_enqueue_script('rescue-plugin-suite-featured', PLUGIN_SUITE_URL . 'assets/js/featured.js', [], PLUGIN_SUITE_VERSION, true);
@@ -1001,9 +1028,9 @@ final class Plugin_UI_Suite_Plugin {
       <div class="rps-featured-track" id="<?php echo esc_attr($instance); ?>-animals" aria-label="Featured animals" role="region" tabindex="0"></div>
       <p class="rps-featured-status" role="status">Loading featured animals…</p>
       <div class="rps-featured-navigation" hidden>
-        <button type="button" data-featured-prev aria-label="Previous featured animals" aria-controls="<?php echo esc_attr($instance); ?>-animals">←</button>
+        <button type="button" data-featured-prev aria-label="Previous animal" aria-controls="<?php echo esc_attr($instance); ?>-animals"><span aria-hidden="true">‹</span></button>
         <span data-featured-page aria-live="polite"></span>
-        <button type="button" data-featured-next aria-label="Next featured animals" aria-controls="<?php echo esc_attr($instance); ?>-animals">→</button>
+        <button type="button" data-featured-next aria-label="Next animal" aria-controls="<?php echo esc_attr($instance); ?>-animals"><span aria-hidden="true">›</span></button>
       </div>
       <noscript><p>Enable JavaScript to browse featured animals.</p></noscript>
     </section>
@@ -1161,7 +1188,7 @@ final class Plugin_UI_Suite_Plugin {
     return $map[$section] ?? [];
   }
   private static function select_keys($section) {
-    $map = ['adoptables' => ['reservation_label_halign','reservation_label_valign','display_style','favourite_button_position'], 'adopted' => ['date_label_halign','date_label_valign','display_style'], 'stats' => ['layout_mode']];
+    $map = ['adoptables' => ['reservation_label_halign','reservation_label_valign','display_style','favourite_button_position'], 'adopted' => ['date_label_halign','date_label_valign','display_style'], 'stats' => ['layout_mode','title_visibility','heading_visibility','subheading_visibility','background_visibility']];
     return array_merge($map[$section] ?? [], in_array($section, ['adoptables','adopted','stats'], true) ? ['layout_preset'] : [], in_array($section, ['adoptables','adopted'], true) ? ['card_design','modal_photo_shape','toolbar_alignment'] : []);
   }
   private static function icon_keys($section) { return $section === 'stats' ? ['icon_brought','icon_adopted','icon_vaccinated','icon_neutered','icon_chipped','icon_in_care'] : []; }
@@ -1179,7 +1206,8 @@ final class Plugin_UI_Suite_Plugin {
       elseif ($section === 'adopted' && $key === 'adoptables_cta_url') $out[$key] = esc_url_raw($input[$key] ?? '');
       elseif (in_array($key, self::select_keys($section), true)) {
         $val = sanitize_key($input[$key] ?? $defaults[$key]);
-        if ($key === 'layout_preset') $out[$key] = in_array($val, $section === 'stats' ? ['tiles','compact','band'] : ['grid','list','blog'], true) ? $val : $defaults[$key];
+        if ($section === 'stats' && substr($key, -11) === '_visibility') $out[$key] = in_array($val, ['inherit','show','hide'], true) ? $val : $defaults[$key];
+        elseif ($key === 'layout_preset') $out[$key] = in_array($val, $section === 'stats' ? ['tiles','compact','band'] : ['grid','list','blog'], true) ? $val : $defaults[$key];
         elseif ($key === 'modal_photo_shape') $out[$key] = in_array($val, ['rectangle','square'], true) ? $val : $defaults[$key];
         elseif ($key === 'toolbar_alignment') $out[$key] = in_array($val, ['left','centre','right','space-between'], true) ? $val : $defaults[$key];
         elseif ($key === 'card_design') $out[$key] = in_array($val, ['classic','compact','thumbnail'], true) ? $val : $defaults[$key];
@@ -1890,7 +1918,11 @@ final class Plugin_UI_Suite_Plugin {
     echo '<div class="plugin-suite-grid">';
 
     if($sub==='design') {
-      echo '<div class="plugin-suite-card" style="grid-column:1/-1;"><h2>Design</h2><table class="form-table">';
+      echo '<div class="plugin-suite-card" style="grid-column:1/-1;"><h2>Design</h2><p class="description">Use these visibility defaults for Statistics only. An individual Statistics block or shortcode can override any of them.</p><table class="form-table">';
+      $visibility_choices = ['inherit'=>'Use global setting','show'=>'Show','hide'=>'Hide'];
+      foreach (['title_visibility'=>'Title (small introductory line)','heading_visibility'=>'Main heading','subheading_visibility'=>'Subheading (selected year text)','background_visibility'=>'Widget background'] as $key => $label) {
+        ob_start(); self::select_input('stats',$key,$o[$key] ?? 'inherit',$visibility_choices); self::row($label,ob_get_clean());
+      }
       foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','card_border_color'=>'Card border colour'] as $k=>$label){ ob_start(); self::colour_input('stats',$k,$o[$k]); self::row($label, ob_get_clean()); }
       foreach ([['paw_opacity','Paw print opacity',0,0.25,0.01],['paw_count','Paw print count',0,80,1],['font_family','Font family',0,0,0],['card_radius','Card corner radius (px)',0,200,1],['card_padding','Card padding (px)',0,200,1],['card_border_weight','Card border weight (px)',0,20,1]] as $r){ ob_start(); if($r[0]==='font_family') self::text_input('stats',$r[0],$o[$r[0]]); else self::number_input('stats',$r[0],$o[$r[0]],$r[2],$r[3],$r[4]); self::row($r[1], ob_get_clean()); }
       ob_start(); self::checkbox_input('stats','card_border_enabled',$o['card_border_enabled'],'Show card border'); self::row('Card border', ob_get_clean());
@@ -1917,7 +1949,10 @@ final class Plugin_UI_Suite_Plugin {
       foreach (['brought','adopted','vaccinated','neutered','chipped','in_care'] as $card){ echo '<tr><td><code>'.esc_html($card).'</code></td><td>'; self::text_input('stats','label_'.$card,$o['label_'.$card]); echo '</td><td>'; self::text_input('stats','caption_'.$card,$o['caption_'.$card]); echo '</td><td>'; self::select_input('stats','icon_'.$card,$o['icon_'.$card], self::icon_options()); echo '</td></tr>'; }
       echo '</tbody></table></div>';
     } elseif ($sub==='embed') {
-      self::render_embed_card('stats','Statistics', self::sanitize_shortcode_tag(self::get_settings()['shortcodes']['statistics'] ?? 'stats'), 'Place rescue impact statistics on your website.'); self::preview_frame('stats');
+      $stats_tag = self::sanitize_shortcode_tag(self::get_settings()['shortcodes']['statistics'] ?? 'stats') ?: 'stats';
+      self::render_embed_card('stats','Statistics',$stats_tag,'Place rescue impact statistics on your website.');
+      echo '<div class="plugin-suite-card"><h2>Per-widget visibility</h2><p>Use 0 to hide or 1 to show a part of this widget. Omit an option to use Statistics → Design settings. The year selector and statistics cards always remain available.</p><p><code>['.esc_html($stats_tag).' show_title="0" show_heading="0" show_subheading="0" show_background="0"]</code></p></div>';
+      self::preview_frame('stats');
     }
 
     echo '</div>';

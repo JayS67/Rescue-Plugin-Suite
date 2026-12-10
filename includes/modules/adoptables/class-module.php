@@ -1770,11 +1770,13 @@ final class Plugin_Adoptables_UI_Shortcode {
   const listingUrl = initialProfilePath.startsWith(publicProfileBase.pathname) && initialProfilePath !== publicProfileBase.pathname
     ? new URL(ASM_WIDGET.listPage || publicProfileBase.href, window.location.origin) : new URL(initialProfileUrl.href);
   listingUrl.searchParams.delete("rps_cat");
+  listingUrl.searchParams.delete("rps_view_cat");
   listingUrl.searchParams.delete("adopted");
   listingUrl.searchParams.delete("cat");
 
   function syncModalUrl(animal){
-    if (!ASM_WIDGET.enableDeepLinks || !window.history || !window.history.replaceState) return;
+    if (!window.history || !window.history.replaceState) return;
+    if (!ASM_WIDGET.enableDeepLinks && (animal || !initialProfileUrl.searchParams.has("rps_view_cat"))) return;
     window.history.replaceState({}, "", animal ? modalUrl(animal) : listingUrl.href);
   }
 
@@ -1787,6 +1789,8 @@ final class Plugin_Adoptables_UI_Shortcode {
         try { return decodeURIComponent(slug).toLowerCase(); } catch(e) { return ""; }
       }
     }
+    const featuredId = url.searchParams.get("rps_view_cat") || "";
+    if (ASM_WIDGET.enableModals && /^\d+$/.test(featuredId)) return featuredId;
     return (url.searchParams.get("rps_cat") || url.searchParams.get("cat") || "").trim().toLowerCase();
   }
 

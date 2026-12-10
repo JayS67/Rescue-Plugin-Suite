@@ -432,3 +432,31 @@
 [data-rps-ui].ssshop .ssshop-content p { margin-block: 6px 10px; }
 [data-rps-ui].ssshop .ssshop-price { margin-top: auto; padding-top: 10px; }
 [data-rps-ui].ssshop :is(.ssshop-personalise,.ssshop-add,.ssshop-checkout) { min-height: 44px; align-self: flex-start; line-height: 1.35; }
+
+/* Rescue Shop appearance overrides only this shortcode and its own controls. */
+[data-rps-ui].ssshop[data-ssshop-surface=custom] {
+  background: var(--ssshop-background) !important;
+  color: var(--ssshop-background-ink);
+  padding: clamp(12px, 3vw, 26px);
+}
+[data-rps-ui].ssshop[data-ssshop-surface=transparent] {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+.ssshop[data-ssshop-surface=custom] .ssshop-header h2 { color: var(--ssshop-background-ink); }
+.ssshop[data-ssshop-surface=custom] .ssshop-cart-summary { color: #242424; }
+.ssshop[data-ssshop-surface=custom] .ssshop-format-filter button:not(.is-active) { color: #242424; }
+.ssshop[data-ssshop-surface=custom] .ssshop-filter-empty { color: var(--ssshop-background-ink); }
+.ssshop .ssshop-intro-copy { min-width: 0; overflow-wrap: anywhere; }
+.ssshop .ssshop-header-label { font-size: .82em; font-weight: 700; margin-bottom: .35rem; }
+.ssshop .ssshop-basket-toolbar { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+:is(.ssshop,.ssshop-modal)[data-ssshop-custom-buttons]
+  :is(.ssshop-personalise,.ssshop-add,.ssshop-checkout,.ssshop-save-edit,.ssshop-format-filter button.is-active) {
+  background: var(--ssshop-button);
+  color: var(--ssshop-button-ink);
+}
+@media (forced-colors: active) {
+  [data-ssshop-custom-buttons] :is(.ssshop-personalise,.ssshop-add,.ssshop-checkout,.ssshop-save-edit) {
+    border: 1px solid ButtonText;
+  }
+}

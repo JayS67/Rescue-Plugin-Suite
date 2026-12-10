@@ -5,6 +5,21 @@ This branch introduces a shared settings design, responsive public cards and pro
 settings fields, and an accessible description for the impact/statistics widget.
 The impact widget remains a semantic, interactive section rather than an image: its
 heading and description are associated with `aria-labelledby` and `aria-describedby`.
+A widget with its main heading turned off keeps an accessible region label.
+
+## Impact visibility
+
+In **Statistics → Design**, choose **Use global setting**, **Show** or **Hide** for
+the introductory title line, main heading, selected-year subheading and outer
+background. These defaults only affect Statistics. To override a single embed,
+use the matching Statistics block controls or set one or more shortcode options:
+
+```text
+[stats show_title="0" show_heading="0" show_subheading="0" show_background="0"]
+```
+
+Omitted options follow the saved Statistics defaults. Turning off the background
+removes its colour and paw pattern, not the data cards or year selector.
 
 ## Canonical animal URLs
 

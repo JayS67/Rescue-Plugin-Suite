@@ -123,6 +123,7 @@
   display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 4px;
   padding: 4px; align-items: stretch; scrollbar-width: thin; max-width: 100%;
 }
+[data-rps-ui].asm-featured-animal-widget .rps-featured-track[data-featured-stepping] { scroll-snap-type: none; scroll-behavior: auto; }
 [data-rps-ui].asm-featured-animal-widget .rps-featured-track:empty { display: none; }
 [data-rps-ui].asm-featured-animal-widget .rps-featured-card {
   display: flex; flex-direction: column; flex: 0 0 calc((100% - 24px) / 3);

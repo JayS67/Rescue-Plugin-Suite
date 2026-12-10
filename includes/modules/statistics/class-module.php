@@ -757,9 +757,34 @@ function plugin_stats_ui_field_labels_caps_icons() {
 /**
  * Shortcode UI
  */
-add_shortcode('stats', function () {
+function plugin_stats_ui_render_shortcode($attributes = []) {
   $opts = plugin_stats_ui_get_options();
-  $layout_preset = Plugin_UI_Suite_Plugin::get_settings()['stats']['layout_preset'] ?? 'tiles';
+  $settings = Plugin_UI_Suite_Plugin::get_settings();
+  $stats = $settings['stats'];
+  $global = $settings['global'];
+  $layout_preset = $stats['layout_preset'] ?? 'tiles';
+
+  $visibility = static function ($part) use ($attributes, $stats) {
+    $value = ((array)$attributes)['show_' . $part] ?? null;
+    if (is_bool($value)) return $value;
+    if (is_string($value) || is_int($value)) {
+      $value = strtolower(trim((string)$value));
+      if (in_array($value, ['1','true','yes','on'], true)) return true;
+      if (in_array($value, ['0','false','no','off'], true)) return false;
+    }
+    $value = $stats[$part . '_visibility'] ?? 'inherit';
+    return $value === 'show' ? true : ($value === 'hide' ? false : null);
+  };
+  $title = $visibility('title');
+  $heading = $visibility('heading');
+  $subheading = $visibility('subheading');
+  $background = $visibility('background');
+  $override_titles = $title !== null || $heading !== null;
+  $render_title = !$override_titles || ($title ?? !empty($global['widget_show_titles']));
+  $render_heading = !$override_titles || ($heading ?? !empty($global['widget_show_titles']));
+  $overrides = $override_titles ? ['widget_show_titles' => 1] : [];
+  if ($subheading !== null) $overrides['widget_show_subtitles'] = (int)$subheading;
+  if ($background !== null) $overrides['widget_transparent_background'] = (int)!$background;
 
   wp_enqueue_style('rescue-plugin-suite-utilities', PLUGIN_SUITE_URL . 'assets/css/utilities.css', [], PLUGIN_SUITE_VERSION);
   wp_enqueue_style('rescue-plugin-suite-frontend', PLUGIN_SUITE_URL . 'assets/css/frontend.css', ['rescue-plugin-suite-utilities'], PLUGIN_SUITE_VERSION);
@@ -774,7 +799,7 @@ add_shortcode('stats', function () {
   $catalog = plugin_stats_ui_icon_catalog();
 
   // Paw controls
-  $paw_count = max(0, min(80, (int)($opts['paw_count'] ?? 0)));
+  $paw_count = $background === false ? 0 : max(0, min(80, (int)($opts['paw_count'] ?? 0)));
 
   // We'll control columns via CSS vars (settings) + JS for centering/spans.
   $cardsWrapClass = 'plugin-cards-grid';
@@ -837,7 +862,7 @@ add_shortcode('stats', function () {
 
   ob_start();
   ?>
-  <section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('stats'); ?> class="plugin-stats-ui-wrap rps-widget" aria-labelledby="<?php echo esc_attr($instance); ?>_main_title" aria-describedby="<?php echo esc_attr($instance); ?>_description" id="<?php echo esc_attr($instance); ?>" style="<?php echo esc_attr($font_css . ' ' . $vars_css); ?>">
+  <section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(true, $overrides); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('stats'); ?> class="plugin-stats-ui-wrap rps-widget" <?php if ($render_heading) : ?>aria-labelledby="<?php echo esc_attr($instance); ?>_main_title"<?php else : ?>aria-label="<?php echo esc_attr($opts['title_text'] ?: 'Rescue impact statistics'); ?>"<?php endif; ?> aria-describedby="<?php echo esc_attr($instance); ?>_description" id="<?php echo esc_attr($instance); ?>" style="<?php echo esc_attr($font_css . ' ' . $vars_css); ?>">
     <p class="rps-sr-only" id="<?php echo esc_attr($instance); ?>_description">Rescue impact statistics showing animal welfare outcomes for the selected year. Choose a year to update the totals. Each card gives a total or explains when an annual total is unavailable, and describes the outcome it measures.</p>
     <style>
       /* Scoped only */
@@ -945,20 +970,25 @@ add_shortcode('stats', function () {
       ?>
 
       <div class="rps-widget-shell max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 relative z-10">
-        <div class="rps-widget-heading text-center mb-8 sm:mb-10"><p class="rps-eyebrow rps-widget-title">Together, we make a difference</p>
+        <div class="rps-widget-heading text-center mb-8 sm:mb-10">
+          <?php if ($render_title) : ?><p class="rps-eyebrow rps-widget-title">Together, we make a difference</p><?php endif; ?>
+          <?php if ($render_heading) : ?>
           <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-3 sm:mb-4">
-                        <h2 class="rps-widget-title plugin-heading leading-tight"
+            <h2 class="rps-widget-title plugin-heading leading-tight"
                 id="<?php echo esc_attr($instance); ?>_main_title"
                 style="color:<?php echo esc_attr($opts['brand_color']); ?>;">
               <?php echo esc_html($opts['title_text']); ?>
             </h2>
           </div>
+          <?php endif; ?>
 
+          <?php if ($subheading !== false) : ?>
           <p class="rps-widget-subtitle plugin-subheading font-semibold"
              id="<?php echo esc_attr($instance); ?>_year_label"
              style="color:#475569;">
             <?php echo esc_html($opts['year_label_prefix']); ?> —
           </p>
+          <?php endif; ?>
 
           <div class="mt-4 flex justify-center">
             <select
@@ -1339,4 +1369,6 @@ add_shortcode('stats', function () {
   </section>
   <?php
   return ob_get_clean();
-});
+}
+
+add_shortcode('stats', 'plugin_stats_ui_render_shortcode');
