@@ -86,7 +86,7 @@ async function redirect(path,target) {
    await page.locator('#asm-favourites-count-btn').press('Enter');
    await scan('#asm-favourites-modal');
    await page.keyboard.press('Escape');
-   assert(await page.locator('#asm-favourites-count-btn').evaluate(e=>e===document.activeElement));
+   await page.waitForFunction(()=>document.activeElement===document.getElementById('asm-favourites-count-btn'));
    await page.locator('#asm-compare-favourites-btn').press('Enter');
    await scan('#asm-compare-modal');
    await page.keyboard.press('Escape');await page.keyboard.press('Escape');
