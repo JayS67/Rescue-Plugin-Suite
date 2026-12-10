@@ -761,7 +761,7 @@ final class Plugin_Adopted_UI_Shortcode {
 
     ob_start();
     ?>
-<section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('adopted'); ?> id="asm-successstories-widget" aria-labelledby="asm-plugin-heading"
+<section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(true, Plugin_UI_Suite_Plugin::widget_visibility_overrides(Plugin_UI_Suite_Plugin::get_settings()['adopted'])); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('adopted'); ?> id="asm-successstories-widget" aria-labelledby="asm-plugin-heading"
      class="rps-widget w-full relative overflow-hidden rounded-2xl"
      style="background:var(--plugin-bg); <?php echo esc_attr($vars_css); ?>">
 
@@ -934,6 +934,15 @@ final class Plugin_Adopted_UI_Shortcode {
               <div id="asm-plugin-modal-thumbs" class="mt-3 flex gap-2 overflow-x-auto pb-1"></div>
             </div>
             <div id="asm-plugin-modal-info-col" class="p-4 sm:p-6 md:border-l bg-white">
+              <div id="asm-plugin-modal-scroll-hint" class="asm-plugin-story-scroll-hint items-center justify-center mb-4 select-none" style="color:var(--plugin-muted);">
+                <div class="flex items-center gap-2 text-sm font-semibold">
+                  <span>Scroll to read my story</span>
+                  <svg class="w-4 h-4 asm-plugin-scroll-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M12 5v14" />
+                    <path d="M19 12l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
               <div id="asm-plugin-modal-details" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <h3 class="rps-dialog-detail-heading">A little about me</h3>
                 <div class="bg-white rounded-2xl p-3 border shadow-sm"><div class="text-xs font-bold" style="color:var(--plugin-muted);">Adopted</div><div id="asm-plugin-modal-adopted-date" class="text-sm lg:text-base font-extrabold leading-snug" style="color:var(--plugin-text);">—</div></div>
@@ -956,15 +965,6 @@ final class Plugin_Adopted_UI_Shortcode {
                 Tip: Click the dark background (outside the card) or press ESC to close.
               </div>
               <?php endif; ?>
-              <div id="asm-plugin-modal-scroll-hint" class="asm-plugin-story-scroll-hint items-center justify-center mt-4 select-none" style="color:var(--plugin-muted);">
-                <div class="flex items-center gap-2 text-sm font-semibold">
-                  <span>Scroll to read my story</span>
-                  <svg class="w-4 h-4 asm-plugin-scroll-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path d="M12 5v14" />
-                    <path d="M19 12l-7 7-7-7" />
-                  </svg>
-                </div>
-              </div>
             </div>
             <div id="asm-plugin-modal-story-section" class="hidden px-4 sm:px-6 pt-0 pb-3 sm:pb-4 bg-white md:col-span-2 border-t">
               <div class="bg-white rounded-2xl px-3 sm:px-4 py-2 border shadow-sm">

@@ -312,6 +312,7 @@ final class Plugin_UI_Suite_Plugin {
         'enabled_species' => 'cats',
       ],
       'adoptables' => [
+        'hide_widget_title' => 0, 'hide_widget_header' => 0, 'hide_widget_footer' => 0, 'transparent_widget_background' => 0,
         'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'paw_opacity' => '0.15', 'paw_count' => 50,
         'title_text' => 'Meet Our Adoptable Animals', 'subtitle_text' => 'Longest in our care are shown first',
         'footer_text' => 'Every adoption changes a life. Thank you for supporting rescue work. 🐾',
@@ -361,6 +362,7 @@ final class Plugin_UI_Suite_Plugin {
         'builder_header_actions' => "apply\nfavourite\nshare\nclose",
       ],
       'adopted' => [
+        'hide_widget_title' => 0, 'hide_widget_header' => 0, 'hide_widget_footer' => 0, 'transparent_widget_background' => 0,
         'layout_preset' => 'grid', 'card_design' => 'classic', 'visitor_view_switch' => 0,
         'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'text_primary_color' => '#374151', 'text_muted_color' => '#6b7280',
         'paw_opacity' => '0.15', 'paw_count' => 50, 'title_text' => 'Found My Furever Home',
@@ -391,6 +393,7 @@ final class Plugin_UI_Suite_Plugin {
       'stats' => [
         'layout_preset' => 'tiles',
         'title_visibility' => 'inherit', 'heading_visibility' => 'inherit', 'subheading_visibility' => 'inherit', 'background_visibility' => 'inherit',
+        'hide_title' => 0, 'hide_header' => 0, 'hide_footer' => 0, 'transparent_background' => 0,
         'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'min_year' => 2026, 'paw_opacity' => '0.15', 'paw_count' => 50,
         'title_text' => 'Our Rescue Impact', 'year_label_prefix' => "This Year's Statistics -",
         'footer_text' => 'Every number represents a life changed. Thank you for supporting rescue work. 🐾', 'font_family' => '',
@@ -421,6 +424,7 @@ final class Plugin_UI_Suite_Plugin {
         'count' => 1,
         'transparent_background' => 0,
         'hide_header' => 0,
+        'hide_widget_title' => 0,
         'title_text' => 'Featured animal',
         'subtitle_text' => 'Meet the animals looking for a home',
         'button_text' => 'View animal',
@@ -429,6 +433,9 @@ final class Plugin_UI_Suite_Plugin {
       'quiz' => [
         'quiz_shortcode' => 'adoption_match_quiz',
         'quiz_enabled' => 1,
+        'hide_widget_title' => 0,
+        'hide_widget_header' => 0,
+        'transparent_widget_background' => 0,
         'quiz_title_text' => 'Find your match',
         'quiz_intro_text' => 'Answer a few quick questions and we will suggest adoptable animals that may suit your home.',
         'q1_text' => 'What age would you prefer?',
@@ -452,6 +459,9 @@ final class Plugin_UI_Suite_Plugin {
       ],
       'forms' => [
         'account' => '',
+        'hide_widget_title' => 0,
+        'hide_widget_header' => 0,
+        'transparent_widget_background' => 0,
         'items' => [
           ['shortcode' => 'adoption_form', 'form_id' => '59'],
           ['shortcode' => 'volunteer_form', 'form_id' => '104'],
@@ -669,6 +679,19 @@ final class Plugin_UI_Suite_Plugin {
     }, $output);
   }
 
+  /** Checked visibility boxes override the suite defaults for this widget only. */
+  public static function widget_visibility_overrides(array $section): array {
+    $overrides = [];
+    if (!empty($section['hide_widget_title']) || !empty($section['hide_widget_header'])) $overrides['widget_show_titles'] = 0;
+    if (!empty($section['hide_widget_header'])) {
+      $overrides['widget_show_subtitles'] = 0;
+      $overrides['widget_hide_header'] = 1;
+    }
+    if (!empty($section['hide_widget_footer'])) $overrides['widget_show_footers'] = 0;
+    if (!empty($section['transparent_widget_background'])) $overrides['widget_transparent_background'] = 1;
+    return $overrides;
+  }
+
   /** Presentation flags belong only to outer widgets, never to dialogs. */
   public static function widget_presentation_attributes($allow_fit = true, $overrides = []) {
     $global = array_merge(self::get_settings()['global'], $overrides);
@@ -679,7 +702,7 @@ final class Plugin_UI_Suite_Plugin {
     $attributes[] = 'data-rps-waves="' . (($global['widget_wave_style'] ?? 'minimal') === 'layered' ? 'layered' : 'minimal') . '"';
     // Focusable scroll regions keep every control reachable at high zoom or short viewport heights.
     if ($fit) $attributes[] = 'tabindex="0"';
-    foreach (['transparent'=>'widget_transparent_background', 'show-titles'=>'widget_show_titles', 'show-subtitles'=>'widget_show_subtitles', 'show-footers'=>'widget_show_footers'] as $attribute => $key) {
+    foreach (['transparent'=>'widget_transparent_background', 'show-titles'=>'widget_show_titles', 'show-subtitles'=>'widget_show_subtitles', 'show-footers'=>'widget_show_footers', 'hide-header'=>'widget_hide_header'] as $attribute => $key) {
       $attributes[] = 'data-rps-' . $attribute . '="' . (!empty($global[$key]) ? 'true' : 'false') . '"';
     }
     return implode(' ', $attributes);
@@ -805,7 +828,7 @@ final class Plugin_UI_Suite_Plugin {
     ];
     foreach ($blocks as $name => $meta) {
       $attributes = ['source' => ['type'=>'string'], 'layout' => ['type'=>'string'], 'filters' => ['type'=>'boolean'], 'style' => ['type'=>'string']];
-      $stats_attributes = $name === 'asm-suite/statistics' ? ['show_title', 'show_heading', 'show_subheading', 'show_background'] : [];
+      $stats_attributes = $name === 'asm-suite/statistics' ? ['show_title', 'show_heading', 'show_subheading', 'show_background', 'show_footer'] : [];
       foreach ($stats_attributes as $key) $attributes[$key] = ['type' => 'boolean'];
       register_block_type($name, [
         'api_version' => 2,
@@ -851,18 +874,21 @@ final class Plugin_UI_Suite_Plugin {
   }
 
   public static function render_form_shortcode($form_id) {
+    $forms = self::get_settings()['forms'];
+    $overrides = self::widget_visibility_overrides($forms);
     $account = function_exists('plugin_asm_account') ? plugin_asm_account() : '';
     $form_id = preg_replace('/[^0-9]/', '', (string)$form_id);
-    if (!$account || !$form_id) return '<section ' . self::widget_presentation_attributes(false) . ' class="rescue-suite-form-wrap rps-widget" aria-label="Online application form"><p>This form is temporarily unavailable. Please contact the rescue for help.</p></section>';
+    if (!$account || !$form_id) return '<section ' . self::widget_presentation_attributes(false, $overrides) . ' class="rescue-suite-form-wrap rps-widget" aria-label="Online application form"><p>This form is temporarily unavailable. Please contact the rescue for help.</p></section>';
     $script_url = function_exists('plugin_asm_online_form_url') ? esc_url(plugin_asm_online_form_url($form_id)) : '';
     $form_tag = array_search($form_id, self::get_forms(), true);
     $title = $form_tag ? ucwords(str_replace(['_', '-'], ' ', $form_tag)) : 'Online application form';
     $title_id = wp_unique_id('rps-form-title-');
     $general = class_exists('Plugin_UI_Suite_SEO') && Plugin_UI_Suite_SEO::is_general_application();
+    $show_header = !$general && empty($forms['hide_widget_header']);
     $brand = self::sanitise_hex(self::get_adoptables_render_options()['brand_color'] ?? '', '#401268');
     ob_start(); ?>
-    <section <?php echo self::widget_presentation_attributes(false); ?> class="rescue-suite-form-wrap rps-widget" <?php if ($general) : ?>aria-label="<?php echo esc_attr($title); ?>"<?php else : ?>aria-labelledby="<?php echo esc_attr($title_id); ?>"<?php endif; ?> style="--asm-brand:<?php echo esc_attr($brand); ?>;--rps-banner-ink:<?php echo esc_attr(self::contrast_ink($brand)); ?>;">
-      <?php if (!$general) : ?>
+    <section <?php echo self::widget_presentation_attributes(false, $overrides); ?> class="rescue-suite-form-wrap rps-widget" <?php if (!$show_header) : ?>aria-label="<?php echo esc_attr($title); ?>"<?php else : ?>aria-labelledby="<?php echo esc_attr($title_id); ?>"<?php endif; ?> style="--asm-brand:<?php echo esc_attr($brand); ?>;--rps-banner-ink:<?php echo esc_attr(self::contrast_ink($brand)); ?>;">
+      <?php if ($show_header) : ?>
       <header class="rps-form-heading rps-widget-heading">
         <h2 class="rps-widget-title" id="<?php echo esc_attr($title_id); ?>"><?php echo esc_html($title); ?></h2>
         <p class="rps-widget-subtitle">Complete the form below to get in touch with the rescue.</p>
@@ -904,7 +930,7 @@ final class Plugin_UI_Suite_Plugin {
     $adoptables_page_url = esc_url_raw($settings['global']['adoptables_page_url'] ?? '');
     $instance = wp_unique_id('rps-quiz-');
     ob_start(); ?>
-    <section <?php echo self::widget_presentation_attributes(); ?> id="<?php echo esc_attr($instance); ?>" class="rps-widget asm-adoption-quiz-widget" aria-labelledby="<?php echo esc_attr($instance); ?>-asm-quiz-title" style="--asm-quiz-brand:<?php echo esc_attr($settings['adoptables']['brand_color'] ?? '#401268'); ?>; --asm-quiz-bg:<?php echo esc_attr($settings['adoptables']['background_color'] ?? '#fcf5fd'); ?>; background:var(--asm-quiz-bg); border:none; border-radius:24px; padding:20px; box-shadow:0 12px 28px rgba(15,23,42,.08);">
+    <section <?php echo self::widget_presentation_attributes(true, self::widget_visibility_overrides($q)); ?> id="<?php echo esc_attr($instance); ?>" class="rps-widget asm-adoption-quiz-widget" aria-labelledby="<?php echo esc_attr($instance); ?>-asm-quiz-title" style="--asm-quiz-brand:<?php echo esc_attr($settings['adoptables']['brand_color'] ?? '#401268'); ?>; --asm-quiz-bg:<?php echo esc_attr($settings['adoptables']['background_color'] ?? '#fcf5fd'); ?>; background:var(--asm-quiz-bg); border:none; border-radius:24px; padding:20px; box-shadow:0 12px 28px rgba(15,23,42,.08);">
       <p class="rps-eyebrow rps-widget-title">A little about your home</p>
       <h2 class="rps-widget-title" id="<?php echo esc_attr($instance); ?>-asm-quiz-title" style="margin:0;color:var(--asm-quiz-brand);font-size:2rem;line-height:1.15;"><?php echo esc_html($q['quiz_title_text'] ?? 'Find your match'); ?></h2>
       <p class="rps-widget-subtitle" style="margin:.5rem 0 1.25rem;color:#475569;"><?php echo esc_html($q['quiz_intro_text'] ?? 'Answer a few quick questions and we will suggest adoptable animals that may suit your home.'); ?></p>
@@ -1016,7 +1042,10 @@ final class Plugin_UI_Suite_Plugin {
     ];
     wp_enqueue_script('rescue-plugin-suite-featured', PLUGIN_SUITE_URL . 'assets/js/featured.js', [], PLUGIN_SUITE_VERSION, true);
     $instance = wp_unique_id('rps-featured-');
-    $presentation = self::widget_presentation_attributes(true, !empty($w['transparent_background']) ? ['widget_transparent_background'=>1] : []);
+    $presentation = self::widget_presentation_attributes(true, self::widget_visibility_overrides([
+      'hide_widget_title'=>$w['hide_widget_title'],
+      'transparent_widget_background'=>$w['transparent_background'],
+    ]));
     ob_start(); ?>
     <section <?php echo $presentation; ?> id="<?php echo esc_attr($instance); ?>" class="rps-widget asm-featured-animal-widget" <?php if (empty($w['hide_header'])): ?>aria-labelledby="<?php echo esc_attr($instance); ?>-asm-featured-title"<?php else: ?>aria-label="<?php echo esc_attr($title ?: 'Featured animals'); ?>"<?php endif; ?> data-rps-featured="<?php echo esc_attr(wp_json_encode($config)); ?>" style="--asm-featured-brand:<?php echo esc_attr($brand); ?>;--asm-featured-bg:<?php echo esc_attr($bg); ?>;--asm-featured-ink:<?php echo esc_attr(self::contrast_ink($brand)); ?>;background:var(--asm-featured-bg);">
       <?php if (empty($w['hide_header'])): ?>
@@ -1181,7 +1210,9 @@ final class Plugin_UI_Suite_Plugin {
     return ['paw_opacity'];
   }
   private static function bool_keys($section) {
-    return $section === 'adoptables' ? ['toolbar_container','cats_only','show_top_navigation','show_reservation_label','show_pending_reservation_label','show_other_reservation_label','enable_deep_links','enable_apply_button','show_exit_tip','enable_general_apply','card_border_enabled','enable_filters','enable_filter_age','enable_filter_sex','enable_filter_breed','enable_exclude_pending_filter','detect_bonded_from_description','detect_indoor_only_from_description','enable_modal_slideshow_controls','show_card_breed','enable_favourites','enable_compare_tool','enable_modals','enable_adoptables_modals','visitor_view_switch'] : (($section === 'adopted') ? ['show_top_navigation','card_border_enabled','enable_modals','enable_deep_links','show_exit_tip','adoptables_cta_enabled','visitor_view_switch'] : (($section === 'stats') ? ['card_border_enabled'] : []));
+    $widget_flags = in_array($section, ['adoptables','adopted'], true)
+      ? ['hide_widget_title','hide_widget_header','hide_widget_footer','transparent_widget_background'] : [];
+    return array_merge($widget_flags, $section === 'adoptables' ? ['toolbar_container','cats_only','show_top_navigation','show_reservation_label','show_pending_reservation_label','show_other_reservation_label','enable_deep_links','enable_apply_button','show_exit_tip','enable_general_apply','card_border_enabled','enable_filters','enable_filter_age','enable_filter_sex','enable_filter_breed','enable_exclude_pending_filter','detect_bonded_from_description','detect_indoor_only_from_description','enable_modal_slideshow_controls','show_card_breed','enable_favourites','enable_compare_tool','enable_modals','enable_adoptables_modals','visitor_view_switch'] : (($section === 'adopted') ? ['show_top_navigation','card_border_enabled','enable_modals','enable_deep_links','show_exit_tip','adoptables_cta_enabled','visitor_view_switch'] : (($section === 'stats') ? ['card_border_enabled','hide_title','hide_header','hide_footer','transparent_background'] : [])));
   }
   private static function textarea_keys($section) {
     $map = ['adoptables' => ['footer_text','modal_global_text','fallback_description','builder_card_order','builder_modal_order','builder_header_actions'], 'adopted' => ['footer_text','modal_global_text','builder_card_order','builder_modal_order'], 'stats' => ['footer_text','card_order','builder_card_order']];
@@ -1330,7 +1361,7 @@ final class Plugin_UI_Suite_Plugin {
     } elseif ($active_tab === 'featured') {
       $fi = $input['featured'] ?? [];
       $clean['featured']['shortcode'] = self::sanitize_shortcode_tag($fi['shortcode'] ?? ($clean['featured']['shortcode'] ?? ($clean['widgets']['featured_shortcode'] ?? $defaults['featured']['shortcode']))) ?: ($clean['featured']['shortcode'] ?? $defaults['featured']['shortcode']);
-      foreach (['enabled','transparent_background','hide_header'] as $key) if (array_key_exists($key, $fi)) $clean['featured'][$key] = !empty($fi[$key]) ? 1 : 0;
+      foreach (['enabled','transparent_background','hide_header','hide_widget_title'] as $key) if (array_key_exists($key, $fi)) $clean['featured'][$key] = !empty($fi[$key]) ? 1 : 0;
       $clean['featured']['mode'] = in_array(($fi['mode'] ?? $clean['featured']['mode']), ['random','newest','manual'], true) ? ($fi['mode'] ?? $clean['featured']['mode']) : 'random';
       $clean['featured']['count'] = self::sanitise_int($fi['count'] ?? '', $clean['featured']['count'], 1, 12);
       if (array_key_exists('manual_ids', $fi)) $clean['featured']['manual_ids'] = self::normalise_featured_ids($fi['manual_ids']);
@@ -1344,10 +1375,16 @@ final class Plugin_UI_Suite_Plugin {
       if (array_key_exists('quiz_enabled', $q)) $clean['quiz']['quiz_enabled'] = !empty($q['quiz_enabled']) ? 1 : 0;
       foreach (['quiz_title_text','quiz_intro_text','q1_text','q1_kitten_label','q1_adult_label','q1_senior_label','q1_either_label','q2_text','q2_female_label','q2_male_label','q2_either_label','q3_text','q3_yes_label','q3_no_label','results_title_text','results_empty_text','age_categories'] as $k) $clean['quiz'][$k] = self::sanitise_text($q[$k] ?? $clean['quiz'][$k], $defaults['quiz'][$k]);
       if (array_key_exists('q3_hide', $q)) $clean['quiz']['q3_hide'] = !empty($q['q3_hide']) ? 1 : 0;
+      foreach (['hide_widget_title','hide_widget_header','transparent_widget_background'] as $key) {
+        if (array_key_exists($key, $q)) $clean['quiz'][$key] = !empty($q[$key]) ? 1 : 0;
+      }
       $clean['quiz']['question_order'] = sanitize_textarea_field($q['question_order'] ?? ($clean['quiz']['question_order'] ?? $defaults['quiz']['question_order']));
       $clean['quiz']['answer_mappings'] = sanitize_textarea_field($q['answer_mappings'] ?? ($clean['quiz']['answer_mappings'] ?? $defaults['quiz']['answer_mappings']));
     } elseif ($active_tab === 'forms') {
       $fo = $input['forms'] ?? [];
+      foreach (['hide_widget_title','hide_widget_header','transparent_widget_background'] as $key) {
+        if (array_key_exists($key, $fo)) $clean['forms'][$key] = !empty($fo[$key]) ? 1 : 0;
+      }
       // The legacy forms account is no longer a connection source. Forms use
       // the same ASM Integration account as every other ASM consumer.
       if (array_key_exists('items', $fo)) {
@@ -1783,6 +1820,21 @@ final class Plugin_UI_Suite_Plugin {
     ob_start(); self::checkbox_input($module, 'visitor_view_switch', $options['visitor_view_switch'] ?? 0, 'Let visitors switch between grid and list views'); self::row('Visitor view selector', ob_get_clean() . '<p class="description">Your selected layout is the default. Visitor choices last for this browser session and do not change site settings.</p>');
   }
 
+  private static function render_gallery_visibility_row($section, array $options) {
+    $checks = $section === 'featured'
+      ? ['hide_widget_title'=>'Hide title','hide_header'=>'Hide header','transparent_background'=>'Transparent background']
+      : ['hide_widget_title'=>'Hide title','hide_widget_header'=>'Hide header','hide_widget_footer'=>'Hide footer','transparent_widget_background'=>'Transparent background'];
+    ob_start();
+    echo '<fieldset><legend class="screen-reader-text">Widget visibility</legend>';
+    foreach ($checks as $key=>$label) {
+      echo '<p>'; self::checkbox_input($section, $key, $options[$key] ?? 0, $label); echo '</p>';
+    }
+    echo '<p class="description">These options affect this widget only. Unchecked settings follow the shared presentation settings. Navigation, filters and animal dialogs are not hidden.</p>';
+    if ($section === 'featured') echo '<p class="description">Featured Animals has no footer text.</p>';
+    echo '</fieldset>';
+    self::row('Widget visibility', ob_get_clean());
+  }
+
   private static function render_adoptables_tab($o, $g) {
     self::form_start('adoptables');
     $items = [
@@ -1801,6 +1853,7 @@ final class Plugin_UI_Suite_Plugin {
     echo '<div class="plugin-suite-grid">';
 
     echo '<div class="plugin-suite-card plugin-suite-subsection '.($sub==='design'?'active':'').'" data-subtab="design"><h2>Design</h2><table class="form-table">';
+    self::render_gallery_visibility_row('adoptables', $o);
     foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','modal_divider_color'=>'Modal divider colour','card_border_color'=>'Card border colour'] as $k=>$label){ ob_start(); self::colour_input('adoptables',$k,$o[$k]); self::row($label, ob_get_clean()); }
     foreach ([['paw_opacity','Paw print opacity',0,0.25,0.01],['paw_count','Paw print count',0,80,1],['font_family','Font family',0,0,0],['card_padding','Card padding (px)',0,120,1],['card_radius','Card corner radius (px)',0,120,1],['card_border_weight','Card border weight (px)',0,20,1]] as $r){ ob_start(); if($r[0]==='font_family') self::text_input('adoptables',$r[0],$o[$r[0]]); else self::number_input('adoptables',$r[0],$o[$r[0]],$r[2],$r[3],$r[4]); self::row($r[1], ob_get_clean()); }
     ob_start(); self::checkbox_input('adoptables','card_border_enabled',$o['card_border_enabled'],'Show card border'); self::row('Card border', ob_get_clean());
@@ -1867,6 +1920,7 @@ final class Plugin_UI_Suite_Plugin {
 
     if($sub==='design') {
       echo '<div class="plugin-suite-card" style="grid-column:1/-1;"><h2>Design</h2><table class="form-table">';
+      self::render_gallery_visibility_row('adopted', $o);
       self::render_widget_layout_controls('adopted', $o);
       foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','text_primary_color'=>'Primary text colour','text_muted_color'=>'Muted text colour','card_border_color'=>'Card border colour'] as $k=>$label){ ob_start(); self::colour_input('adopted',$k,$o[$k]); self::row($label, ob_get_clean()); }
       foreach ([['paw_opacity','Paw print opacity',0,0.25,0.01],['paw_count','Paw print count',0,80,1],['font_family','Font family',0,0,0],['card_border_weight','Card border weight (px)',0,20,1]] as $r){ ob_start(); if($r[0]==='font_family') self::text_input('adopted',$r[0],$o[$r[0]]); else self::number_input('adopted',$r[0],$o[$r[0]],$r[2],$r[3],$r[4]); self::row($r[1], ob_get_clean()); }
@@ -1918,11 +1972,22 @@ final class Plugin_UI_Suite_Plugin {
     echo '<div class="plugin-suite-grid">';
 
     if($sub==='design') {
-      echo '<div class="plugin-suite-card" style="grid-column:1/-1;"><h2>Design</h2><p class="description">Use these visibility defaults for Statistics only. An individual Statistics block or shortcode can override any of them.</p><table class="form-table">';
+      echo '<div class="plugin-suite-card" style="grid-column:1/-1;"><h2>Design</h2><p class="description">These checkboxes affect Statistics only. Unticking one restores the saved display settings.</p><table class="form-table">';
+      foreach ([
+        'hide_title' => ['Hide title','Hides the small introductory line above the main heading.'],
+        'hide_header' => ['Hide header','Hides the main heading and selected-year subheading. The year selector and statistics stay visible.'],
+        'hide_footer' => ['Hide footer','Hides the closing text below the cards.'],
+        'transparent_background' => ['Transparent background','Removes the outer colour and paw print pattern. The cards keep their backgrounds.'],
+      ] as $key => [$label,$help]) {
+        ob_start(); self::checkbox_input('stats',$key,$o[$key] ?? 0,$label);
+        self::row($label,ob_get_clean().'<p class="description">'.esc_html($help).'</p>');
+      }
+      echo '</table><details class="rps-stats-advanced-visibility"><summary>Advanced visibility settings</summary><p class="description">These settings are used when their corresponding checkbox is unticked. An individual Statistics block or shortcode can override them.</p><table class="form-table">';
       $visibility_choices = ['inherit'=>'Use global setting','show'=>'Show','hide'=>'Hide'];
       foreach (['title_visibility'=>'Title (small introductory line)','heading_visibility'=>'Main heading','subheading_visibility'=>'Subheading (selected year text)','background_visibility'=>'Widget background'] as $key => $label) {
         ob_start(); self::select_input('stats',$key,$o[$key] ?? 'inherit',$visibility_choices); self::row($label,ob_get_clean());
       }
+      echo '</table></details><table class="form-table">';
       foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','card_border_color'=>'Card border colour'] as $k=>$label){ ob_start(); self::colour_input('stats',$k,$o[$k]); self::row($label, ob_get_clean()); }
       foreach ([['paw_opacity','Paw print opacity',0,0.25,0.01],['paw_count','Paw print count',0,80,1],['font_family','Font family',0,0,0],['card_radius','Card corner radius (px)',0,200,1],['card_padding','Card padding (px)',0,200,1],['card_border_weight','Card border weight (px)',0,20,1]] as $r){ ob_start(); if($r[0]==='font_family') self::text_input('stats',$r[0],$o[$r[0]]); else self::number_input('stats',$r[0],$o[$r[0]],$r[2],$r[3],$r[4]); self::row($r[1], ob_get_clean()); }
       ob_start(); self::checkbox_input('stats','card_border_enabled',$o['card_border_enabled'],'Show card border'); self::row('Card border', ob_get_clean());
@@ -1951,7 +2016,7 @@ final class Plugin_UI_Suite_Plugin {
     } elseif ($sub==='embed') {
       $stats_tag = self::sanitize_shortcode_tag(self::get_settings()['shortcodes']['statistics'] ?? 'stats') ?: 'stats';
       self::render_embed_card('stats','Statistics',$stats_tag,'Place rescue impact statistics on your website.');
-      echo '<div class="plugin-suite-card"><h2>Per-widget visibility</h2><p>Use 0 to hide or 1 to show a part of this widget. Omit an option to use Statistics → Design settings. The year selector and statistics cards always remain available.</p><p><code>['.esc_html($stats_tag).' show_title="0" show_heading="0" show_subheading="0" show_background="0"]</code></p></div>';
+      echo '<div class="plugin-suite-card"><h2>Per-widget visibility</h2><p>Use 0 to hide or 1 to show a part of this widget. Omit an option to use Statistics → Design settings. The year selector and statistics cards always remain available.</p><p><code>['.esc_html($stats_tag).' show_title="0" show_heading="0" show_subheading="0" show_background="0" show_footer="0"]</code></p></div>';
       self::preview_frame('stats');
     }
 
@@ -1993,8 +2058,7 @@ final class Plugin_UI_Suite_Plugin {
     echo '<div class="plugin-suite-grid">';
     if ($sub === 'appearance') {
       echo '<div class="plugin-suite-card"><h2>Appearance</h2><p class="description">Colours and button styling follow Adoptables. These options affect only Featured Animal.</p><table class="form-table">';
-      ob_start(); self::checkbox_input('featured','transparent_background',$f['transparent_background'],'Make the widget background transparent'); self::row('Transparent background', ob_get_clean());
-      ob_start(); self::checkbox_input('featured','hide_header',$f['hide_header'],'Hide the heading and subtitle'); self::row('Header', ob_get_clean());
+      self::render_gallery_visibility_row('featured', $f);
       echo '</table></div>'; self::preview_frame_custom('featured','Featured Animal preview');
     } elseif ($sub === 'filters') {
       echo '<div class="plugin-suite-card"><h2>Animal selection</h2><table class="form-table">'; ob_start(); self::select_input('featured','mode',$f['mode'],['random'=>'Random available animals','newest'=>'Newest intakes','manual'=>'Specific animal IDs']); self::row('Selection method', ob_get_clean()); ob_start(); self::number_input('featured','count',$f['count'],1,12); self::row('Number of animals (random or newest)', ob_get_clean()); ob_start(); self::text_input('featured','manual_ids',$f['manual_ids']); echo '<p class="description">Enter up to 12 animal IDs separated by commas, in display order. Manual mode shows available selected animals only.</p>'; self::row('Animal IDs (manual)', ob_get_clean()); echo '</table></div>';
@@ -2020,6 +2084,11 @@ final class Plugin_UI_Suite_Plugin {
       ob_start(); self::checkbox_input('quiz','quiz_enabled',$q['quiz_enabled'],'Enable adoption match quiz shortcode'); self::row('Enable', ob_get_clean());
       foreach (['quiz_shortcode'=>'Shortcode','quiz_title_text'=>'Title text','quiz_intro_text'=>'Intro text','results_title_text'=>'Results heading','results_empty_text'=>'No results text'] as $k=>$label){ ob_start(); self::text_input('quiz',$k,$q[$k]); self::row($label, ob_get_clean()); }
       echo '</table></div>';
+      echo '<div class="plugin-suite-card"><h2>Appearance</h2><p class="description">These options affect the quiz introduction and outer background, not the questions or results.</p><table class="form-table">';
+      foreach (['hide_widget_title'=>'Hide title','hide_widget_header'=>'Hide header','transparent_widget_background'=>'Transparent background'] as $key=>$label) {
+        ob_start(); self::checkbox_input('quiz',$key,$q[$key] ?? 0,$label); self::row($label, ob_get_clean());
+      }
+      echo '</table></div>';
     } elseif($sub==='questions') {
       echo '<div class="plugin-suite-card"><h2>Questions</h2><table class="form-table">';
       foreach (['q1_text'=>'Question 1 text','q2_text'=>'Question 2 text','q3_text'=>'Question 3 text'] as $k=>$label){ ob_start(); self::text_input('quiz',$k,$q[$k]); self::row($label, ob_get_clean()); }
@@ -2040,6 +2109,11 @@ final class Plugin_UI_Suite_Plugin {
     echo '<div class="plugin-suite-grid"><div class="plugin-suite-card" style="grid-column:span 2;"><h2>Forms</h2><p class="description">ASM forms use the account and service URL configured in <a href="'.esc_url(self::admin_page_url('data-source').'&subtab=asm').'">Integrations → ASM</a>. This prevents forms and animal widgets from connecting to different ASM accounts.</p><table class="plugin-suite-table"><thead><tr><th>#</th><th>Shortcode</th><th>Form ID</th><th>Use</th></tr></thead><tbody>';
     for($i=0;$i<10;$i++){ $row=$items[$i] ?? ['shortcode'=>'','form_id'=>'']; $tag=self::sanitize_shortcode_tag($row['shortcode'] ?? ''); echo '<tr><td>'.($i+1).'</td><td><input type="text" aria-label="Form '.($i+1).' shortcode" name="suite[forms][items]['.$i.'][shortcode]" value="'.esc_attr($row['shortcode'] ?? '').'" class="regular-text" /></td><td><input type="text" aria-label="Form '.($i+1).' ASM form ID" name="suite[forms][items]['.$i.'][form_id]" value="'.esc_attr($row['form_id'] ?? '').'" class="small-text" /></td><td>'.($tag?'<code>['.esc_html($tag).']</code>':'').'</td></tr>'; }
     echo '</tbody></table></div>';
+    echo '<div class="plugin-suite-card"><h2>Appearance</h2><p class="description">These options affect the suite wrapper, not the form itself or its built-in instructions and controls.</p><table class="form-table">';
+    foreach (['hide_widget_title'=>'Hide title','hide_widget_header'=>'Hide header','transparent_widget_background'=>'Transparent background'] as $key=>$label) {
+      ob_start(); self::checkbox_input('forms',$key,$settings['forms'][$key] ?? 0,$label); self::row($label, ob_get_clean());
+    }
+    echo '</table></div>';
     echo '<div class="plugin-suite-card" style="grid-column:1/-1;"><h2>Form platform support</h2><p>ASM forms are embedded using the shared ASM integration. Hosted forms from other providers should be linked from your website. Third-party iframe content retains its provider’s styles; the suite logs application intent, not applicant answers.</p></div>';
     $global = $settings['global'] ?? [];
     echo '<div class="plugin-suite-card" style="grid-column:span 2;"><h2>Application / enquiry integrations</h2><p class="description">Embedded ASM or third-party forms submit inside their own systems. The suite does not capture applicant answers; it records privacy-safe application intent events when visitors open the application flow.</p><table class="form-table">';

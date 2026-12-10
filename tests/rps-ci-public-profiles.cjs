@@ -95,6 +95,12 @@ async function redirect(path,target) {
    await page.goto(base+adopted+'mittens-test-42/');
    await page.locator('#asm-plugin-modal').waitFor({state:'visible'});
    await scan('#asm-plugin-modal');
+   const storyHint=page.locator('#asm-plugin-modal-scroll-hint');
+   assert.equal(await storyHint.isVisible(),true);
+   assert.equal(await storyHint.evaluate(el=>el.nextElementSibling?.id),'asm-plugin-modal-details');
+   const storyHeading=page.getByRole('heading',{name:'A little about me',exact:true});
+   assert(await storyHint.evaluate((el)=>el.getBoundingClientRect().bottom<=el.nextElementSibling.getBoundingClientRect().top));
+   assert.equal(await storyHeading.isVisible(),true);
    const adoptedPhoto=await page.locator('#asm-plugin-modal-mainimg').boundingBox();assert(Math.abs(adoptedPhoto.width-adoptedPhoto.height)<3,'square adopted photo '+JSON.stringify(adoptedPhoto));
    await page.keyboard.press('Escape');
    await scan('#asm-successstories-widget');

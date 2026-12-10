@@ -18,7 +18,8 @@
           ['show_title', 'Title (small introductory line)'],
           ['show_heading', 'Main heading'],
           ['show_subheading', 'Subheading (selected year text)'],
-          ['show_background', 'Widget background']
+          ['show_background', 'Widget background'],
+          ['show_footer', 'Footer']
         ].map(function([key,label]) { return el(SelectControl, {
           key:key, label:label,
           value:typeof attrs[key] === 'boolean' ? (attrs[key] ? 'show' : 'hide') : '',

@@ -1170,7 +1170,7 @@ final class Plugin_Adoptables_UI_Shortcode {
   #asm-modal .rps-modal-animal-nav .asm-modal-nav[disabled]{opacity:.45;cursor:not-allowed;}
 </style>
 
-<div <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('adoptables'); ?> id="asm-adoptables-widget" role="region" aria-label="Adoptable animals"
+<div <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(true, Plugin_UI_Suite_Plugin::widget_visibility_overrides(Plugin_UI_Suite_Plugin::get_settings()['adoptables'])); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('adoptables'); ?> id="asm-adoptables-widget" role="region" aria-label="Adoptable animals"
      class="rps-widget min-h-full w-full overflow-x-hidden overflow-y-auto relative rounded-xl"
      data-asm-renderer-version="<?php echo esc_attr(PLUGIN_SUITE_VERSION); ?>"
      data-asm-rest-url="<?php echo esc_url(rest_url('plugin/v1/adoptables')); ?>"
