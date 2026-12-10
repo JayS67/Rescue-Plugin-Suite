@@ -1,3 +1,8 @@
+## 15.3.13
+- Add Rescue Shop controls for fonts, text sizes, text colours and primary and secondary button colours.
+- Keep text readable on the Shop’s built-in panels when the configured colours are too faint.
+- Simplify e-card personalisation around the message, recipient and delivery, with creative tools still available.
+
 ## 15.3.12
 - Keep loaded photos in place in the Adoptables and Adopted galleries when scrolling changes the browser’s visible height.
 
