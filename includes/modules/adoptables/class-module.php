@@ -2091,13 +2091,15 @@ final class Plugin_Adoptables_UI_Shortcode {
     }
     return dialogIds.map(id => qs(id)).filter(isOpenDialog).pop() || null;
   }
-  function openDialog(dialog, initialFocus){
+  function openDialog(dialog, initialFocus, openingControl){
     if (!dialog) return;
     const exists = dialogStack.find(entry => entry.el === dialog);
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = openingControl || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const hiddenOwner = active ? active.closest('[aria-hidden="true"]') : null;
     const trigger = active && !dialog.contains(active) && !hiddenOwner ? active : null;
-    if (!exists) dialogStack.push({ el: dialog, trigger });
+    const triggerSelector = trigger?.id ? '#' + CSS.escape(trigger.id) :
+      (trigger?.matches('.asm-card-open[data-animalid]') ? '.asm-card-open[data-animalid="' + CSS.escape(trigger.dataset.animalid) + '"]' : null);
+    if (!exists) dialogStack.push({ el: dialog, trigger, triggerSelector });
     dialog.classList.remove('hidden');
     dialog.setAttribute('aria-hidden','false');
     window.RescuePluginSuite?.isolateDialog(dialog, true);
@@ -2115,8 +2117,13 @@ final class Plugin_Adoptables_UI_Shortcode {
     const idx = dialogStack.findIndex(entry => entry.el === dialog);
     const entry = idx >= 0 ? dialogStack.splice(idx, 1)[0] : null;
     if (!anyDialogOpen() && window.RescuePluginSuite) window.RescuePluginSuite.unlockScroll('adoptables');
-    if (restoreFocus && entry && entry.trigger && document.contains(entry.trigger) && typeof entry.trigger.focus === 'function') {
-      window.setTimeout(() => entry.trigger.focus({ preventScroll: true }), 0);
+    if (restoreFocus && entry) {
+      window.setTimeout(() => {
+        // Responsive repagination can replace the original card while open.
+        const target = entry.trigger?.isConnected ? entry.trigger :
+          (entry.triggerSelector ? document.querySelector(entry.triggerSelector) : null);
+        target?.focus({ preventScroll: true });
+      }, 0);
     }
   }
   function closeTopDialog(){
@@ -2349,7 +2356,7 @@ final class Plugin_Adoptables_UI_Shortcode {
           if (!ASM_WIDGET.enableModals || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           const id = openBtn.getAttribute("data-animalid");
           const a = sourceCats.find(x => String(getCatId(x)) === String(id));
-          if(a && ASM_WIDGET.enableModals) { event.preventDefault(); openModal(a); }
+          if(a && ASM_WIDGET.enableModals) { event.preventDefault(); openModal(a, openBtn); }
         });
       }
     });
@@ -2450,7 +2457,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     // The server owns ItemList metadata; filtering must not add competing schema.
   }
 
-  function openModal(a){
+  function openModal(a, openingControl){
     activeModalAnimal = a || null;
     ensureModalInBody();
 
@@ -2938,7 +2945,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     }
 
 	    modal.classList.add("asm-modal-ready");
-	    openDialog(modal, qs("asm-modal-close"));
+	    openDialog(modal, qs("asm-modal-close"), openingControl);
   }
 
   function closeModal(){
