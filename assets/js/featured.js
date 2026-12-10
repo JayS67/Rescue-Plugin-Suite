@@ -86,9 +86,19 @@
           link.href = href.href;
         }
         link.setAttribute('aria-label', config.button + ': ' + name);
-        link.addEventListener('click', () => {
+        link.addEventListener('click', event => {
           const body = new URLSearchParams({ action: 'plugin_suite_track', event: 'featured_widget_click', nonce: config.nonce });
           fetch(config.trackUrl, { method: 'POST', credentials: 'same-origin', body, keepalive: true }).catch(() => {});
+          if (!config.openModal || !config.pageUrl || !id || event.defaultPrevented ||
+              event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          const listing = new URL(config.pageUrl, location.href);
+          if (listing.origin !== location.origin) return;
+          listing.hash = '';
+          listing.searchParams.set('rps_view_cat', id);
+          // Keep the crawlable permalink as the real href. An ordinary click
+          // starts on the actual gallery page, even with a page-builder layout.
+          event.preventDefault();
+          location.assign(listing.href);
         });
         content.append(link);
       }
@@ -113,13 +123,29 @@
         if (page.textContent !== message) page.textContent = message;
       }
     }
+    let restoreSnap = 0;
     function move(direction) {
-      const card = track.querySelector('.rps-featured-card');
-      if (!card) return;
-      const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-      const step = card.getBoundingClientRect().width + gap;
-      const visible = Math.max(1, Math.floor((track.clientWidth + gap + 2) / step));
-      track.scrollBy({ left: direction * step * visible, behavior: 'auto' });
+      const cards = Array.from(track.children);
+      if (cards.length < 2) return;
+      const first = cards[0].getBoundingClientRect().left;
+      const offsets = cards.map(card => card.getBoundingClientRect().left - first);
+      const max = Math.max(0, track.scrollWidth - track.clientWidth);
+      const position = Math.max(0, Math.min(max, track.scrollLeft));
+      const target = direction > 0
+        ? offsets.find(offset => offset > position + 2) ?? max
+        : [...offsets].reverse().find(offset => offset < position - 2) ?? 0;
+      // A relative scrolling request plus mandatory snapping can leap across
+      // slides in WebKit. Set one exact adjacent card position, then restore
+      // snapping for ordinary swipes and trackpad scrolling.
+      if (restoreSnap) cancelAnimationFrame(restoreSnap);
+      track.dataset.featuredStepping = 'true';
+      track.scrollLeft = Math.min(max, target);
+      updateNav();
+      restoreSnap = requestAnimationFrame(() => {
+        delete track.dataset.featuredStepping;
+        restoreSnap = 0;
+        updateNav();
+      });
     }
     prev.addEventListener('click', () => move(-1));
     next.addEventListener('click', () => move(1));

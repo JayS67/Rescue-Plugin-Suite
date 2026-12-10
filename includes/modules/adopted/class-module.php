@@ -150,6 +150,7 @@ final class Plugin_Adopted_UI_Shortcode {
     $options = array_merge($d, $saved);
     if (class_exists('Plugin_UI_Suite_Plugin')) {
       $settings = Plugin_UI_Suite_Plugin::get_settings();
+      $options = Plugin_UI_Suite_Plugin::get_adopted_modal_options($options);
       $options['show_exit_tip'] = $settings['adopted']['show_exit_tip'] ?? 1;
       $options['modal_photo_shape'] = $settings['adopted']['modal_photo_shape'] ?? 'rectangle';
     }
@@ -1303,7 +1304,14 @@ final class Plugin_Adopted_UI_Shortcode {
 
   function syncAdoptedModalUrl(animal){
     if (!CFG.enableDeepLinks || !window.history || !window.history.replaceState) return;
-    window.history.replaceState({}, "", animal ? adoptedModalUrl(animal) : listingUrl.href);
+    // A configured canonical URL can differ from the visitor's origin in a
+    // preview or behind a proxy. URL updates must never prevent the dialog.
+    try {
+      const target = new URL(animal ? adoptedModalUrl(animal) : listingUrl.href, window.location.href);
+      if (target.origin === window.location.origin) window.history.replaceState({}, "", target.href);
+    } catch (e) {
+      // History updates can also be restricted in previews/embedded browsers.
+    }
   }
 
   function requestedAdoptedId(){

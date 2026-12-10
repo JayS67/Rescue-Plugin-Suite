@@ -1,5 +1,13 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.5
+Stable tag: 15.3.6
+
+15.3.6
+- Fix Featured Previous/Next navigation and open View animal in the Adoptables modal when enabled.
+- Restore Adopted modals when enabled, including on alternate-origin previews.
+- Add Shop background, header, text and button colour controls and independent Impact visibility settings.
+- Keep square modal photo sizing unchanged.
+
+15.3.5
 - Derive animal permalinks from configured pages, retain legacy links and redirect adoption/return/rename links to current profiles.
 - Render indexable animal profiles and sitemap entries with SEO-plugin metadata integration.
 - Add toolbar alignment/container controls and square modal photos in both galleries.
@@ -59,6 +67,8 @@ Stable tag: 15.3.5
 
 SETUP FOR NEW FEATURES
 In the WordPress sidebar, open Rescue Plugin Suite. Widgets opens Adoptables; use the tabs for Adopted and Statistics. Each widget's Design section contains its layout options and animal card designs. Compact cards keep full-width square photographs with tighter text spacing; blog layouts use a photo-led gallery with paragraph previews. Animal card heights stay consistent within the widget. Statistics > Typography controls totals, icons, headings and captions separately for mobile, tablet and desktop; Responsive includes mobile card padding. Enable the visitor view switch separately for each animal widget. General contains transparent-background and heading/footer visibility options; dialogs stay opaque.
+
+The storefront appearance controls are under Rescue Plugin Suite → Rescue Shop → Settings → Shop. Choose a suite, transparent or custom background; show or hide the shop header; edit its label, title and subheading; and set a primary button colour. Hiding the header leaves the basket link visible. Settings are scoped to the shop.
 
 Rescue Shop contains products, orders, categories and shop settings. Create pages containing [rescue_shop] and [rescue_shop_basket]. Legacy [straysafe_shop], [straysafe_shop_product] and [straysafe_shop_basket] embeds keep working. If the standalone shop is active, deactivate it (do not delete its data) before using the suite shop. Existing shop settings and Stripe keys remain separate from donation settings. Configure the shop's Stripe signing secret and webhook endpoint, then test checkout before switching to live mode. Checkout supports interactive e-cards. Physical products, downloads and other unsupported digital items remain enquiry-only. Shop orders and e-card files are retained on uninstall. Apache storage protection is included. On Nginx, the host must deny direct HTTP access to the uploads/straysafe-shop-private/ directory; image delivery uses the token endpoint. Keep directory listing disabled. Unpurchased uploads expire after 30 days; purchased image metadata is retained.
 
