@@ -8,6 +8,7 @@ const {chromium}=require('playwright');
  try {
   const page=await browser.newPage({javaScriptEnabled:false});
   const r=await page.goto(url);assert.equal(r.status(),200);
+  console.log(process.env.RPS_SEO_PLUGIN+' head diagnostics: '+await page.locator('head').evaluate(e=>Array.from(e.querySelectorAll('meta,link[rel=canonical]')).map(n=>n.outerHTML).join('\n')));
   assert.equal(await page.locator('head link[rel=canonical]').count(),1,'One canonical with '+process.env.RPS_SEO_PLUGIN);
   assert.equal(await page.locator('head link[rel=canonical]').getAttribute('href'),url);
   assert.equal(await page.locator('head meta[name=description]').count(),1);

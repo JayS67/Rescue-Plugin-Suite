@@ -75,7 +75,9 @@ jobs:
             wp plugin deactivate "$plugin" --path=/tmp/rps-wp
           done
       - name: Verify a real WordPress subdirectory installation
+        if: success() || failure()
         run: |
+          wp plugin deactivate wordpress-seo seo-by-rank-math --path=/tmp/rps-wp
           mkdir -p /tmp/rps-root/sanctuary
           cp -a /tmp/rps-wp/. /tmp/rps-root/sanctuary/
           wp search-replace 'http://127.0.0.1:8086' 'http://127.0.0.1:8087/sanctuary' --all-tables --path=/tmp/rps-root/sanctuary
