@@ -1,3 +1,9 @@
+## 15.3.6
+- Fix Featured Previous/Next navigation and open View animal in the Adoptables modal when enabled.
+- Restore Adopted modals when enabled, including on alternate-origin previews.
+- Add Shop background, header, text and button colour controls and independent Impact visibility settings.
+- Keep square modal photo sizing unchanged.
+
 ## 15.3.5
 - Derive animal permalinks from configured pages, retain legacy links and redirect adoption/return/rename links to current profiles.
 - Render indexable animal profiles and sitemap entries with SEO-plugin metadata integration.
