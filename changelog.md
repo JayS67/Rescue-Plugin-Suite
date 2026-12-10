@@ -1,3 +1,6 @@
+## 15.3.12
+- Keep loaded photos in place in the Adoptables and Adopted galleries when scrolling changes the browser’s visible height.
+
 ## 15.3.11
 - Use the configured Muted text colour for age, sex and breed in both Adoptables and Adopted cards.
 

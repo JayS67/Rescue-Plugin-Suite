@@ -2286,6 +2286,7 @@ final class Plugin_Adoptables_UI_Shortcode {
 
   let measuredFitKey = '';
   let measuredFitRows = Infinity;
+  const boundGalleryCards = new WeakSet();
   function renderPage(anchor = null){
     const grid = qs("asm-grid");
     const prev = qs("asm-prev");
@@ -2334,9 +2335,11 @@ final class Plugin_Adoptables_UI_Shortcode {
       qs('asm-filter-hide-pending')?.checked ||
       qs('asm-show-favourites-only')?.checked
     );
-    grid.innerHTML = sourceCats.length
-      ? slice.map(cardTemplate).join("")
-      : `<div class="col-span-full rounded-2xl border-2 bg-white p-6 text-center font-semibold" style="border-color:${ASM_WIDGET.brandColor};color:#475569;">${filtersActive ? 'No animals found matching your filters.' : 'No animals are currently available.'}</div>`;
+    const cards = sourceCats.length
+      ? slice.map(cardTemplate)
+      : [`<div class="col-span-full rounded-2xl border-2 bg-white p-6 text-center font-semibold" style="border-color:${ASM_WIDGET.brandColor};color:#475569;">${filtersActive ? 'No animals found matching your filters.' : 'No animals are currently available.'}</div>`];
+    if (typeof window.RPSGalleryCards === 'function') window.RPSGalleryCards(grid, cards);
+    else grid.innerHTML = cards.join("");
     grid.setAttribute("aria-busy", "false");
     setDiagnosticStage(`cards-inserted:${slice.length}:page:${pageIndex + 1}`);
 
@@ -2367,6 +2370,8 @@ final class Plugin_Adoptables_UI_Shortcode {
     nextB.disabled = atEnd;
 
     grid.querySelectorAll(".asm-ad-card").forEach(card => {
+      if (boundGalleryCards.has(card)) return;
+      boundGalleryCards.add(card);
       const fav = card.querySelector(".asm-fav-toggle");
       if (fav) {
         const favHandler = (e) => {
@@ -2381,7 +2386,8 @@ final class Plugin_Adoptables_UI_Shortcode {
         openBtn.addEventListener("click", (event) => {
           if (!ASM_WIDGET.enableModals || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           const id = openBtn.getAttribute("data-animalid");
-          const a = sourceCats.find(x => String(getCatId(x)) === String(id));
+          const currentCats = Array.isArray(filteredCats) ? filteredCats : allCats;
+          const a = currentCats.find(x => String(getCatId(x)) === String(id));
           if(a && ASM_WIDGET.enableModals) { event.preventDefault(); openModal(a, openBtn); }
         });
       }
