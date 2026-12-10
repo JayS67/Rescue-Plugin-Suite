@@ -21,6 +21,9 @@ function esc_url_raw($url) { return $url; }
 function rest_url($path) { return 'https://fixture.test/wp-json/'.$path; }
 function admin_url($path) { return 'https://fixture.test/wp-admin/'.$path; }
 require __DIR__.'/../includes/core/class-plugin.php';
+require __DIR__.'/../includes/core/class-seo.php';
+function home_url($path = '') { return 'https://fixture.test'.$path; }
+function wp_parse_url($url, $part = -1) { return parse_url($url,$part); }
 
 function check($condition, $message) { if (!$condition) throw new RuntimeException($message); }
 function config($markup) {
@@ -43,6 +46,11 @@ $GLOBALS['fixture_options']['global']['widget_fit_screen'] = 0;
 $GLOBALS['fixture_options']['global']['widget_theme'] = 'classic';
 check(strpos(Plugin_UI_Suite_Plugin::render_featured_shortcode(), 'data-rps-fit="false"') !== false, 'Fit opt out');
 check(strpos(Plugin_UI_Suite_Plugin::render_featured_shortcode(), 'data-rps-theme="classic"') !== false, 'Classic option');
+$GLOBALS['fixture_options']['featured']['transparent_background'] = 1;
+$GLOBALS['fixture_options']['featured']['hide_header'] = 1;
+$transparent = Plugin_UI_Suite_Plugin::render_featured_shortcode();
+check(strpos($transparent, 'data-rps-transparent="true"') !== false, 'Per-widget transparent background');
+check(strpos($transparent, '<header') === false && strpos($transparent, 'aria-label="Featured animals"') !== false, 'Hidden header retains a named accessible region');
 $GLOBALS['fixture_options']['featured']['enabled'] = 0;
 check(Plugin_UI_Suite_Plugin::render_featured_shortcode() === '', 'Disabled feature preserved');
 if (in_array('--markup', $argv, true)) echo $multi.$manual.$legacy;

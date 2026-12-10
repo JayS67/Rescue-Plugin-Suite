@@ -34,7 +34,7 @@ function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags)
 function get_permalink($post) { return home_url('/adopt/'); }
 require dirname(__DIR__) . '/includes/core/class-seo.php';
 function ok($condition, $message) { if (!$condition) throw new RuntimeException($message); echo "ok: $message\n"; }
-$canonical = 'https://rescue.example/cats/42/';
+$canonical = 'https://rescue.example/adopt/42/';
 $_GET['rps_cat'] = '42';
 $_SERVER['REQUEST_URI'] = '/adopt/?cat=42&utm_source=mail';
 ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Modal and tracking variants select the crawlable profile canonical');
@@ -42,7 +42,7 @@ $_SERVER['REQUEST_URI'] = '//other.example/adopt/?cat=42';
 ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Request URI cannot change the canonical host');
 unset($_GET['rps_cat']);
 $queries[Plugin_UI_Suite_SEO::ADOPTABLE_VAR] = '42-old-name';
-ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Old profile slugs canonicalise to the stable animal ID');
+ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Old profile slugs canonicalise to the current public profile');
 ob_start(); Plugin_UI_Suite_SEO::head_metadata(); $head = ob_get_clean();
 ok(substr_count($head, 'rel="canonical"') === 1 && in_array('rel_canonical', $removed, true), 'Exactly one suite canonical replaces the WordPress page canonical');
 ok(strpos($head, 'utm_source') === false, 'Tracking parameters are excluded from metadata');
@@ -53,7 +53,7 @@ ob_start(); Plugin_UI_Suite_SEO::page_level_schema(); $schema = ob_get_clean();
 ok(substr_count($schema, '</script>') === 2 && strpos($schema, '\\u003C') !== false, 'Feed text cannot terminate JSON-LD script elements');
 $queries = [];
 $_GET = ['adopted'=>'42'];
-ok(Plugin_UI_Suite_SEO::filter_canonical('original') === 'https://rescue.example/cats/42/', 'Adopted modal variants retain the same stable animal ID');
+ok(Plugin_UI_Suite_SEO::filter_canonical('original') === 'https://rescue.example/happy-tails/42/', 'Adopted modal variants use the adoption story URL');
 $_GET = ['cat'=>'mittens-script-script-alert-1-script'];
 ok(Plugin_UI_Suite_SEO::filter_canonical('original') === $canonical, 'Name-based shared modal links select the same canonical');
 $_GET = ['cat'=>'42'];
@@ -84,4 +84,5 @@ preg_match('/<script[^>]*>(.*?)<\/script>/s', $stats_schema, $match);
 $stats_data = json_decode($match[1] ?? '', true);
 ok(($stats_data['@type'] ?? '') === 'NGO' && stripos($stats_schema, 'Dataset') === false, 'Impact widgets do not emit an inapplicable Dataset rich result or Dataset description');
 
-ok(Plugin_UI_Suite_SEO::profile_url(['ID'=>901,'ANIMALID'=>42],false) === Plugin_UI_Suite_SEO::profile_url(['ID'=>700,'ANIMALID'=>42],true), 'Movement IDs cannot change the stable animal URL');
+ok(Plugin_UI_Suite_SEO::profile_url(['ID'=>901,'ANIMALID'=>42,'ANIMALNAME'=>'Mittens','CODE'=>'TEST-42'],false) === 'https://rescue.example/adopt/mittens-test-42/', 'Available URL uses name and code');
+ok(Plugin_UI_Suite_SEO::profile_url(['ID'=>700,'ANIMALID'=>42,'ANIMALNAME'=>'Mittens','CODE'=>'TEST-42'],true) === 'https://rescue.example/happy-tails/mittens-test-42/', 'Adopted URL uses same name and code, different prefix');

@@ -3,13 +3,14 @@
   window.RescuePluginSuite = window.RescuePluginSuite || {};
   window.RescuePluginSuite.trapFocus = function(modal){
     if(!modal) return function(){};
-    var selector='a[href],button:not([disabled]),textarea,input,select,[tabindex]:not([tabindex="-1"])';
+    var selector='a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
     function onKey(e){
       if(e.key !== 'Tab') return;
       var nodes=Array.prototype.slice.call(modal.querySelectorAll(selector)).filter(function(el){return el.offsetParent !== null;});
-      if(!nodes.length) return;
+      if(!nodes.length){e.preventDefault();modal.setAttribute('tabindex','-1');modal.focus();return;}
       var first=nodes[0], last=nodes[nodes.length-1];
-      if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+      if(!modal.contains(document.activeElement)){e.preventDefault();first.focus();}
+      else if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
       else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
     }
     modal.addEventListener('keydown', onKey);
@@ -55,5 +56,31 @@
     });
     if (fixed) window.scrollTo(0, scrollY);
     saved = []; fixed = false;
+  };
+})();
+
+(function () {
+  'use strict';
+  const suite = window.RescuePluginSuite = window.RescuePluginSuite || {};
+  const stack = [], changed = new Map();
+  // Exclude background content from keyboard and screen-reader navigation.
+  // Restore host-owned inert values when the last suite dialog closes.
+  suite.isolateDialog = function (dialog, open) {
+    for (const [element, original] of changed) element.inert = original;
+    changed.clear();
+    const index = stack.indexOf(dialog);
+    if (index >= 0) stack.splice(index, 1);
+    if (open) stack.push(dialog);
+    let current = stack[stack.length - 1];
+    while (current && current !== document.body) {
+      const parent = current.parentElement;
+      if (!parent) break;
+      for (const sibling of parent.children) {
+        if (sibling === current || ['SCRIPT','STYLE','LINK'].includes(sibling.tagName)) continue;
+        changed.set(sibling, sibling.inert);
+        sibling.inert = true;
+      }
+      current = parent;
+    }
   };
 })();

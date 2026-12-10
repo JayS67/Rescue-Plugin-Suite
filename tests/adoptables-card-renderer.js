@@ -41,7 +41,9 @@ const context = {
 vm.createContext(context);
 const previewStart = source.indexOf('  function cardExcerpt(');
 const previewEnd = source.indexOf('  function cardTemplate(a){', previewStart);
-vm.runInContext(`${source.slice(previewStart, previewEnd)}\n${source.slice(start, end)}; this.renderCard = cardTemplate;`, context);
+const slugStart = source.indexOf('  function slugifyPart(');
+const slugEnd = source.indexOf('  function modalUrl(', slugStart);
+vm.runInContext(`${source.slice(slugStart, slugEnd)}\n${source.slice(previewStart, previewEnd)}\n${source.slice(start, end)}; this.renderCard = cardTemplate;`, context);
 
 const markup = context.renderCard({
   ANIMALID: '42',
@@ -56,7 +58,7 @@ for (const expected of ['asm-ad-card', '<img ', 'Mittens', 'Female', '2 years', 
 }
 console.log('Adoptables card renderer regression test passed');
 
-if (!markup.includes('<a href="/cats/42/"') || markup.includes('aria-haspopup="dialog"')) {
+if (!markup.includes('<a href="/adopt/42/"') || markup.includes('aria-haspopup="dialog"')) {
   throw new Error('Disabled modals must leave a working profile link without dialog semantics.');
 }
 context.ASM_WIDGET.enableModals = true;
@@ -64,3 +66,5 @@ if (!context.renderCard({ ANIMALID:'42', ANIMALNAME:'Mittens' }).includes('aria-
   throw new Error('Enabled modals must announce the dialog interaction.');
 }
 console.log('Animal cards preserve useful navigation with modals disabled');
+
+if (!context.renderCard({ ANIMALID:'42', ANIMALNAME:'Mittens', CODE:'TEST-42' }).includes('href="/adopt/mittens-test-42/"')) throw new Error('Expected readable animal profile link');

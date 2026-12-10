@@ -1,0 +1,27 @@
+<?php
+if (!defined('ABSPATH')) exit(2);
+wp_set_current_user(1);
+$tab=$args[0]??'global';
+$old=Plugin_UI_Suite_Plugin::get_settings();
+$change = [
+'global'=>['widget_wave_style'=>'minimal'],
+'adoptables'=>['toolbar_alignment'=>'centre','toolbar_container'=>0,'modal_photo_shape'=>'square','show_exit_tip'=>1,'enable_general_apply'=>0,'general_apply_button_text'=>'Changed label','bonded_label_bg_color'=>'#112233','bonded_label_text_color'=>'#ffffff','indoor_only_label_bg_color'=>'#445566','indoor_only_label_text_color'=>'#ffffff'],
+'adopted'=>['modal_photo_shape'=>'square','show_exit_tip'=>1],
+'featured'=>['transparent_background'=>1,'hide_header'=>1],
+][$tab];
+add_filter('wp_redirect', '__return_false');
+register_shutdown_function(function()use($old,$tab,$change){
+  $new=Plugin_UI_Suite_Plugin::get_settings();
+  foreach($change as $k=>$v) if((string)$new[$tab][$k] !== (string)$v) {fwrite(STDERR,"FAIL $tab.$k\n");exit(1);}
+  foreach(['global','adoptables','adopted'] as $module) {
+    if($module===$tab)continue;
+    foreach(['widget_wave_style','widget_show_titles','show_exit_tip','enable_general_apply','brand_color','cols_mobile'] as $k)
+      if(isset($old[$module][$k]) && $old[$module][$k]!==$new[$module][$k]){fwrite(STDERR,"Unrelated setting changed: $module.$k\n");exit(1);}
+  }
+  update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$old);
+  Plugin_UI_Suite_Plugin::sync_legacy_options($old);
+  echo "PASS $tab new options saved without changing unrelated module options\n";
+});
+$_POST=['active_tab'=>$tab,'active_subtab'=>$tab==='global'?'appearance':'modal','suite'=>[$tab=>$change],'_wpnonce'=>wp_create_nonce('plugin_ui_suite_save')];
+$_REQUEST=$_POST;
+Plugin_UI_Suite_Plugin::handle_save();

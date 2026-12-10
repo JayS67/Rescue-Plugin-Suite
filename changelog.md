@@ -1,3 +1,14 @@
+## 15.3.5
+- Derive animal permalinks from configured pages, retain legacy links and redirect adoption/return/rename links to current profiles.
+- Render indexable animal profiles and sitemap entries with SEO-plugin metadata integration.
+- Add toolbar alignment/container controls and square modal photos in both galleries.
+- Add Featured Animal transparent background and hidden-header options; repair configured-page View animal links.
+- Improve keyboard focus, dialog isolation, form navigation, accessible control names and announcements.
+
+- Serve general adoption applications at `/adoption-form/` and redirect legacy links.
+- Consistent single form header and centred featured widgets.
+- Persist editorial default badge colours, preserve custom colours and remove CSS overrides.
+
 ## 15.3.4
 
 - Preserve measured gallery row heights, including empty results after filtering.

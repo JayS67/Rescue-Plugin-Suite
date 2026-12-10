@@ -662,14 +662,7 @@
   [data-rps-modal][data-rps-theme=editorial] .rps-modal-animal-nav { padding-block: 6px; }
 }
 
-/* Legacy default badge colours are replaced only in the editorial preset.
-   Explicitly customised values continue to come from the module settings. */
-[data-rps-modal][data-rps-theme=editorial] #asm-badge-bonded[data-rps-default-badge=true] {
-  background: var(--rps-decoration) !important; color: var(--rps-decoration-ink,#401268) !important;
-}
-[data-rps-modal][data-rps-theme=editorial] #asm-badge-indoor[data-rps-default-badge=true] {
-  background: color-mix(in srgb, var(--rps-secondary) 16%, white) !important; color: var(--rps-brand) !important;
-}
+/* Bonded and indoor badges use the configured inline colours in both presets. */
 [data-rps-modal][data-rps-theme=editorial] #asm-badge-reserved { color: var(--rps-banner-ink,#fff) !important; }
 [data-rps-modal][data-rps-theme=editorial] .asm-modal-divider[data-rps-default-divider=true] { background: var(--rps-decoration) !important; }
 [data-rps-modal][data-rps-theme=editorial] #asm-plugin-adoptables-cta a {
@@ -792,3 +785,60 @@
   pointer-events:none;
 }
 #asm-modal[data-rps-form-open=true] #asm-apply-form-status.hidden { display:none !important; }
+
+/* Featured widget: mirror the galleries' centred 1200px shell and keep
+   the carousel in normal flow, even inside full-width theme rows. */
+[data-rps-ui].asm-featured-animal-widget {
+  box-sizing:border-box; width:100%; max-width:1200px !important;
+  margin-inline:auto !important; min-width:0;
+}
+[data-rps-ui].asm-featured-animal-widget .rps-featured-heading {text-align:center;}
+[data-rps-ui].asm-featured-animal-widget .rps-featured-heading :is(h2,p) {margin-inline:auto;}
+[data-rps-ui].asm-featured-animal-widget .rps-featured-heading h2::after {margin-inline:auto;}
+[data-rps-ui].asm-featured-animal-widget .rps-featured-track {min-width:0; max-width:100%;}
+/* Use one page heading, not the generic widget header repeated inside it. */
+#rps-general-application {box-sizing:border-box; width:100%; max-width:900px; margin-inline:auto; padding:24px clamp(16px,3vw,32px);}
+#rps-general-application .rps-general-form-heading {padding:clamp(18px,4vw,32px); margin:0 0 20px; text-align:center;}
+#rps-general-application .rps-general-form-heading h1 {margin:0; font-size:clamp(30px,4vw,44px); line-height:1.15; color:var(--asm-brand);}
+#rps-general-application .rps-general-form-heading p {margin:12px auto 0; max-width:55ch; line-height:1.5;}
+#rps-general-application[data-rps-theme=editorial] .rps-general-form-heading {
+  background:var(--asm-brand); color:var(--rps-banner-ink,#fff);
+  border-radius:16px 16px 36% 14px / 16px 16px 18px 14px;
+  border-block-end:5px solid var(--rps-secondary);
+}
+#rps-general-application[data-rps-theme=editorial] .rps-general-form-heading h1 {font-family:var(--rps-heading-font);color:var(--rps-banner-ink,#fff);}
+#rps-general-application[data-rps-theme=editorial] .rps-general-form-heading h1::after {
+  content:""; display:block; width:72px; height:4px; margin:12px auto 0; border-radius:70% 20% 70% 30%;background:var(--rps-decoration);
+}
+#rps-general-application .rescue-suite-form-wrap {max-block-size:none !important;overflow:visible !important;}
+[data-rps-ui].rescue-suite-form-wrap .rps-form-heading {text-align:center;}
+[data-rps-ui].rescue-suite-form-wrap .rps-form-heading :is(h2,p) {margin-inline:auto;}
+[data-rps-ui].rescue-suite-form-wrap .rps-form-heading h2::after {margin-inline:auto;}
+[data-rps-ui].rescue-suite-form-wrap[data-rps-show-titles=false][data-rps-show-subtitles=false] .rps-form-heading {display:none;}
+
+/* Keep actual outer gutters when a theme row spans the viewport. */
+[data-rps-ui].asm-featured-animal-widget { width:calc(100% - 2 * clamp(12px, 2vw, 24px)); max-width:1200px !important; }
+
+/* Explicit visitor control settings override fit-screen and theme treatments. */
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align=left] { justify-content:flex-start; }
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align=centre] { justify-content:center; }
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align=right] { justify-content:flex-end; }
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align=space-between] { justify-content:space-between; }
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-container=false] { background:transparent !important; border:0 !important; box-shadow:none !important; }
+[data-rps-modal][data-rps-photo-shape=square] :is(#asm-modal-media-col,#asm-plugin-modal-media-col) > .relative {
+  aspect-ratio:1 / 1 !important; height:auto !important; max-height:none !important;
+  width:min(100%, 390px) !important; margin-inline:auto;
+}
+.rps-public-profile { max-width:1040px; margin:24px auto; padding:20px; }
+[data-rps-ui] :is(a,button,input,select,textarea):focus-visible,
+[data-rps-modal] :is(a,button,input,select,textarea):focus-visible { outline:3px solid #401268; outline-offset:3px; }
+
+#asm-adoptables-widget .rps-widget-toolbar[data-rps-toolbar-align] { flex-wrap:wrap; }
+#asm-adoptables-widget .rps-toolbar-pagination { display:flex; align-items:center; gap:12px; width:100%; }
+#asm-adoptables-widget[data-rps-ui][data-rps-fit=true] .rps-gallery-controls .rps-widget-toolbar[data-rps-toolbar-align] { flex:1 1 100%; }
+/* WebKit cannot always resolve a percentage image height inside an auto-height
+   aspect-ratio box. Give the image its own square used size as well. */
+[data-rps-modal][data-rps-photo-shape=square] :is(#asm-modal-mainimg,#asm-plugin-modal-mainimg) {
+  width:100% !important; height:auto !important; aspect-ratio:1 / 1 !important;
+  max-height:none !important; object-fit:cover; display:block;
+}

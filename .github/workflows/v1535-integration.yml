@@ -1,0 +1,93 @@
+name: v15.3.5 pretty routes and layout integration
+on:
+  push:
+    branches: [fix/v15.3.5-form-header-featured-badges]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      ASM_BASE_URL: https://fixture.invalid/asmservice
+      ASM_ACCOUNT: fixture
+      ASM_USERNAME: fixture
+      ASM_PASSWORD: fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, mbstring
+          tools: wp-cli
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Static and unit regressions
+        run: |
+          find includes -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/seo-canonical.php
+          node tests/featured-selection.cjs
+          node tests/adoptables-card-renderer.js
+      - name: Install fresh WordPress fixture
+        run: |
+          mkdir -p /tmp/rps-wp
+          wp core download --path=/tmp/rps-wp
+          wp config create --path=/tmp/rps-wp --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306
+          wp core install --path=/tmp/rps-wp --url=http://127.0.0.1:8086 --title=Fixture --admin_user=fixtureadmin --admin_password=fixture-only-password --admin_email=fixture@example.invalid --skip-email
+          mkdir -p /tmp/rps-wp/wp-content/plugins/rescue-plugin-suite /tmp/rps-wp/wp-content/mu-plugins
+          cp -a plugin-ui-suite.php includes assets readme.txt changelog.md uninstall.php /tmp/rps-wp/wp-content/plugins/rescue-plugin-suite/
+          cp tests/rps-ci-mu.php /tmp/rps-wp/wp-content/mu-plugins/rps-ci-mu.php
+          wp plugin activate rescue-plugin-suite --path=/tmp/rps-wp
+          wp rewrite structure '/%postname%/' --path=/tmp/rps-wp
+          wp eval-file tests/rps-ci-seed.php --path=/tmp/rps-wp
+      - name: Test settings persistence
+        run: |
+          for tab in global adoptables adopted featured; do wp eval-file tests/rps-ci-settings.php "$tab" --path=/tmp/rps-wp; done
+      - name: Install browsers
+        run: npm ci && npx playwright install --with-deps chromium webkit
+      - name: Run isolated WordPress browser integration
+        run: |
+          wp server --host=127.0.0.1 --port=8086 --path=/tmp/rps-wp > /tmp/rps-wp-server.log 2>&1 &
+          for i in {1..30}; do if curl -fsS http://127.0.0.1:8086/adopt/ >/dev/null; then break; fi; sleep 1; done
+          node tests/rps-ci-browser.cjs
+          node tests/rps-ci-public-profiles.cjs
+      - name: Verify Yoast and Rank Math without duplicate metadata
+        run: |
+          wp option update rps_fixture_state available --path=/tmp/rps-wp
+          for plugin in wordpress-seo seo-by-rank-math; do
+            wp plugin install "$plugin" --activate --skip-plugins --skip-themes --path=/tmp/rps-wp
+            wp plugin is-active "$plugin" --path=/tmp/rps-wp
+            if [ "$plugin" = seo-by-rank-math ]; then
+              RPS_SEO_PLUGIN=rank-math-unconfigured node tests/rps-ci-seo-plugins.cjs
+              wp option update rank_math_registration_skip 1 --path=/tmp/rps-wp
+            fi
+            wp plugin list --status=active --fields=name,version --path=/tmp/rps-wp
+            wp rewrite flush --path=/tmp/rps-wp
+            RPS_SEO_PLUGIN="$plugin" node tests/rps-ci-seo-plugins.cjs
+            wp plugin deactivate "$plugin" --path=/tmp/rps-wp
+          done
+      - name: Verify a real WordPress subdirectory installation
+        if: success() || failure()
+        run: |
+          wp plugin deactivate wordpress-seo seo-by-rank-math --path=/tmp/rps-wp
+          mkdir -p /tmp/rps-root/sanctuary
+          cp -a /tmp/rps-wp/. /tmp/rps-root/sanctuary/
+          wp search-replace 'http://127.0.0.1:8086' 'http://127.0.0.1:8087/sanctuary' --all-tables --path=/tmp/rps-root/sanctuary
+          wp rewrite flush --path=/tmp/rps-root/sanctuary
+          RPS_WP_PATH=/tmp/rps-root/sanctuary php -S 127.0.0.1:8087 -t /tmp/rps-root tests/rps-ci-router.php > /tmp/rps-subdir-server.log 2>&1 &
+          RPS_BASE=http://127.0.0.1:8087/sanctuary RPS_WP_PATH=/tmp/rps-root/sanctuary node tests/rps-ci-public-profiles.cjs
+      - name: WordPress server diagnostics
+        if: failure()
+        run: tail -n 100 /tmp/rps-wp-server.log || true

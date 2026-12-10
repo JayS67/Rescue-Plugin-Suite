@@ -151,6 +151,7 @@ final class Plugin_Adopted_UI_Shortcode {
     if (class_exists('Plugin_UI_Suite_Plugin')) {
       $settings = Plugin_UI_Suite_Plugin::get_settings();
       $options['show_exit_tip'] = $settings['adopted']['show_exit_tip'] ?? 1;
+      $options['modal_photo_shape'] = $settings['adopted']['modal_photo_shape'] ?? 'rectangle';
     }
     return $options;
   }
@@ -893,7 +894,7 @@ final class Plugin_Adopted_UI_Shortcode {
     </div>
   </div>
 
-  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-plugin-modal" class="hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-plugin-modal-name" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
+  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> data-rps-photo-shape="<?php echo esc_attr($o['modal_photo_shape'] ?? 'rectangle'); ?>" id="asm-plugin-modal" class="hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-plugin-modal-name" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div id="asm-plugin-modal-backdrop" class="absolute inset-0 bg-black/50"></div>
     <div id="asm-plugin-modal-viewport" class="absolute inset-0 overflow-y-auto p-4 sm:p-6" style="min-height:100dvh;display:flex;align-items:center;justify-content:center;">
       <div id="asm-plugin-modal-panel" class="bg-white rounded-2xl shadow-2xl border-2 overflow-hidden flex flex-col" style="border-color:var(--plugin-brand);">
@@ -915,12 +916,13 @@ final class Plugin_Adopted_UI_Shortcode {
               </svg>
               <span id="asm-plugin-modal-share-text" class="hidden sm:inline"><?php echo esc_html($o['share_button_text'] ?? 'Share'); ?></span>
             </button>
+            <span id="asm-plugin-modal-share-status" class="rps-sr-only" role="status" aria-live="polite"></span>
             <button id="asm-plugin-modal-close" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md shrink-0" style="border-color:var(--plugin-brand);" aria-label="Close" type="button">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--plugin-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
           </div>
         </div>
-        <div id="asm-plugin-modal-scroll" class="flex-1 overflow-y-auto bg-white">
+        <div id="asm-plugin-modal-scroll" tabindex="0" role="region" aria-label="Adoption story details" class="flex-1 overflow-y-auto bg-white">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-0 bg-white">
             <div id="asm-plugin-modal-media-col" class="p-4 sm:p-6 bg-white">
               <div class="relative rounded-2xl overflow-hidden border bg-gray-50 w-full aspect-square max-w-[420px] mx-auto md:max-w-none">
@@ -1182,7 +1184,9 @@ final class Plugin_Adopted_UI_Shortcode {
   ]); ?>;
 
   const CFG = {
-    profileBase: <?php echo wp_json_encode(home_url('/cats/')); ?>,
+    profileBase: <?php echo wp_json_encode(Plugin_UI_Suite_SEO::profile_base(true)); ?>,
+    routeAnimalId: <?php echo wp_json_encode(class_exists('Plugin_UI_Suite_SEO') && method_exists('Plugin_UI_Suite_SEO','current_route_id') ? Plugin_UI_Suite_SEO::current_route_id(true) : ''); ?>,
+    listPage: <?php echo wp_json_encode(function_exists('get_permalink') ? (get_permalink() ?: home_url('/happy-tails/')) : home_url('/happy-tails/')); ?>,
     proxyBase: "/wp-json/plugin/v1",
     brandColor: getComputedStyle(ROOT).getPropertyValue("--plugin-brand").trim() || "#ff647e",
     textColor: getComputedStyle(ROOT).getPropertyValue("--plugin-text").trim() || "#334155",
@@ -1278,24 +1282,39 @@ final class Plugin_Adopted_UI_Shortcode {
     const name = safeText(animal?.ANIMALNAME ?? animal?.AnimalName ?? animal?.NAME, "");
     const code = safeText(animal?.CODE ?? animal?.SHELTERCODE ?? animal?.ShelterCode, "");
     const id = getNumericAnimalId(animal);
-    return [slugifyPart(name), slugifyPart(code)].filter(Boolean).join("-") || id;
+    return slugifyPart(code) ? [slugifyPart(name) || "cat", slugifyPart(code)].join("-") : id;
   }
 
   function adoptedModalUrl(animal){
+    if (!animal) return window.location.href;
     const id = getNumericAnimalId(animal);
-    return CFG.enableDeepLinks && id ? CFG.profileBase + encodeURIComponent(id) + "/" : (CFG.adoptedPageUrl || window.location.href);
+    if (!id) return window.location.href;
+    return CFG.profileBase + encodeURIComponent(adoptedShareSlug(animal)) + "/";
   }
+
+  const initialProfileUrl = new URL(window.location.href);
+  const publicProfileBase = new URL(CFG.profileBase, window.location.origin);
+  const initialProfilePath = initialProfileUrl.pathname;
+  const listingUrl = initialProfilePath.startsWith(publicProfileBase.pathname) && initialProfilePath !== publicProfileBase.pathname
+    ? new URL(CFG.listPage || publicProfileBase.href, window.location.origin) : new URL(initialProfileUrl.href);
+  listingUrl.searchParams.delete("rps_cat");
+  listingUrl.searchParams.delete("adopted");
+  
 
   function syncAdoptedModalUrl(animal){
     if (!CFG.enableDeepLinks || !window.history || !window.history.replaceState) return;
-    const url = new URL(window.location.href);
-    if (animal) url.searchParams.set("adopted", getNumericAnimalId(animal));
-    else url.searchParams.delete("adopted");
-    window.history.replaceState({}, "", url.toString());
+    window.history.replaceState({}, "", animal ? adoptedModalUrl(animal) : listingUrl.href);
   }
 
   function requestedAdoptedId(){
     const url = new URL(window.location.href);
+    if (url.pathname.startsWith(publicProfileBase.pathname)) {
+      const slug = url.pathname.slice(publicProfileBase.pathname.length).replace(/\/$/, "");
+      if (slug && !slug.includes("/")) {
+        if (url.pathname === initialProfilePath && CFG.routeAnimalId) return String(CFG.routeAnimalId);
+        try { return decodeURIComponent(slug).toLowerCase(); } catch(e) { return ""; }
+      }
+    }
     return (url.searchParams.get("adopted") || "").trim().toLowerCase();
   }
 
@@ -1417,7 +1436,7 @@ final class Plugin_Adopted_UI_Shortcode {
       : `<div class="w-full h-full flex items-center justify-center text-4xl">🐾</div>`;
 
     return `
-      <a href="${escAttr(CFG.profileBase)}${encodeURIComponent(animalId)}/" class="rps-animal-card asm-card group text-left bg-white w-full" data-animalid="${safeId}"
+      <a href="${escAttr(CFG.profileBase + encodeURIComponent(adoptedShareSlug(a)) + '/')}" class="rps-animal-card asm-card group text-left bg-white w-full" data-animalid="${safeId}"
            style="border-style:solid;border-color:var(--plugin-card-border-color);border-width:var(--plugin-card-border-width);" ${CFG.enableModals ? `aria-label="View adoption story for ${safeNameAttr}" aria-haspopup="dialog" aria-controls="asm-plugin-modal"` : ''}>
         <span class="rps-card-media relative block"><span class="bg-gray-100 aspect-square w-full block" style="line-height:0;overflow:hidden;">${imageBlock}</span></span>
         <span class="rps-card-details block"><span class="rps-card-name plugin-card-name block">${safeName}</span><span class="rps-card-meta plugin-card-meta block">${cardMeta}</span><span class="rps-card-excerpt">${excerpt}</span></span>
@@ -1453,6 +1472,7 @@ final class Plugin_Adopted_UI_Shortcode {
     if (!modal) return;
     modal.classList.add("hidden");
     modal.setAttribute("aria-hidden", "true");
+    window.RescuePluginSuite?.isolateDialog(modal, false);
     syncAdoptedModalUrl(null);
     unlockModalPage();
     if (lastModalTrigger && typeof lastModalTrigger.focus === 'function') lastModalTrigger.focus();
@@ -1551,6 +1571,7 @@ final class Plugin_Adopted_UI_Shortcode {
       shareBtn.classList.toggle("hidden", !CFG.enableDeepLinks);
       shareBtn.setAttribute("aria-label", `Share ${name}`);
       if (shareText) shareText.textContent = CFG.shareButtonText;
+      qs("asm-plugin-modal-share-status").textContent = "";
       shareBtn.onclick = async () => {
         const url = adoptedModalUrl(a);
         try {
@@ -1560,6 +1581,7 @@ final class Plugin_Adopted_UI_Shortcode {
             await navigator.clipboard.writeText(url);
             if (shareText) {
               shareText.textContent = CFG.shareCopiedText;
+              qs("asm-plugin-modal-share-status").textContent = CFG.shareCopiedText;
               window.setTimeout(() => { shareText.textContent = CFG.shareButtonText; }, 1600);
             }
           } else {
@@ -1689,6 +1711,7 @@ final class Plugin_Adopted_UI_Shortcode {
     modal.classList.add("asm-plugin-modal-ready");
     modal.classList.remove("hidden");
     modal.setAttribute("aria-hidden", "false");
+    window.RescuePluginSuite?.isolateDialog(modal, true);
     lockModalPage();
     const closeButton = qs('asm-plugin-modal-close');
     if (closeButton) closeButton.focus();

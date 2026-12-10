@@ -1219,10 +1219,11 @@ final class Plugin_Adoptables_UI_Shortcode {
     <?php $inline_controls = !empty($o['visitor_view_switch']) && !empty($o['enable_filters']) && empty($o['show_top_navigation']); ?>
     <?php if ($inline_controls) : ?><div class="rps-gallery-controls"><?php endif; ?>
     <?php Plugin_UI_Suite_Plugin::render_widget_view_switch('adoptables'); ?>
-    <?php if (!empty($o['show_top_navigation']) || !empty($o['enable_filters'])) : ?>
-    <div class="rps-widget-toolbar flex items-center justify-between gap-3 mb-5">
+    <?php if (!empty($o['show_top_navigation']) || !empty($o['enable_filters']) || !empty($o['enable_general_apply'])) : ?>
+    <div data-rps-toolbar-align="<?php echo esc_attr($o['toolbar_alignment'] ?? 'right'); ?>" data-rps-toolbar-container="<?php echo !empty($o['toolbar_container'] ?? 1) ? 'true' : 'false'; ?>" class="rps-widget-toolbar flex items-center justify-between gap-3 mb-5">
       <?php if (!empty($o['show_top_navigation'])) : ?>
-        <button id="asm-prev"
+        <div class="rps-toolbar-pagination" role="group" aria-label="Animal pages">
+        <button type="button" id="asm-prev"
                 class="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-white shadow-md border-2 transition disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-xl"
                 style="border-color:var(--asm-brand);"
                 aria-label="Previous">
@@ -1236,20 +1237,8 @@ final class Plugin_Adoptables_UI_Shortcode {
             <?php echo esc_html($o['loading_page_label_text']); ?>
           </span>
         </div>
-      <?php else : ?>
-        <div class="flex-1" aria-hidden="true"></div>
-      <?php endif; ?>
 
-      <?php if (!empty($o['enable_general_apply']) && $apply_shortcode_value !== '') : ?>
-        <a class="rps-general-apply inline-flex items-center justify-center px-3 h-10 rounded-xl border-2 text-sm font-semibold" href="<?php echo esc_url(add_query_arg('rps_general_application','1',home_url('/'))); ?>" style="background:var(--asm-brand);border-color:var(--asm-brand);color:#fff;"><?php echo esc_html($o['general_apply_button_text'] ?: 'Apply to adopt'); ?></a>
-      <?php endif; ?>
-      <button id="asm-open-filters" type="button" class="inline-flex items-center gap-2 px-4 h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_filters']) ? ' hidden' : ''; ?>" style="border-color:var(--asm-brand); color:var(--asm-brand);">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
-        <span>Filters</span>
-      </button>
-
-      <?php if (!empty($o['show_top_navigation'])) : ?>
-        <button id="asm-next"
+        <button type="button" id="asm-next"
                 class="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-white shadow-md border-2 transition disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-xl"
                 style="border-color:var(--asm-brand);"
                 aria-label="Next">
@@ -1257,7 +1246,19 @@ final class Plugin_Adoptables_UI_Shortcode {
             <path d="M9 6l6 6-6 6"/>
           </svg>
         </button>
+
+        </div>
       <?php endif; ?>
+
+      <?php if (!empty($o['enable_general_apply']) && $apply_shortcode_value !== '') : ?>
+        <a class="rps-general-apply inline-flex items-center justify-center px-3 h-10 rounded-xl border-2 text-sm font-semibold" href="<?php echo esc_url(Plugin_UI_Suite_SEO::general_application_url()); ?>" style="background:var(--asm-brand);border-color:var(--asm-brand);color:<?php echo esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])); ?>;"><?php echo esc_html($o['general_apply_button_text'] ?: 'Apply to adopt'); ?></a>
+      <?php endif; ?>
+      <button id="asm-open-filters" type="button" class="inline-flex items-center gap-2 px-4 h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_filters']) ? ' hidden' : ''; ?>" style="border-color:var(--asm-brand); color:var(--asm-brand);">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
+        <span>Filters</span>
+      </button>
+
+
     </div>
     <?php endif; ?>
     <?php if ($inline_controls) : ?></div><?php endif; ?>
@@ -1274,7 +1275,7 @@ final class Plugin_Adoptables_UI_Shortcode {
               <span aria-hidden="true">×</span>
             </button>
           </div>
-          <div id="asm-filters-scroll" class="flex-1 overflow-y-auto bg-white">
+          <div id="asm-filters-scroll" tabindex="0" role="region" aria-label="Animal filters" class="flex-1 overflow-y-auto bg-white">
             <div class="p-4 sm:p-6 bg-white">
               <div class="bg-white/90 backdrop-blur-sm rounded-2xl border shadow-sm p-3 sm:p-4" style="border-color:var(--asm-brand);">
                 <div class="rps-filter-grid grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
@@ -1338,7 +1339,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     </div>
   </div>
 
-  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-modal" class="fixed inset-0 z-[2147483647] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-modal-name" aria-describedby="asm-field-desc" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
+  <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> data-rps-photo-shape="<?php echo esc_attr($o['modal_photo_shape'] ?? 'rectangle'); ?>" id="asm-modal" class="fixed inset-0 z-[2147483647] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-modal-name" aria-describedby="asm-field-desc" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div id="asm-modal-backdrop" class="absolute inset-0 bg-black/50"></div>
 
     <div id="asm-modal-viewport" class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"
@@ -1370,14 +1371,14 @@ final class Plugin_Adoptables_UI_Shortcode {
                     class="inline-flex items-center gap-2 px-3 h-10 rounded-xl border-2 hover:shadow-md text-sm font-semibold hidden"
                     style="background:#ffffff;color:var(--asm-brand);border-color:var(--asm-brand);"
                     type="button">Back</button>
-            <button id="asm-modal-favourite" data-action-role="favourite"
+            <button id="asm-modal-favourite" aria-labelledby="asm-modal-favourite-text" data-action-role="favourite"
                     class="inline-flex items-center justify-center gap-2 w-9 sm:w-auto px-0 sm:px-3 h-9 sm:h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_favourites']) ? ' hidden' : ''; ?>"
                     style="border-color:var(--asm-brand); color:var(--asm-brand);"
                     type="button">
               <span id="asm-modal-favourite-icon" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.1 20.3l-.1.1-.1-.1C7.1 16 4 13.2 4 9.8 4 7.5 5.8 6 8 6c1.3 0 2.5.6 3.3 1.6C12.2 6.6 13.4 6 14.7 6 16.9 6 18.7 7.5 18.7 9.8c0 3.4-3.1 6.2-6.6 10.5z"/></svg></span>
               <span id="asm-modal-favourite-text" class="hidden sm:inline">Add to favourites</span>
             </button>
-            <button id="asm-modal-share" data-action-role="share"
+            <button id="asm-modal-share" aria-labelledby="asm-modal-share-text" data-action-role="share"
                     class="inline-flex items-center justify-center gap-2 w-9 sm:w-auto px-0 sm:px-3 h-9 sm:h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_deep_links']) ? ' hidden' : ''; ?>"
                     style="border-color:var(--asm-brand); color:var(--asm-brand);"
                     type="button">
@@ -1388,6 +1389,7 @@ final class Plugin_Adoptables_UI_Shortcode {
               </svg>
               <span id="asm-modal-share-text" class="hidden sm:inline"><?php echo esc_html($o['share_button_text'] ?? 'Share'); ?></span>
             </button>
+            <span id="asm-modal-share-status" class="rps-sr-only" role="status" aria-live="polite"></span>
             <button id="asm-modal-close" data-action-role="close"
                     class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md shrink-0"
                     style="border-color:var(--asm-brand);"
@@ -1399,7 +1401,7 @@ final class Plugin_Adoptables_UI_Shortcode {
           </div>
         </div>
 
-        <div id="asm-modal-scroll" class="flex-1 overflow-y-auto bg-white">
+        <div id="asm-modal-scroll" tabindex="0" role="region" aria-label="Animal profile details" class="flex-1 overflow-y-auto bg-white">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-0 bg-white">
 
             <div id="asm-modal-media-col" class="asm-modal-col p-4 sm:p-6 bg-white">
@@ -1429,8 +1431,8 @@ final class Plugin_Adoptables_UI_Shortcode {
                   <span id="asm-badge-time"
                         class="px-3 py-1 rounded-full font-bold bg-gray-100 text-sm lg:text-base"
                         style="color:#334155;">—</span>
-                  <span id="asm-badge-bonded" data-rps-default-badge="<?php echo strtolower((string)$o['bonded_label_bg_color']) === '#ec4899' && strtolower((string)$o['bonded_label_text_color']) === '#ffffff' ? 'true' : 'false'; ?>" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['bonded_label_bg_color'] ?? '#ec4899'); ?>;color:<?php echo esc_attr($o['bonded_label_text_color'] ?? '#ffffff'); ?>;"><?php echo esc_html($o['bonded_label_text'] ?? 'Bonded Pair'); ?></span>
-                  <span id="asm-badge-indoor" data-rps-default-badge="<?php echo strtolower((string)$o['indoor_only_label_bg_color']) === '#0f766e' && strtolower((string)$o['indoor_only_label_text_color']) === '#ffffff' ? 'true' : 'false'; ?>" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['indoor_only_label_bg_color'] ?? '#0f766e'); ?>;color:<?php echo esc_attr($o['indoor_only_label_text_color'] ?? '#ffffff'); ?>;"><?php echo esc_html($o['indoor_only_label_text'] ?? 'Indoor Only'); ?></span>
+                  <span id="asm-badge-bonded" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['bonded_label_bg_color'] ?? '#ffbd59'); ?>;color:<?php echo esc_attr($o['bonded_label_text_color'] ?? '#000000'); ?>;"><?php echo esc_html($o['bonded_label_text'] ?? 'Bonded Pair'); ?></span>
+                  <span id="asm-badge-indoor" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['indoor_only_label_bg_color'] ?? '#eadcf1'); ?>;color:<?php echo esc_attr($o['indoor_only_label_text_color'] ?? '#401268'); ?>;"><?php echo esc_html($o['indoor_only_label_text'] ?? 'Indoor Only'); ?></span>
                 </div>
 
                 <div id="asm-modal-info-cards" class="grid grid-cols-2 gap-3" data-layout-role="info_cards">
@@ -1548,12 +1550,12 @@ final class Plugin_Adoptables_UI_Shortcode {
 
   <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-favourites-modal" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-favourites-modal-title" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div class="absolute inset-0 bg-black/50" id="asm-favourites-backdrop"></div>
-    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-3xl max-h-[80vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-favourites-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['favourites_modal_title'] ?? 'Saved favourites'); ?></h3><button id="asm-close-favourites-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-favourites-modal-body" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(80vh - 72px);"></div></div></div>
+    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-3xl max-h-[80vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-favourites-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['favourites_modal_title'] ?? 'Saved favourites'); ?></h3><button id="asm-close-favourites-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-favourites-modal-body" tabindex="0" role="region" aria-label="Saved animals" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(80vh - 72px);"></div></div></div>
   </div>
 
   <div <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="asm-compare-modal" class="fixed inset-0 z-[2147483646] hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="asm-compare-modal-title" tabindex="-1" style="<?php echo esc_attr($vars_css); ?>">
     <div class="absolute inset-0 bg-black/50" id="asm-compare-backdrop"></div>
-    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-5xl max-h-[84vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-compare-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['compare_modal_title'] ?? 'Compare favourites'); ?></h3><button id="asm-close-compare-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-compare-modal-body" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(84vh - 72px);"></div></div></div>
+    <div class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-6"><div class="rps-dialog-panel bg-white rounded-2xl shadow-2xl border-2 w-full max-w-5xl max-h-[84vh] overflow-hidden" style="border-color:var(--asm-brand);"><div class="rps-dialog-header flex items-center justify-between px-4 sm:px-6 py-4 border-b"><h3 id="asm-compare-modal-title" class="text-lg sm:text-xl font-extrabold" style="color:#334155;"><?php echo esc_html($o['compare_modal_title'] ?? 'Compare favourites'); ?></h3><button id="asm-close-compare-modal" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white hover:shadow-md" style="border-color:var(--asm-brand);" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="var(--asm-brand)" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="asm-compare-modal-body" tabindex="0" role="region" aria-label="Animal comparison" class="p-4 sm:p-6 overflow-y-auto" style="max-height:calc(84vh - 72px);"></div></div></div>
   </div>
 
 </div>
@@ -1623,7 +1625,9 @@ final class Plugin_Adoptables_UI_Shortcode {
     favouritesLabel: <?php echo wp_json_encode((string)($o['favourites_label_text'] ?? 'Favourites')); ?>,
     favouriteButtonPosition: <?php echo wp_json_encode((string)($o['favourite_button_position'] ?? 'top_left')); ?>,
     enableCompareTool: <?php echo !empty($o['enable_compare_tool']) ? 'true' : 'false'; ?>,
-    profileBase: <?php echo wp_json_encode(home_url('/cats/')); ?>,
+    profileBase: <?php echo wp_json_encode(Plugin_UI_Suite_SEO::profile_base(false)); ?>,
+    routeAnimalId: <?php echo wp_json_encode(class_exists('Plugin_UI_Suite_SEO') && method_exists('Plugin_UI_Suite_SEO','current_route_id') ? Plugin_UI_Suite_SEO::current_route_id(false) : ''); ?>,
+    listPage: <?php echo wp_json_encode(function_exists('get_permalink') ? (get_permalink() ?: home_url('/adopt/')) : home_url('/adopt/')); ?>,
     enableModals: <?php echo (array_key_exists('enable_modals', $o) ? !empty($o['enable_modals']) : !empty($o['enable_adoptables_modals'])) ? 'true' : 'false'; ?>,
     compareButtonText: <?php echo wp_json_encode((string)($o['compare_button_text'] ?? 'Compare favourites')); ?>,
     displayStyle: <?php echo wp_json_encode((string)($o['display_style'] ?? 'classic')); ?>,
@@ -1653,7 +1657,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       body.set("event", name);
       if (context) body.set("context", JSON.stringify(context));
       body.set("nonce", <?php echo wp_json_encode(wp_create_nonce('plugin_suite_track')); ?>);
-      fetch(<?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>, { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"}, body: body.toString() });
+      fetch(<?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>, { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"}, body: body.toString(), keepalive: true }).catch(() => {});
     } catch (e) {}
   }
 
@@ -1750,26 +1754,39 @@ final class Plugin_Adoptables_UI_Shortcode {
     const id = String(getCatId(animal)).replace(/\D+/g, "");
     const left = slugifyPart(name);
     const right = slugifyPart(code);
-    return [left, right].filter(Boolean).join("-") || id;
+    return right ? [left || "cat", right].join("-") : id;
   }
 
   function modalUrl(animal){
-    if (!ASM_WIDGET.enableDeepLinks || !animal) return window.location.href;
-    const id = String(getCatId(animal)).replace(/\D+/g, "");
-    return id ? ASM_WIDGET.profileBase + encodeURIComponent(id) + "/" : window.location.href;
+    if (!animal) return window.location.href;
+    const id = getCatId(animal);
+    if (!id) return window.location.href;
+    return ASM_WIDGET.profileBase + encodeURIComponent(catShareSlug(animal)) + "/";
   }
+
+  const initialProfileUrl = new URL(window.location.href);
+  const publicProfileBase = new URL(ASM_WIDGET.profileBase, window.location.origin);
+  const initialProfilePath = initialProfileUrl.pathname;
+  const listingUrl = initialProfilePath.startsWith(publicProfileBase.pathname) && initialProfilePath !== publicProfileBase.pathname
+    ? new URL(ASM_WIDGET.listPage || publicProfileBase.href, window.location.origin) : new URL(initialProfileUrl.href);
+  listingUrl.searchParams.delete("rps_cat");
+  listingUrl.searchParams.delete("adopted");
+  listingUrl.searchParams.delete("cat");
 
   function syncModalUrl(animal){
     if (!ASM_WIDGET.enableDeepLinks || !window.history || !window.history.replaceState) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete("cat");
-    if (animal) url.searchParams.set("rps_cat", String(getCatId(animal)));
-    else url.searchParams.delete("rps_cat");
-    window.history.replaceState({}, "", url.toString());
+    window.history.replaceState({}, "", animal ? modalUrl(animal) : listingUrl.href);
   }
 
   function requestedCatId(){
     const url = new URL(window.location.href);
+    if (url.pathname.startsWith(publicProfileBase.pathname)) {
+      const slug = url.pathname.slice(publicProfileBase.pathname.length).replace(/\/$/, "");
+      if (slug && !slug.includes("/")) {
+        if (url.pathname === initialProfilePath && ASM_WIDGET.routeAnimalId) return String(ASM_WIDGET.routeAnimalId);
+        try { return decodeURIComponent(slug).toLowerCase(); } catch(e) { return ""; }
+      }
+    }
     return (url.searchParams.get("rps_cat") || url.searchParams.get("cat") || "").trim().toLowerCase();
   }
 
@@ -2065,7 +2082,7 @@ final class Plugin_Adoptables_UI_Shortcode {
   function anyDialogOpen(){ return dialogIds.some(id => isOpenDialog(qs(id))); }
   function focusableEls(container){
     if (!container) return [];
-    const selector = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const selector = 'iframe,a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
     return Array.from(container.querySelectorAll(selector)).filter(el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length));
   }
   function topDialog(){
@@ -2074,15 +2091,18 @@ final class Plugin_Adoptables_UI_Shortcode {
     }
     return dialogIds.map(id => qs(id)).filter(isOpenDialog).pop() || null;
   }
-  function openDialog(dialog, initialFocus){
+  function openDialog(dialog, initialFocus, openingControl){
     if (!dialog) return;
     const exists = dialogStack.find(entry => entry.el === dialog);
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = openingControl || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const hiddenOwner = active ? active.closest('[aria-hidden="true"]') : null;
     const trigger = active && !dialog.contains(active) && !hiddenOwner ? active : null;
-    if (!exists) dialogStack.push({ el: dialog, trigger });
+    const triggerSelector = trigger?.id ? '#' + CSS.escape(trigger.id) :
+      (trigger?.matches('.asm-card-open[data-animalid]') ? '.asm-card-open[data-animalid="' + CSS.escape(trigger.dataset.animalid) + '"]' : null);
+    if (!exists) dialogStack.push({ el: dialog, trigger, triggerSelector });
     dialog.classList.remove('hidden');
     dialog.setAttribute('aria-hidden','false');
+    window.RescuePluginSuite?.isolateDialog(dialog, true);
     if (window.RescuePluginSuite) window.RescuePluginSuite.lockScroll('adoptables');
     window.setTimeout(() => {
       const target = initialFocus || focusableEls(dialog)[0] || dialog;
@@ -2093,11 +2113,17 @@ final class Plugin_Adoptables_UI_Shortcode {
     if (!dialog) return;
     dialog.classList.add('hidden');
     dialog.setAttribute('aria-hidden','true');
+    window.RescuePluginSuite?.isolateDialog(dialog, false);
     const idx = dialogStack.findIndex(entry => entry.el === dialog);
     const entry = idx >= 0 ? dialogStack.splice(idx, 1)[0] : null;
     if (!anyDialogOpen() && window.RescuePluginSuite) window.RescuePluginSuite.unlockScroll('adoptables');
-    if (restoreFocus && entry && entry.trigger && document.contains(entry.trigger) && typeof entry.trigger.focus === 'function') {
-      window.setTimeout(() => entry.trigger.focus({ preventScroll: true }), 0);
+    if (restoreFocus && entry) {
+      window.setTimeout(() => {
+        // Responsive repagination can replace the original card while open.
+        const target = entry.trigger?.isConnected ? entry.trigger :
+          (entry.triggerSelector ? document.querySelector(entry.triggerSelector) : null);
+        target?.focus({ preventScroll: true });
+      }, 0);
     }
   }
   function closeTopDialog(){
@@ -2214,7 +2240,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     // A stale legacy layout can contain only obsolete keys. Never turn that
     // configuration into an empty clickable shell; use the supported design.
     const cardParts = (order.length ? order : defaultOrder).map(key => bits[key] ?? '').join('');
-    return `<div class="rps-animal-card asm-ad-card ${displayClass} group text-left bg-white shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] focus-within:ring-4 focus-within:ring-pink-200" style="position:relative;border-style:solid;border-color:var(--asm-card-border-color);border-width:var(--asm-card-border-width);" data-animalid="${safeId}" data-animal-name="${safeNameAttr}">${cardParts}<a href="${escAttr(ASM_WIDGET.profileBase || '/cats/')}${encodeURIComponent(id)}/" class="asm-card-open absolute inset-0" data-animalid="${safeId}" aria-label="Open ${safeNameAttr}" ${ASM_WIDGET.enableModals ? 'aria-haspopup="dialog" aria-controls="asm-modal"' : ''} style="background:transparent;border:0;padding:0;margin:0;cursor:pointer;z-index:1;"></a></div>`;
+    return `<div class="rps-animal-card asm-ad-card ${displayClass} group text-left bg-white shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] focus-within:ring-4 focus-within:ring-pink-200" style="position:relative;border-style:solid;border-color:var(--asm-card-border-color);border-width:var(--asm-card-border-width);" data-animalid="${safeId}" data-animal-name="${safeNameAttr}">${cardParts}<a href="${escAttr((ASM_WIDGET.profileBase || '/adopt/') + encodeURIComponent(catShareSlug(a)) + '/')}" class="asm-card-open absolute inset-0" data-animalid="${safeId}" aria-label="Open ${safeNameAttr}" ${ASM_WIDGET.enableModals ? 'aria-haspopup="dialog" aria-controls="asm-modal"' : ''} style="background:transparent;border:0;padding:0;margin:0;cursor:pointer;z-index:1;"></a></div>`;
   }
 
 
@@ -2330,7 +2356,7 @@ final class Plugin_Adoptables_UI_Shortcode {
           if (!ASM_WIDGET.enableModals || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           const id = openBtn.getAttribute("data-animalid");
           const a = sourceCats.find(x => String(getCatId(x)) === String(id));
-          if(a && ASM_WIDGET.enableModals) { event.preventDefault(); openModal(a); }
+          if(a && ASM_WIDGET.enableModals) { event.preventDefault(); openModal(a, openBtn); }
         });
       }
     });
@@ -2428,15 +2454,10 @@ final class Plugin_Adoptables_UI_Shortcode {
   }
 
   function updateSeoForAnimals(list){
-    if (!ROOT || !Array.isArray(list) || !list.length) return;
-    let script = ROOT.querySelector('script[type="application/ld+json"]');
-    if (!script) { script = document.createElement('script'); script.type = 'application/ld+json'; ROOT.appendChild(script); }
-    const imageBase = ASM_WIDGET.imageProxyBase;
-    const data = {"@context":"https://schema.org","@type":"ItemList","itemListElement": list.slice(0,12).map((a, idx) => ({"@type":"ListItem","position": idx + 1, "item": {"@type":"AnimalShelter","name": safeText(a.ANIMALNAME ?? a.AnimalName), "description": safeText(a.ANIMALCOMMENTS ?? a.DESCRIPTION ?? a.ANIMALDESCRIPTION), "image": `${imageBase}?animalid=${encodeURIComponent(String(getCatId(a)))}&seq=1`}}))};
-    script.textContent = JSON.stringify(data);
+    // The server owns ItemList metadata; filtering must not add competing schema.
   }
 
-  function openModal(a){
+  function openModal(a, openingControl){
     activeModalAnimal = a || null;
     ensureModalInBody();
 
@@ -2710,10 +2731,21 @@ final class Plugin_Adoptables_UI_Shortcode {
       let resizeObserver = null, mutationObserver = null, observedDoc = null;
       let pendingResize = 0, formWaitTimer = null, submitted = false, confirmed = false;
       const onSubmit = () => { submitted = true; };
+      const onFrameKey = event => {
+        if (event.key === 'Escape') { event.preventDefault(); closeModal(); return; }
+        if (event.key !== 'Tab' || !observedDoc) return;
+        const nodes = Array.from(observedDoc.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el => el.getClientRects().length);
+        if (!nodes.length || (event.shiftKey ? observedDoc.activeElement === nodes[0] : observedDoc.activeElement === nodes[nodes.length - 1])) {
+          const outer = focusableEls(modal), index = outer.indexOf(frame);
+          const target = event.shiftKey ? outer[index - 1] || outer[outer.length - 1] : outer[index + 1] || outer[0];
+          event.preventDefault();
+          (target || modal).focus({preventScroll:true});
+        }
+      };
       function disconnectFrameDocument() {
         if (resizeObserver) resizeObserver.disconnect();
         if (mutationObserver) mutationObserver.disconnect();
-        if (observedDoc) observedDoc.removeEventListener('submit', onSubmit, true);
+        if (observedDoc) { observedDoc.removeEventListener('submit', onSubmit, true); observedDoc.removeEventListener('keydown', onFrameKey); }
         resizeObserver = mutationObserver = observedDoc = null;
       }
       function measureFrame() {
@@ -2758,6 +2790,7 @@ final class Plugin_Adoptables_UI_Shortcode {
             observedDoc = doc;
             submitted = confirmed = false;
             doc.addEventListener('submit', onSubmit, true);
+            doc.addEventListener('keydown', onFrameKey);
             if (typeof ResizeObserver !== 'undefined') {
               resizeObserver = new ResizeObserver(scheduleMeasure);
               resizeObserver.observe(target);
@@ -2866,6 +2899,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const shareText = qs("asm-modal-share-text");
     if (shareBtn && shareText) {
       shareText.textContent = ASM_WIDGET.shareButtonText;
+      qs("asm-modal-share-status").textContent = "";
       shareBtn.onclick = async () => {
         const url = modalUrl(a);
         try {
@@ -2882,6 +2916,8 @@ final class Plugin_Adoptables_UI_Shortcode {
             input.remove();
           }
           shareText.textContent = ASM_WIDGET.shareCopiedText;
+          qs("asm-modal-share-status").textContent = ASM_WIDGET.shareCopiedText;
+          shareBtn.focus({preventScroll:true});
           window.setTimeout(() => { shareText.textContent = ASM_WIDGET.shareButtonText; }, 1800);
         } catch (err) {}
       };
@@ -2909,7 +2945,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     }
 
 	    modal.classList.add("asm-modal-ready");
-	    openDialog(modal, qs("asm-modal-close"));
+	    openDialog(modal, qs("asm-modal-close"), openingControl);
   }
 
   function closeModal(){
