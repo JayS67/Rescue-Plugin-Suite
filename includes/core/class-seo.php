@@ -542,7 +542,11 @@ final class Plugin_UI_Suite_SEO {
     $desc = self::preview_description($profile);
     $url = self::preview_url($profile);
     $image = self::image_url($a);
-    $seo_plugin_active = defined('WPSEO_VERSION') || defined('RANK_MATH_VERSION');
+    // Rank Math can be active while its fresh-install registration gate disables
+    // all frontend output. Keep our metadata until its frontend is enabled.
+    $rank_math_active = defined('RANK_MATH_VERSION') &&
+      !(class_exists('\\RankMath\\Helper') && \RankMath\Helper::is_invalid_registration());
+    $seo_plugin_active = defined('WPSEO_VERSION') || $rank_math_active;
     // Core must not output the listing canonical even with an SEO plugin active.
     remove_action('wp_head', 'rel_canonical');
     if (!$seo_plugin_active) {

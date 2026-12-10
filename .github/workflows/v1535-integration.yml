@@ -69,6 +69,10 @@ jobs:
           for plugin in wordpress-seo seo-by-rank-math; do
             wp plugin install "$plugin" --activate --skip-plugins --skip-themes --path=/tmp/rps-wp
             wp plugin is-active "$plugin" --path=/tmp/rps-wp
+            if [ "$plugin" = seo-by-rank-math ]; then
+              RPS_SEO_PLUGIN=rank-math-unconfigured node tests/rps-ci-seo-plugins.cjs
+              wp option update rank_math_registration_skip 1 --path=/tmp/rps-wp
+            fi
             wp plugin list --status=active --fields=name,version --path=/tmp/rps-wp
             wp rewrite flush --path=/tmp/rps-wp
             RPS_SEO_PLUGIN="$plugin" node tests/rps-ci-seo-plugins.cjs
