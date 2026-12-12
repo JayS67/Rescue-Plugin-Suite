@@ -853,6 +853,8 @@ final class Plugin_Adoptables_UI_Shortcode {
       "--asm-divider-thickness: " . (int)$o['modal_divider_thickness'] . "px",
       "--asm-divider-radius: " . (int)$o['modal_divider_radius'] . "px",
     ];
+    $label_size = Plugin_UI_Suite_Plugin::gallery_card_label_size($o['card_label_size'] ?? '');
+    if ($label_size !== '') $vars[] = '--rps-card-label-size: ' . $label_size . 'px';
     $vars_css = implode('; ', $vars) . ';';
 
     $paw_count = max(0, min(80, (int)$o['paw_count']));
@@ -2617,7 +2619,7 @@ final class Plugin_Adoptables_UI_Shortcode {
 		      if (!thumbs) return;
 	      thumbs.innerHTML = urls.map((u, idx) => `
 	        <button type="button"
-	          class="shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 bg-gray-50 hover:shadow"
+	          class="rps-modal-photo-thumb shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 bg-gray-50 hover:shadow"
 	          style="border-color:${ASM_WIDGET.brandColor};"
 	          data-idx="${idx}"
 	          aria-label="Show ${escAttr(name)} photo ${idx+1}">

@@ -50,3 +50,77 @@
 [data-rps-ui].plugin-stats-ui-wrap.rps-widget[data-rps-layout=band] .counter-card { background: #fff; box-shadow: inset -1px -1px 0 #dce2eb !important; }
 [data-rps-ui].plugin-stats-ui-wrap.rps-widget[data-rps-layout=band] .counter-card::after { display: none; }
 [data-rps-ui].plugin-stats-ui-wrap.rps-widget[data-rps-layout=band] .counter-card .icon-float { display: flex; }
+
+/* Simplified presets: the same live figures in a flat, typographic layout. */
+.plugin-stats-ui-wrap.rps-widget:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) .rps-widget-backdrop {
+  border-radius: 0 !important;
+}
+.plugin-stats-ui-wrap.rps-widget:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) .rps-widget-shell {
+  max-width: none;
+}
+.plugin-stats-ui-wrap.rps-widget:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) .counter-card {
+  position: relative;
+  background: transparent;
+  box-shadow: none !important;
+  transform: none !important;
+  animation: none !important;
+}
+.plugin-stats-ui-wrap.rps-widget:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) .counter-card::before {
+  content: "";
+  position: absolute;
+  background: var(--rps-impact-line, var(--asm-brand));
+  pointer-events: none;
+}
+.plugin-stats-ui-wrap.rps-widget[data-rps-layout=simplified_1] .counter-card::before {
+  inset: 0 0 auto;
+  height: 3px;
+}
+.plugin-stats-ui-wrap.rps-widget[data-rps-layout=simplified_2] .counter-card::before {
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+}
+.plugin-stats-ui-wrap.rps-widget:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) .rps-impact-card > .flex {
+  align-items: flex-start;
+  text-align: start;
+}
+.plugin-stats-ui-wrap.rps-widget:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) :is(.plugin-heading, .stat-number:not([data-rps-unavailable=true])) {
+  font-family: var(--rps-impact-display-font, Georgia, serif);
+}
+.plugin-stats-ui-wrap.rps-widget:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) .stat-number[data-rps-unavailable=true] {
+  color: var(--rps-impact-support) !important;
+}
+@media (forced-colors: active) {
+  .plugin-stats-ui-wrap.rps-widget:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) .counter-card::before {
+    background: CanvasText;
+  }
+}
+
+/* The simplified styles use a plain headline, even in the suite's editorial theme. */
+.plugin-stats-ui-wrap.rps-widget[data-rps-ui]:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.plugin-stats-ui-wrap.rps-widget[data-rps-ui]:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) .rps-widget-heading {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+.plugin-stats-ui-wrap.rps-widget[data-rps-ui]:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) :is(.rps-widget-heading .rps-widget-title,.stat-number:not([data-rps-unavailable=true])) {
+  color: var(--rps-impact-display-colour, var(--asm-brand)) !important;
+}
+.plugin-stats-ui-wrap.rps-widget[data-rps-ui]:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) :is(.stat-heading, .rps-widget-subtitle, [role=status]:not([data-rps-error=true])) {
+  color: var(--rps-impact-label) !important;
+}
+.plugin-stats-ui-wrap.rps-widget[data-rps-ui]:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) [role=status][data-rps-error=true] {
+  color: #b91c1c !important;
+}
+.plugin-stats-ui-wrap.rps-widget[data-rps-ui]:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) h2.rps-widget-title::after {
+  display: none;
+}
+
+.plugin-stats-ui-wrap.rps-widget[data-rps-ui]:is([data-rps-layout=simplified_1], [data-rps-layout=simplified_2]) .rps-widget-heading select {
+  width: 8rem;
+  min-height: 44px;
+}

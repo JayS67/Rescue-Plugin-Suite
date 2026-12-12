@@ -26,7 +26,7 @@
   color: var(--rps-brand);
   letter-spacing: .1em;
 }
-[data-rps-theme=editorial]:not([data-rps-transparent=true]) {
+[data-rps-theme=editorial]:not([data-rps-transparent=true],[data-rps-layout=simplified_1],[data-rps-layout=simplified_2]) {
   /* An organic curved edge rather than a generic heavy card or extra banner. */
   border-top-left-radius: 28px 14px;
   border-top-right-radius: 14px 28px;
@@ -160,7 +160,7 @@
 [data-rps-theme=editorial][data-rps-show-titles=false] h2.rps-widget-title::after { display: none; }
 
 /* Override old generic experience styling only for the selected editorial preset. */
-[data-rps-ui][data-rps-theme=editorial]:not([data-rps-transparent=true]):is(.rps-widget,.plugin-payments-widget,.ssshop) {
+[data-rps-ui][data-rps-theme=editorial]:not([data-rps-transparent=true],[data-rps-layout=simplified_1],[data-rps-layout=simplified_2]):is(.rps-widget,.plugin-payments-widget,.ssshop) {
   border-block-end: 4px solid var(--rps-secondary) !important;
 }
 [data-rps-theme=editorial].asm-featured-animal-widget .rps-featured-content a.rps-featured-link { border-radius: 999px !important; }
@@ -222,9 +222,9 @@
 [data-rps-ui][data-rps-theme=editorial] .rps-animal-card .rps-card-name { font-family: var(--rps-heading-font) !important; color: var(--rps-brand); }
 [data-rps-ui][data-rps-theme=editorial] .rps-impact-card .stat-heading { color: var(--rps-brand) !important; }
 [data-rps-ui][data-rps-theme=editorial] .rps-impact-card .icon-float {
-  background: color-mix(in srgb, var(--rps-decoration) 30%, white) !important;
+  background: var(--rps-impact-icon-bg, color-mix(in srgb, var(--rps-decoration) 30%, white)) !important;
 }
-[data-rps-ui][data-rps-theme=editorial] .rps-impact-card .icon-float svg { color: var(--rps-brand) !important; }
+[data-rps-ui][data-rps-theme=editorial] .rps-impact-card .icon-float svg { color: var(--rps-impact-icon, var(--rps-brand)) !important; }
 
 /* Screen-fit animal grids: size the photography and compact card chrome, not
    the number of animals, first. Leave longer text and optional card sections
@@ -852,3 +852,20 @@
 }
 .rps-widget[data-rps-hide-header=true] .rps-widget-heading::before,
 .rps-widget[data-rps-hide-header=true] .rps-widget-heading::after { display: none !important; }
+
+/* Only opt in when the administrator overrides the responsive label sizes. */
+:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-custom-card-label-size=true] :is(.rps-card-breed,.rps-card-link,.rps-card-status,.rps-card-status-text) {
+  font-size: var(--rps-card-label-size) !important;
+}
+:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-custom-card-label-size=true] .rps-card-link {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Photo selectors are buttons for keyboard and assistive-technology support,
+   but their visual treatment belongs to the gallery, not the button preset. */
+:is(#asm-modal,#asm-plugin-modal) button.rps-modal-photo-thumb {
+  padding: 0;
+  border-radius: 12px;
+}

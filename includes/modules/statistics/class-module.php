@@ -763,6 +763,14 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
   $stats = $settings['stats'];
   $global = $settings['global'];
   $layout_preset = $stats['layout_preset'] ?? 'tiles';
+  $simplified = in_array($layout_preset, ['simplified_1','simplified_2'], true);
+  $plain_text = sanitize_hex_color($stats['simplified_text_color'] ?? '') ?: null;
+  $simplified_background = sanitize_hex_color($stats['simplified_background_color'] ?? '') ?: null;
+  $widget_background = $simplified && $simplified_background ? $simplified_background : $opts['background_color'];
+  $display_color = sanitize_hex_color($stats['simplified_display_color'] ?? '') ?: $opts['brand_color'];
+  $line_color = sanitize_hex_color($stats['simplified_line_color'] ?? '') ?: $opts['brand_color'];
+  $icon_color = sanitize_hex_color($stats['icon_color'] ?? '');
+  $icon_background = sanitize_hex_color($stats['icon_background_color'] ?? '');
 
   $visibility = static function ($part) use ($attributes, $stats) {
     $value = ((array)$attributes)['show_' . $part] ?? null;
@@ -805,7 +813,7 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
   $catalog = plugin_stats_ui_icon_catalog();
 
   // Paw controls
-  $paw_count = $background === false ? 0 : max(0, min(80, (int)($opts['paw_count'] ?? 0)));
+  $paw_count = $simplified || $background === false ? 0 : max(0, min(80, (int)($opts['paw_count'] ?? 0)));
 
   // We'll control columns via CSS vars (settings) + JS for centering/spans.
   $cardsWrapClass = 'plugin-cards-grid';
@@ -862,14 +870,21 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
     // NEW: paw + brand var used by the SVG fill
     "--plugin-paw-opacity: " . esc_attr((string)($opts['paw_opacity'] ?? 0.08)),
     "--asm-brand: " . esc_attr($opts['brand_color']),
+    "--rps-impact-line: " . $line_color,
+    "--rps-impact-display-colour: " . $display_color,
+    "--rps-impact-label: " . ($simplified && $plain_text ? $plain_text : '#334155'),
+    "--rps-impact-support: " . ($simplified && $plain_text ? $plain_text : '#475569'),
+    "--rps-impact-display-font: " . (empty($opts['font_family']) ? 'var(--rps-heading-font, Georgia, serif)' : 'inherit'),
       "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($opts['brand_color'])),
   ];
+  if ($icon_color) $vars[] = '--rps-impact-icon: ' . $icon_color;
+  if ($icon_background) $vars[] = '--rps-impact-icon-bg: ' . $icon_background;
   $vars_css = implode('; ', $vars) . ';';
 
   ob_start();
   ?>
   <section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(true, $overrides); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('stats'); ?> class="plugin-stats-ui-wrap rps-widget" <?php if ($render_heading) : ?>aria-labelledby="<?php echo esc_attr($instance); ?>_main_title"<?php else : ?>aria-label="<?php echo esc_attr($opts['title_text'] ?: 'Rescue impact statistics'); ?>"<?php endif; ?> aria-describedby="<?php echo esc_attr($instance); ?>_description" id="<?php echo esc_attr($instance); ?>" style="<?php echo esc_attr($font_css . ' ' . $vars_css); ?>">
-    <p class="rps-sr-only" id="<?php echo esc_attr($instance); ?>_description">Rescue impact statistics showing animal welfare outcomes for the selected year. Choose a year to update the totals. Each card gives a total or explains when an annual total is unavailable, and describes the outcome it measures.</p>
+    <p class="rps-sr-only" id="<?php echo esc_attr($instance); ?>_description">Rescue impact statistics showing animal welfare outcomes for the selected year. Choose a year to update the totals. Each statistic gives a total or explains when that total is unavailable.</p>
     <style>
       /* Scoped only */
       #<?php echo esc_attr($instance); ?> { margin:0 !important; padding:0 !important; }
@@ -929,11 +944,12 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
 
       /* Settings-driven overrides */
       #<?php echo esc_attr($instance); ?> .counter-card {
-        border-radius: <?php echo $layout_preset === 'band' ? 0 : (int) $opts['card_radius']; ?>px !important;
+        border-radius: <?php echo $simplified || $layout_preset === 'band' ? 0 : (int) $opts['card_radius']; ?>px !important;
         border-style: solid !important;
-        border-width: <?php echo $layout_preset !== 'band' && !empty($opts['card_border_enabled']) ? (int)$opts['card_border_weight'] : 0; ?>px !important;
-        border-color: <?php echo esc_attr(!empty($opts['card_border_enabled']) ? ($opts['card_border_color'] ?: $opts['brand_color']) : 'transparent'); ?> !important;
-        padding: var(--plugin-active-padding, <?php echo (int) $opts['card_padding_mobile']; ?>px) !important;
+        border-width: <?php echo !$simplified && $layout_preset !== 'band' && !empty($opts['card_border_enabled']) ? (int)$opts['card_border_weight'] : 0; ?>px !important;
+        border-color: <?php echo esc_attr(!$simplified && !empty($opts['card_border_enabled']) ? ($opts['card_border_color'] ?: $opts['brand_color']) : 'transparent'); ?> !important;
+        padding: var(--plugin-active-padding, <?php echo (int) $opts['card_padding_mobile']; ?>px)<?php echo $layout_preset === 'simplified_1' ? ' 0' : ''; ?> !important;
+        <?php if ($layout_preset === 'simplified_2') : ?>padding-inline-end: 0 !important;<?php endif; ?>
       }
 
       /* Card sizing (device-specific) */
@@ -945,7 +961,7 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
     </style>
 
     <div class="rps-widget-backdrop min-h-full w-full overflow-x-hidden overflow-y-auto relative rounded-2xl"
-         style="background:<?php echo esc_attr($opts['background_color']); ?>;">
+         style="background:<?php echo esc_attr($widget_background); ?>;">
 
       <!-- Decorative paw prints (match Adoptables/Adopted) -->
       <?php
@@ -991,7 +1007,7 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
           <?php if ($subheading !== false) : ?>
           <p class="rps-widget-subtitle plugin-subheading font-semibold"
              id="<?php echo esc_attr($instance); ?>_year_label"
-             style="color:#475569;">
+             style="color:var(--rps-impact-support);">
             <?php echo esc_html($opts['year_label_prefix']); ?> —
           </p>
           <?php endif; ?>
@@ -1025,24 +1041,28 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
               style="border-color:<?php echo esc_attr(!empty($opts['card_border_enabled']) ? ($opts['card_border_color'] ?: $opts['brand_color']) : 'transparent'); ?>; border-width:<?php echo !empty($opts['card_border_enabled']) ? (int)$opts['card_border_weight'] : 0; ?>px;">
 
               <div class="flex flex-col items-center text-center">
+                <?php if (!$simplified) : ?>
                 <div class="icon-float mb-3 sm:mb-4 w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center"
-                     style="background:<?php echo esc_attr($opts['brand_color']); ?>;">
-                  <svg aria-hidden="true" focusable="false" class="w-8 h-8 sm:w-9 sm:h-9 text-white" fill="currentColor" viewBox="0 0 24 24">
+                     style="background:var(--rps-impact-icon-bg, var(--asm-brand));">
+                  <svg aria-hidden="true" focusable="false" class="w-8 h-8 sm:w-9 sm:h-9" style="color:var(--rps-impact-icon, #ffffff);" fill="currentColor" viewBox="0 0 24 24">
                     <?php echo $iconPaths; ?>
                   </svg>
                 </div>
+                <?php endif; ?>
 
                 <span id="<?php echo esc_attr($value_id); ?>"
                       class="stat-number text-4xl sm:text-5xl font-extrabold mb-2"
                       style="color:<?php echo esc_attr($opts['brand_color']); ?>;">—</span>
 
-                <span class="stat-heading text-base sm:text-lg font-semibold" style="color:#334155;">
+                <span class="stat-heading text-base sm:text-lg font-semibold" style="color:var(--rps-impact-label);">
                   <?php echo esc_html($label($key)); ?>
                 </span>
 
-                <span class="stat-caption text-sm mt-1" style="color:#475569;">
+                <?php if (!$simplified) : ?>
+                <span class="stat-caption text-sm mt-1" style="color:var(--rps-impact-support);">
                   <?php echo esc_html($caption($key)); ?>
                 </span>
+                <?php endif; ?>
               </div>
             </div>
           <?php endforeach; ?>
@@ -1050,7 +1070,7 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
 
         <?php if ($footer !== false) : ?>
         <div class="text-center mt-8 sm:mt-10">
-          <p class="rps-widget-footer plugin-paragraph font-medium px-2" style="color:#475569;">
+          <p class="rps-widget-footer plugin-paragraph font-medium px-2" style="color:var(--rps-impact-support);">
             <?php echo esc_html($opts['footer_text']); ?>
           </p>
         </div>
@@ -1180,7 +1200,8 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
           if (!el) return;
           el.style.display = msg ? "block" : "none";
           el.textContent = msg || "";
-          el.style.color = isError ? "#b91c1c" : "#475569";
+          el.style.color = isError ? "#b91c1c" : "var(--rps-impact-support)";
+          el.dataset.rpsError = isError ? "true" : "false";
         }
 
         function normalizeCount(value) {
@@ -1338,11 +1359,17 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
           updateGridLayout();
           if ('ResizeObserver' in window) {
             let previousWidth = 0;
+            let layoutFrame = 0;
             const observer = new ResizeObserver(entries => {
               const width = entries[0]?.contentRect.width || 0;
               if (Math.abs(width - previousWidth) < 1) return;
               previousWidth = width;
-              updateGridLayout();
+              // A change in columns may also resize the widget. Avoid writing
+              // during observer delivery and coalesce changes in the same frame.
+              if (!layoutFrame) layoutFrame = requestAnimationFrame(() => {
+                layoutFrame = 0;
+                updateGridLayout();
+              });
             });
             observer.observe(root);
           }

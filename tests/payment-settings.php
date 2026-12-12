@@ -18,3 +18,26 @@ $check(strpos($html, 'Fixture consent wording') !== false && strpos($html, 'Fixt
 $s['gift_aid']['enabled'] = 0; $html = Plugin_Payments_Module::render_shortcode();
 $check(strpos($html, 'data-payment-gift-aid') === false, 'Disabled Gift Aid removes the checkbox');
 remove_filter('plugin_payments_widget_settings', $filter);
+
+$previous_user = get_current_user_id();
+$previous_get = $_GET;
+$fixture_admin = get_users(['role'=>'administrator', 'number'=>1, 'fields'=>'ID']);
+$check(!empty($fixture_admin), 'Disposable fixture administrator exists');
+wp_set_current_user((int)$fixture_admin[0]);
+$_GET = ['page'=>'plugin-ui-suite', 'tab'=>'payments', 'payments_section'=>'embed'];
+$fixture_widget = static fn($settings) => array_replace_recursive($settings, ['general'=>['enabled'=>1]]);
+add_filter('plugin_payments_widget_settings', $fixture_widget);
+ob_start();
+try {
+  Plugin_Payments_Module::render_admin_page(true);
+  $embed = ob_get_contents();
+} finally {
+  ob_end_clean();
+  remove_filter('plugin_payments_widget_settings', $fixture_widget);
+  wp_set_current_user($previous_user);
+  $_GET = $previous_get;
+}
+$check(str_contains($embed, 'Donation Widget Embed') && str_contains($embed, 'value="[donation_widget]"')
+  && str_contains($embed, 'data-ssp-copy-shortcode') && str_contains($embed, 'default=&quot;recurring&quot;')
+  && str_contains($embed, 'class="plugin-payments-widget '), 'Donations Embed renders the copyable shortcode, examples and saved preview');
+$check(shortcode_exists('donation_widget'), 'The advertised donation shortcode is registered');

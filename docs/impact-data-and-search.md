@@ -95,6 +95,15 @@ The band wraps into the configured columns instead of forcing one long row; divi
 continue between rows. Unavailable labels use caption typography rather than the large
 number size. All styling remains scoped to this widget.
 
+In **Statistics → Design**, choose **Simplified 1 (top lines)** for a rule above
+each figure, or **Simplified 2 (side lines)** for vertical rules. Both layouts show
+the same responsive totals and labels without icon tiles, decorative paw prints or
+card captions. The year selector and visibility settings still apply. The simplified
+background, labels, heading and totals, and rules each have their own optional colour.
+Blank settings inherit the widget's appearance; **Transparent background** takes
+precedence. **Icon colour** and **Icon background colour** work independently in
+the three layouts that show icons; blank values retain the current theme colours.
+
 ## Search Console description warning
 
 The current impact widget is an accessible HTML section with a text description; its

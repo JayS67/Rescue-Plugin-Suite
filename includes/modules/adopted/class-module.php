@@ -740,6 +740,8 @@ final class Plugin_Adopted_UI_Shortcode {
       "--plugin-fs-bd-d: " . (int)$o['fs_badge_desktop'] . "px",
       "--plugin-fw-bd: " . (int)$o['fw_badge'],
     ];
+    $label_size = Plugin_UI_Suite_Plugin::gallery_card_label_size(Plugin_UI_Suite_Plugin::get_settings()['adopted']['card_label_size'] ?? '');
+    if ($label_size !== '') $vars[] = '--rps-card-label-size: ' . $label_size . 'px';
     $vars_css = implode('; ', $vars) . ';';
 
     $paw_count = max(0, min(80, (int)$o['paw_count']));
@@ -1705,7 +1707,7 @@ final class Plugin_Adopted_UI_Shortcode {
 	    const renderThumbs = () => {
 	      if (!thumbs) return;
 	      thumbs.innerHTML = urls.map((u, idx) => `
-	        <button type="button" class="shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 bg-gray-50 hover:shadow" style="border-color:${CFG.brandColor};" data-idx="${idx}" aria-label="Show ${escAttr(name)} photo ${idx + 1}">
+	        <button type="button" class="rps-modal-photo-thumb shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 bg-gray-50 hover:shadow" style="border-color:${CFG.brandColor};" data-idx="${idx}" aria-label="Show ${escAttr(name)} photo ${idx + 1}">
 	          <img src="${escAttr(u)}" alt="${escAttr(name)} photo ${idx + 1}" class="w-full h-full object-cover" loading="eager" decoding="async" fetchpriority="auto" />
 	        </button>`).join('');
 	      thumbs.querySelectorAll('button[data-idx]').forEach((b) => {
