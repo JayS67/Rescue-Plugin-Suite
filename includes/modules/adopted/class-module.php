@@ -688,6 +688,7 @@ final class Plugin_Adopted_UI_Shortcode {
       // Alias to match Adoptables UI paw SVG fill token (as requested)
       "--asm-brand: " . esc_attr($o['brand_color']),
       "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])),
+      "--rps-adopted-button-ink: " . esc_attr(Plugin_UI_Suite_Plugin::button_ink($o['brand_color'], '#fff')),
 
       "--plugin-cols-m: " . (int)$o['cols_mobile'],
       "--plugin-cols-t: " . (int)$o['cols_tablet'],
@@ -745,15 +746,30 @@ final class Plugin_Adopted_UI_Shortcode {
 
     // Progressive enhancement: preload the current year's first page server-side.
     // This gives visitors and search engines meaningful adopted-animal content before JavaScript runs.
+    $initial_year = (int) current_time('Y');
     $seo_adoptions = [];
+    $adoption_time = static function(array $animal): int {
+      foreach (['MOVEMENTDATE','MovementDate','ADOPTIONDATE','AdoptionDate','DATEADOPTED','DateAdopted','MOSTRECENTADOPTIONDATE','MostRecentAdoptionDate','ACTIVEMOVEMENTDATE','ActiveMovementDate'] as $field) {
+        $date = trim((string)($animal[$field] ?? ''));
+        if ($date === '' || $date === '0' || $date === '0000-00-00') continue;
+        if (preg_match('/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:\s|$)/', $date, $m)) {
+          return gmmktime(0, 0, 0, (int)$m[2], (int)$m[1], (int)$m[3]);
+        }
+        $time = strtotime($date);
+        if ($time !== false) return $time;
+      }
+      return 0;
+    };
     if (function_exists('rest_do_request')) {
       $seo_request = new WP_REST_Request('GET', '/plugin/v1/adoptions');
       $seo_request->set_param('speciesid', 2);
-      $seo_request->set_param('year', (int) current_time('Y'));
+      $seo_request->set_param('year', $initial_year);
       $seo_response = rest_do_request($seo_request);
       if (!is_wp_error($seo_response) && $seo_response->get_status() >= 200 && $seo_response->get_status() < 300) {
         $seo_data = $seo_response->get_data();
         if (is_array($seo_data)) {
+          $seo_data = array_values(array_filter($seo_data, 'is_array'));
+          usort($seo_data, static fn(array $left, array $right): int => $adoption_time($right) <=> $adoption_time($left));
           $seo_adoptions = array_slice($seo_data, 0, max(1, (int)$o['cols_desktop'] * (int)$o['rows_desktop']));
         }
       }
@@ -761,6 +777,31 @@ final class Plugin_Adopted_UI_Shortcode {
 
     ob_start();
     ?>
+<style>
+#asm-successstories-widget[data-rps-ui] { container: rps-animals / inline-size; }
+#asm-successstories-widget[data-rps-ui] #asm-plugin-grid { display: grid; }
+/* Adopted has real server-rendered cards. Give them columns before JS starts.
+   The content-width containers also cover galleries placed in narrow Divi columns. */
+#asm-successstories-widget[data-rps-ui][data-rps-view=grid]:not([data-rps-layout=blog]) #asm-plugin-grid {
+  grid-template-columns: repeat(var(--plugin-cols-m, 2), minmax(0, 1fr));
+}
+/* The width of an ordinary embed cannot exceed the viewport; preserve the same
+   mobile/tablet/desktop thresholds the interactive widget uses. */
+@media (min-width: 768px) {
+  @container rps-animals (min-width: 768px) {
+    #asm-successstories-widget[data-rps-ui][data-rps-view=grid]:not([data-rps-layout=blog]) #asm-plugin-grid {
+      grid-template-columns: repeat(var(--plugin-cols-t, 3), minmax(0, 1fr));
+    }
+  }
+}
+@media (min-width: 1024px) {
+  @container rps-animals (min-width: 1024px) {
+    #asm-successstories-widget[data-rps-ui][data-rps-view=grid]:not([data-rps-layout=blog]) #asm-plugin-grid {
+      grid-template-columns: repeat(var(--plugin-cols-d, 4), minmax(0, 1fr));
+    }
+  }
+}
+</style>
 <section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(true, Plugin_UI_Suite_Plugin::widget_visibility_overrides(Plugin_UI_Suite_Plugin::get_settings()['adopted'])); ?> <?php echo Plugin_UI_Suite_Plugin::widget_layout_attributes('adopted'); ?> id="asm-successstories-widget" aria-labelledby="asm-plugin-heading"
      class="rps-widget w-full relative overflow-hidden rounded-2xl"
      style="background:var(--plugin-bg); <?php echo esc_attr($vars_css); ?>">
@@ -806,6 +847,7 @@ final class Plugin_Adopted_UI_Shortcode {
         <select id="asm-plugin-year" aria-label="Adoption stories year"
                 class="w-full max-w-[260px] sm:max-w-[300px] px-4 py-2 border shadow-sm font-semibold bg-white"
                 style="border-color:var(--plugin-brand); color:var(--plugin-text); border-radius: var(--plugin-btn-radius);">
+          <option value="<?php echo (int)$initial_year; ?>"><?php echo (int)$initial_year; ?></option>
         </select>
       </div>
     </div>
@@ -955,7 +997,7 @@ final class Plugin_Adopted_UI_Shortcode {
                   <?php if (trim((string)($o['adoptables_cta_text'] ?? '')) !== '') : ?>
                     <p class="font-semibold mb-3" style="color:var(--plugin-text);"><?php echo esc_html($o['adoptables_cta_text']); ?></p>
                   <?php endif; ?>
-                  <a class="inline-flex items-center justify-center px-4 h-11 rounded-xl border-2 font-bold shadow-sm" href="<?php echo esc_url($adoptables_cta_url); ?>" style="background:var(--plugin-brand);border-color:var(--plugin-brand);color:#fff;text-decoration:none;">
+                  <a class="inline-flex items-center justify-center px-4 h-11 rounded-xl border-2 font-bold shadow-sm" href="<?php echo esc_url($adoptables_cta_url); ?>" style="background:var(--plugin-brand);border-color:var(--plugin-brand);color:var(--rps-adopted-button-ink,#fff);text-decoration:none;">
                     <?php echo esc_html($o['adoptables_cta_button_text'] ?: 'View animals for adoption'); ?>
                   </a>
                 </div>
@@ -1947,6 +1989,8 @@ final class Plugin_Adopted_UI_Shortcode {
     ROOT.addEventListener("rps:view-change", () => { if (ROOT.dataset.rpsFit === "true") { pageIndex = 0; renderPage(); } });
     window.addEventListener("resize", () => { renderPage(); }, { passive: true });
 
+    // Apply the real container cap even while the data request is pending.
+    applyGridColumns();
     setYearOptions();
     qs("asm-plugin-year").addEventListener("change", reload);
 

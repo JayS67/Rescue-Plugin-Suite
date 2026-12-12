@@ -801,6 +801,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       "--asm-card-text: " . esc_attr(self::card_text_ink($o['brand_color'])),
       "--asm-card-muted: " . esc_attr(sanitize_hex_color($o['text_muted_color'] ?? '') ?: '#475569'),
       "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])),
+      "--rps-asm-button-ink: " . esc_attr(Plugin_UI_Suite_Plugin::button_ink($o['brand_color'], '#fff')),
       "--asm-bg: " . esc_attr($o['background_color']),
       "--asm-paw-opacity: " . esc_attr((string)$o['paw_opacity']),
       "--asm-modal-maxw: " . (int)$o['modal_max_width'] . "px",
@@ -1320,7 +1321,7 @@ final class Plugin_Adoptables_UI_Shortcode {
           </div>
               <div class="rps-filter-actions flex items-center justify-end gap-2">
                 <button id="asm-reset-filters" type="button" class="inline-flex items-center justify-center px-4 h-10 rounded-xl border-2 bg-white text-sm font-semibold hover:shadow-md" style="border-color:var(--asm-brand); color:var(--asm-brand);">Reset</button>
-                <button id="asm-apply-filters" type="button" class="inline-flex items-center justify-center px-4 h-10 rounded-xl border-2 text-sm font-semibold hover:shadow-md" style="background:var(--asm-brand); color:#fff; border-color:var(--asm-brand);">Apply filters</button>
+                <button id="asm-apply-filters" type="button" class="inline-flex items-center justify-center px-4 h-10 rounded-xl border-2 text-sm font-semibold hover:shadow-md" style="background:var(--asm-brand); color:var(--rps-asm-button-ink,#fff); border-color:var(--asm-brand);">Apply filters</button>
               </div>
         </div>
       </div>
@@ -1387,7 +1388,7 @@ final class Plugin_Adoptables_UI_Shortcode {
           <div id="asm-modal-header-actions" class="flex items-center gap-2 shrink-0">
             <button id="asm-apply-toggle-top" data-action-role="apply" data-rps-default-apply="<?php echo $editorial_apply_default ? 'true' : 'false'; ?>"
                     class="inline-flex items-center gap-2 px-3 h-10 rounded-xl border-2 hover:shadow-md text-sm font-semibold<?php echo !$apply_button_enabled ? ' hidden' : ''; ?>"
-                    style="background:<?php echo esc_attr($o['apply_button_bg_color'] ?? '#401268'); ?>;color:<?php echo esc_attr($o['apply_button_text_color'] ?? '#ffffff'); ?>;border-color:<?php echo esc_attr($o['apply_button_border_color'] ?? '#401268'); ?>;border-radius:<?php echo (int)($o['apply_button_radius'] ?? 16); ?>px;"
+                    style="background:<?php echo esc_attr($o['apply_button_bg_color'] ?? '#401268'); ?>;color:<?php echo esc_attr(Plugin_UI_Suite_Plugin::button_ink($o['apply_button_bg_color'] ?? '#401268', $o['apply_button_text_color'] ?? '#ffffff')); ?>;border-color:<?php echo esc_attr($o['apply_button_border_color'] ?? '#401268'); ?>;border-radius:<?php echo (int)($o['apply_button_radius'] ?? 16); ?>px;"
                     type="button"><?php echo esc_html($o['apply_button_text'] ?? 'Apply'); ?></button>
             <button id="asm-apply-back-top"
                     class="inline-flex items-center gap-2 px-3 h-10 rounded-xl border-2 hover:shadow-md text-sm font-semibold hidden"
@@ -1520,7 +1521,7 @@ final class Plugin_Adoptables_UI_Shortcode {
 
                 <?php
                   $styles = [
-                    'primary' => 'background:var(--asm-brand);color:#ffffff;border-color:var(--asm-brand);',
+                    'primary' => 'background:var(--asm-brand);color:var(--rps-asm-button-ink,#fff);border-color:var(--asm-brand);',
                     'secondary' => 'background:#ffffff;color:var(--asm-brand);border-color:var(--asm-brand);',
                     'outline' => 'background:transparent;color:var(--asm-brand);border-color:var(--asm-brand);',
                   ];

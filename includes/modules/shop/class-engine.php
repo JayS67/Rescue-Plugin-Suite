@@ -160,7 +160,7 @@ final class Rescue_Shop_Engine {
    $colour=self::sanitize_appearance_color(get_option($key,''));
    if($colour==='')continue;
    $styles[]='--ssshop-'.$kind.':'.$colour;
-   $styles[]='--ssshop-'.$kind.'-ink:'.Plugin_UI_Suite_Plugin::contrast_ink($colour);
+   $styles[]='--ssshop-'.$kind.'-ink:'.Plugin_UI_Suite_Plugin::button_ink($colour, Plugin_UI_Suite_Plugin::contrast_ink($colour));
   }
   if($background!=='') $styles[]='--ssshop-background:'.$background;
   return ' data-ssshop-appearance'.($font!==''?' data-ssshop-custom-font':'')
