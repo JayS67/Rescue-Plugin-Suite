@@ -263,6 +263,14 @@ final class Plugin_UI_Suite_Plugin {
         'paw_count' => 50,
         'font_family' => 'Roboto',
         'font_scale_percent' => 100,
+        'widget_button_radius' => '',
+        'theme_type_title' => 0, 'theme_title_font' => '', 'theme_title_size' => '',
+        'theme_type_heading' => 0, 'theme_heading_font' => '', 'theme_heading_size' => '',
+        'theme_type_subheading' => 0, 'theme_subheading_font' => '', 'theme_subheading_size' => '',
+        'theme_type_body' => 0, 'theme_body_font' => '', 'theme_body_size' => '',
+        'theme_type_small' => 0, 'theme_small_font' => '', 'theme_small_size' => '',
+        'theme_type_total' => 0, 'theme_total_font' => '', 'theme_total_size' => '',
+        'theme_type_button' => 0, 'theme_button_font' => '', 'theme_button_size' => '',
         'adoptables_style_source' => 'auto',
         'adopted_style_source' => 'auto',
         'stats_style_source' => 'auto',
@@ -393,7 +401,7 @@ final class Plugin_UI_Suite_Plugin {
       'stats' => [
         'layout_preset' => 'tiles',
         'title_visibility' => 'inherit', 'heading_visibility' => 'inherit', 'subheading_visibility' => 'inherit', 'background_visibility' => 'inherit',
-        'hide_title' => 0, 'hide_header' => 0, 'hide_footer' => 0, 'transparent_background' => 0,
+        'hide_title' => 0, 'hide_header' => 0, 'hide_subheading' => 0, 'hide_footer' => 0, 'transparent_background' => 0,
         'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'min_year' => 2026, 'paw_opacity' => '0.15', 'paw_count' => 50,
         'title_text' => 'Our Rescue Impact', 'year_label_prefix' => "This Year's Statistics -",
         'footer_text' => 'Every number represents a life changed. Thank you for supporting rescue work. 🐾', 'font_family' => '',
@@ -728,6 +736,56 @@ final class Plugin_UI_Suite_Plugin {
     return $luminance > 0.179 ? '#000000' : '#ffffff';
   }
 
+  private const SITE_TYPOGRAPHY = [
+    'title' => 'Widget titles',
+    'heading' => 'Card and section headings',
+    'subheading' => 'Subheadings',
+    'body' => 'Body and form text',
+    'small' => 'Captions, labels and footers',
+    'total' => 'Impact totals',
+    'button' => 'Button text',
+  ];
+
+  private static function site_css_variable($value): string {
+    $value = is_string($value) ? trim($value) : '';
+    if (preg_match('/^var\(\s*(--[A-Za-z0-9_-]+)\s*\)$/D', $value, $match)) $value = $match[1];
+    return preg_match('/^--[A-Za-z0-9_-]{1,125}$/D', $value) ? $value : '';
+  }
+
+  private static function site_button_radius($value): string {
+    return (is_int($value) || is_string($value)) && preg_match('/^[0-9]{1,6}$/D', trim((string)$value))
+      ? (string)min(999, (int)$value) : '';
+  }
+
+  private static function site_widget_css(array $global): string {
+    // Outrank the suite’s existing ID-based presets without targeting host elements.
+    $scope = '[data-rps-ui]:is(.rps-widget,[data-rps-modal],[data-ssshop-appearance],.asm-animal-profile):is([data-rps-ui],#rps-site-style-priority)';
+    // Match owned controls, not other page buttons, card shells, badges or card artwork.
+    $buttons = 'button:not(.asm-card,.rps-animal-card,.ssshop-title-open),input[type=submit],input[type=button],a:is(.rps-featured-link,.rps-general-apply,#asm-plugin-adoptables-cta > a,.ssshop-checkout,.ssshop-cart-summary,.ssshop-link-button,.rps-profile-cta,.button,[role=button])';
+    $selectors = [
+      'title' => 'h1,h2.rps-widget-title,.ssshop-header h2,.ssshop-basket > h2',
+      'heading' => 'h2:not(.rps-widget-title,.ssshop-header h2,.ssshop-basket > h2),h3,h4,h5,h6,.rps-card-name,.rps-featured-name,.rps-dialog-name,.rps-dialog-section-title,.stat-heading,.ssshop-title-open,#asm-modal-name,#asm-plugin-modal-name',
+      'subheading' => '.rps-widget-subtitle,.ssshop-intro-copy > p:not(.ssshop-header-label),.rps-featured-meta,.rps-dialog-meta,#asm-modal-meta,#asm-plugin-modal-meta',
+      'body' => 'p:not(.rps-widget-title,.rps-eyebrow,.rps-widget-subtitle,.rps-widget-footer,.stat-caption,.rps-featured-meta,.rps-dialog-meta,.ssshop-editor-hint,.ssshop-intro-copy > p),input:not([type=button],[type=submit]),select,textarea,.rps-featured-summary,.ssshop-basket-main,.ssshop-sustainability,#asm-modal-description,#asm-modal-global-text,#asm-plugin-modal-story,#asm-plugin-modal-global-text',
+      'small' => '.rps-eyebrow,.rps-widget-footer,.stat-caption,small,label,.rps-card-breed,.ssshop-header-label,.ssshop-editor-hint,.ssshop-price,#asm-tips,#asm-plugin-modal-scroll-hint',
+      'total' => '.stat-number',
+      'button' => $buttons,
+    ];
+    $css = '';
+    $radius = self::site_button_radius($global['widget_button_radius'] ?? '');
+    if ($radius !== '') $css .= $scope . ' :is(' . $buttons . '){border-radius:' . $radius . 'px!important;}';
+    foreach ($selectors as $role => $selector) {
+      if (empty($global['theme_type_' . $role])) continue;
+      $declarations = '';
+      foreach (['font'=>'font-family','size'=>'font-size'] as $key => $property) {
+        $name = self::site_css_variable($global['theme_' . $role . '_' . $key] ?? '');
+        if ($name !== '') $declarations .= $property . ':var(' . $name . ',inherit)!important;';
+      }
+      if ($declarations !== '') $css .= $scope . ' :is(' . $selector . '){' . $declarations . '}';
+    }
+    return $css;
+  }
+
   public static function enqueue_widget_experience_assets() {
     wp_enqueue_style('rescue-plugin-suite-utilities', PLUGIN_SUITE_URL . 'assets/css/utilities.css', [], PLUGIN_SUITE_VERSION);
     wp_enqueue_style('rescue-plugin-suite-frontend', PLUGIN_SUITE_URL . 'assets/css/frontend.css', ['rescue-plugin-suite-utilities'], PLUGIN_SUITE_VERSION);
@@ -740,6 +798,8 @@ final class Plugin_UI_Suite_Plugin {
       $secondary = self::sanitise_hex($g['widget_secondary_color'] ?? '', '#7B27A7');
       $font = preg_replace('/[^a-zA-Z0-9 ,\-]/', '', (string)($g['widget_heading_font'] ?? '')) ?: 'Fraunces, Georgia, serif';
       wp_add_inline_style('rescue-plugin-suite-brand', '[data-rps-theme=editorial]{--rps-decoration:' . $accent . ';--rps-decoration-ink:' . self::contrast_ink($accent) . ';--rps-secondary:' . $secondary . ';--rps-heading-font:' . $font . ';}');
+      $site_css = self::site_widget_css($g);
+      if ($site_css !== '') wp_add_inline_style('rescue-plugin-suite-brand', $site_css);
       $configured = true;
     }
   }
@@ -1212,7 +1272,7 @@ final class Plugin_UI_Suite_Plugin {
   private static function bool_keys($section) {
     $widget_flags = in_array($section, ['adoptables','adopted'], true)
       ? ['hide_widget_title','hide_widget_header','hide_widget_footer','transparent_widget_background'] : [];
-    return array_merge($widget_flags, $section === 'adoptables' ? ['toolbar_container','cats_only','show_top_navigation','show_reservation_label','show_pending_reservation_label','show_other_reservation_label','enable_deep_links','enable_apply_button','show_exit_tip','enable_general_apply','card_border_enabled','enable_filters','enable_filter_age','enable_filter_sex','enable_filter_breed','enable_exclude_pending_filter','detect_bonded_from_description','detect_indoor_only_from_description','enable_modal_slideshow_controls','show_card_breed','enable_favourites','enable_compare_tool','enable_modals','enable_adoptables_modals','visitor_view_switch'] : (($section === 'adopted') ? ['show_top_navigation','card_border_enabled','enable_modals','enable_deep_links','show_exit_tip','adoptables_cta_enabled','visitor_view_switch'] : (($section === 'stats') ? ['card_border_enabled','hide_title','hide_header','hide_footer','transparent_background'] : [])));
+    return array_merge($widget_flags, $section === 'adoptables' ? ['toolbar_container','cats_only','show_top_navigation','show_reservation_label','show_pending_reservation_label','show_other_reservation_label','enable_deep_links','enable_apply_button','show_exit_tip','enable_general_apply','card_border_enabled','enable_filters','enable_filter_age','enable_filter_sex','enable_filter_breed','enable_exclude_pending_filter','detect_bonded_from_description','detect_indoor_only_from_description','enable_modal_slideshow_controls','show_card_breed','enable_favourites','enable_compare_tool','enable_modals','enable_adoptables_modals','visitor_view_switch'] : (($section === 'adopted') ? ['show_top_navigation','card_border_enabled','enable_modals','enable_deep_links','show_exit_tip','adoptables_cta_enabled','visitor_view_switch'] : (($section === 'stats') ? ['card_border_enabled','hide_title','hide_header','hide_subheading','hide_footer','transparent_background'] : [])));
   }
   private static function textarea_keys($section) {
     $map = ['adoptables' => ['footer_text','modal_global_text','fallback_description','builder_card_order','builder_modal_order','builder_header_actions'], 'adopted' => ['footer_text','modal_global_text','builder_card_order','builder_modal_order'], 'stats' => ['footer_text','card_order','builder_card_order']];
@@ -1288,6 +1348,15 @@ final class Plugin_UI_Suite_Plugin {
       $style_behavior = $g['style_behavior'] ?? ($clean['global']['style_behavior'] ?? $defaults['global']['style_behavior']);
       foreach (['widget_transparent_background','widget_show_titles','widget_show_subtitles','widget_show_footers','widget_fit_screen'] as $key) {
         if (array_key_exists($key, $g)) $clean['global'][$key] = empty($g[$key]) ? 0 : 1;
+      }
+      if (array_key_exists('widget_button_radius', $g)) $clean['global']['widget_button_radius'] = self::site_button_radius($g['widget_button_radius']);
+      foreach (array_keys(self::SITE_TYPOGRAPHY) as $role) {
+        $toggle = 'theme_type_' . $role;
+        if (array_key_exists($toggle, $g)) $clean['global'][$toggle] = empty($g[$toggle]) ? 0 : 1;
+        foreach (['font','size'] as $property) {
+          $key = 'theme_' . $role . '_' . $property;
+          if (array_key_exists($key, $g)) $clean['global'][$key] = self::site_css_variable($g[$key]);
+        }
       }
       $theme = $g['widget_theme'] ?? $clean['global']['widget_theme'];
       $clean['global']['widget_theme'] = in_array($theme, ['editorial','classic'], true) ? $theme : 'editorial';
@@ -1719,6 +1788,18 @@ final class Plugin_UI_Suite_Plugin {
     ob_start(); self::number_input('global','paw_count',$s['global']['paw_count'],0,80); self::row('Paw print count', ob_get_clean());
     ob_start(); self::text_input('global','font_family',$s['global']['font_family']); self::row('Font family', ob_get_clean());
     ob_start(); self::number_input('global','font_scale_percent',$s['global']['font_scale_percent'],50,200); self::row('Global font scale %', ob_get_clean());
+    $radius_name = esc_attr(self::field_name('global','widget_button_radius'));
+    self::row('Global button corner radius (px)', '<input aria-label="Global button corner radius (px)" type="number" min="0" max="999" step="1" placeholder="Use widget settings" name="'.$radius_name.'" value="'.esc_attr($s['global']['widget_button_radius']).'"><p class="description">Leave blank to keep each widget’s radius. Use 0 for square corners.</p>');
+    echo '</table><h3>Follow website typography</h3><p class="description">Choose which text uses Divi or WordPress typography. Enter the CSS variable names, such as <code>--divi-h2</code> or <code>--wp--preset--font-size--large</code>. A blank field keeps the plugin setting for that property. If a named variable is unavailable on the page, the text inherits from its container. Applies to Rescue Plugin Suite content, not externally hosted forms or designed e-card artwork.</p><table class="form-table">';
+    foreach (self::SITE_TYPOGRAPHY as $role => $label) {
+      ob_start();
+      self::checkbox_input('global', 'theme_type_' . $role, $s['global']['theme_type_' . $role], 'Follow website variables for ' . strtolower($label));
+      foreach (['font'=>'Font variable','size'=>'Size variable'] as $property => $caption) {
+        printf(' <label>%s <input type="text" name="%s" value="%s" placeholder="--variable-name" maxlength="140" class="regular-text code"></label>',
+          esc_html($caption), esc_attr(self::field_name('global', 'theme_' . $role . '_' . $property)), esc_attr($s['global']['theme_' . $role . '_' . $property]));
+      }
+      self::row($label, ob_get_clean());
+    }
     echo '</table>';
     self::form_end();
     echo '</div>';
@@ -1974,8 +2055,9 @@ final class Plugin_UI_Suite_Plugin {
     if($sub==='design') {
       echo '<div class="plugin-suite-card" style="grid-column:1/-1;"><h2>Design</h2><p class="description">These checkboxes affect Statistics only. Unticking one restores the saved display settings.</p><table class="form-table">';
       foreach ([
-        'hide_title' => ['Hide title','Hides the small introductory line above the main heading.'],
+        'hide_title' => ['Hide title','Hides the Impact title and its small introductory line.'],
         'hide_header' => ['Hide header','Hides the main heading and selected-year subheading. The year selector and statistics stay visible.'],
+        'hide_subheading' => ['Hide subheading','Hides the selected-year text without hiding the main heading or year selector.'],
         'hide_footer' => ['Hide footer','Hides the closing text below the cards.'],
         'transparent_background' => ['Transparent background','Removes the outer colour and paw print pattern. The cards keep their backgrounds.'],
       ] as $key => [$label,$help]) {

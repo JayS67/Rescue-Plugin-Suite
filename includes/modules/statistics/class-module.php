@@ -774,21 +774,23 @@ function plugin_stats_ui_render_shortcode($attributes = []) {
     }
     $quick = ['title'=>'hide_title','heading'=>'hide_header','subheading'=>'hide_header','background'=>'transparent_background','footer'=>'hide_footer'];
     if (!empty($stats[$quick[$part]])) return false;
+    if ($part === 'heading' && !empty($stats['hide_title'])) return false;
+    if ($part === 'subheading' && !empty($stats['hide_subheading'])) return false;
     $value = $stats[$part . '_visibility'] ?? 'inherit';
     return $value === 'show' ? true : ($value === 'hide' ? false : null);
   };
   $title = $visibility('title');
   $heading = $visibility('heading');
-  $subheading = $visibility('subheading');
+  $subheading = $visibility('subheading') ?? !empty($global['widget_show_subtitles']);
   $background = $visibility('background');
-  $footer = $visibility('footer');
+  $footer = $visibility('footer') ?? !empty($global['widget_show_footers']);
   $override_titles = $title !== null || $heading !== null;
   $render_title = !$override_titles || ($title ?? !empty($global['widget_show_titles']));
   $render_heading = !$override_titles || ($heading ?? !empty($global['widget_show_titles']));
   $overrides = $override_titles ? ['widget_show_titles' => 1] : [];
-  if ($subheading !== null) $overrides['widget_show_subtitles'] = (int)$subheading;
+  $overrides['widget_show_subtitles'] = (int)$subheading;
   if ($background !== null) $overrides['widget_transparent_background'] = (int)!$background;
-  if ($footer !== null) $overrides['widget_show_footers'] = (int)$footer;
+  $overrides['widget_show_footers'] = (int)$footer;
 
   wp_enqueue_style('rescue-plugin-suite-utilities', PLUGIN_SUITE_URL . 'assets/css/utilities.css', [], PLUGIN_SUITE_VERSION);
   wp_enqueue_style('rescue-plugin-suite-frontend', PLUGIN_SUITE_URL . 'assets/css/frontend.css', ['rescue-plugin-suite-utilities'], PLUGIN_SUITE_VERSION);

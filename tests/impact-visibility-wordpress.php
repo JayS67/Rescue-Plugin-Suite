@@ -12,7 +12,7 @@ $settings['global']['widget_show_titles'] = 0;
 $settings['global']['widget_show_subtitles'] = 0;
 $settings['global']['widget_transparent_background'] = 1;
 foreach (['title','heading','subheading','background'] as $part) $settings['stats'][$part . '_visibility'] = 'inherit';
-$checkboxes = ['hide_title','hide_header','hide_footer','transparent_background'];
+$checkboxes = ['hide_title','hide_header','hide_subheading','hide_footer','transparent_background'];
 foreach ($checkboxes as $key) $settings['stats'][$key] = 0;
 $settings['stats']['paw_count'] = 2;
 $settings['shortcodes']['statistics'] = 'test_rescue_impact';
@@ -55,6 +55,26 @@ foreach ($checkboxes as $key) {
   $check($has($admin, 'type="checkbox" name="suite[stats]['.$key.']"'), 'Statistics Design exposes '.$key.' as a checkbox');
 }
 $check($has($admin, '<summary>Advanced visibility settings</summary>'), 'Advanced choices remain available without crowding the quick controls');
+
+// Standard embed: the three requested quick settings work without the separate
+// Hide header box, while the more specific block attributes still support overrides.
+$independent = $old;
+$independent['global']['widget_show_titles'] = 1;
+$independent['global']['widget_show_subtitles'] = 1;
+$independent['stats']['hide_title'] = 1;
+$independent['stats']['hide_subheading'] = 1;
+$independent['stats']['hide_footer'] = 1;
+update_option(Plugin_UI_Suite_Plugin::OPT_KEY, $independent, false);
+$impact = do_shortcode('[stats]');
+$check(!$has($impact, '<h2') && !$has($impact, 'Together, we make a difference') &&
+  !$has($impact, 'plugin-subheading') && !$has($impact, 'rps-widget-footer') &&
+  $has($impact, 'aria-label="Impact statistics year"') && $has($impact, 'data-plugin-grid'),
+  'Hide title, subheading and footer independently remove the expected public content');
+$independent['stats']['hide_title'] = 0;
+update_option(Plugin_UI_Suite_Plugin::OPT_KEY, $independent, false);
+$check($has(do_shortcode('[stats]'), '<h2') && !$has(do_shortcode('[stats]'), 'plugin-subheading'),
+  'Hiding the subheading does not hide a visible Impact title');
+update_option(Plugin_UI_Suite_Plugin::OPT_KEY, $old, false);
 
 $advanced = ['title_visibility'=>'hide','heading_visibility'=>'show','subheading_visibility'=>'show','background_visibility'=>'hide'];
 $change = $advanced + array_fill_keys($checkboxes, '1');

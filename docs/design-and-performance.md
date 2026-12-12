@@ -158,3 +158,11 @@ Run `tests/admin-navigation.cjs` against the disposable WordPress fixture with
 `RPS_ADMIN_USER`, `RPS_ADMIN_PASSWORD`, `RPS_SUBSCRIBER_USER` and
 `RPS_SUBSCRIBER_PASSWORD` supplied at runtime. It checks all sidebar sections, assets,
 highlighting, old URLs, the setup wizard, a settings save and subscriber access denial.
+
+### Shared button corners and website typography
+
+In **Rescue Plugin Suite → General → Shared styling**, leave the global button corner radius blank to retain each widget's own styling or enter a pixel value (including zero for square corners). This applies to plugin buttons and button-style links, not card surfaces or buttons elsewhere on the page.
+
+Under **Follow website typography**, enable only the text roles that should use site variables. Enter the CSS custom-property names for the font and/or size. For example, use a Divi-generated size variable or a WordPress theme preset such as `--wp--preset--font-size--large`. Copy the actual CSS name, not the display label. A blank field keeps the plugin control for that property; a named variable that isn't present falls back to inheritance. Responsive values in the site's CSS are respected. Fonts must already be loaded by the site. Externally hosted forms and the designed e-card artwork are not restyled.
+
+In **Statistics → Design**, **Hide title** removes the main Impact title and intro line, **Hide subheading** removes the year line, and **Hide footer** removes the closing text. The year selector and figures remain. Explicit visibility attributes on an individual shortcode or block still take precedence.

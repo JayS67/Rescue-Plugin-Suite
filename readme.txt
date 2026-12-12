@@ -1,5 +1,9 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.13
+Stable tag: 15.3.14
+
+15.3.14
+- Add a global button corner radius and per-text-type Divi or WordPress typography variables.
+- Fix the Impact title, subheading and footer controls.
 
 15.3.13
 - Add Rescue Shop controls for fonts, text sizes, text colours and primary and secondary button colours.
