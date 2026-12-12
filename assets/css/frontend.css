@@ -130,7 +130,7 @@
 :is(#asm-modal-name, #asm-plugin-modal-name) { letter-spacing: -.025em; }
 /* Impact reads like a set of meaningful totals, without floating decorative icons. */
 .plugin-stats-ui-wrap.rps-widget .rps-impact-card > .flex { align-items: flex-start; text-align: start; height: 100%; }
-.plugin-stats-ui-wrap.rps-widget .rps-impact-card .icon-float { width: 44px; height: 44px; border-radius: 12px; background: #f0eaf7 !important; animation: none !important; }
+.plugin-stats-ui-wrap.rps-widget .rps-impact-card .icon-float { width: 44px; height: 44px; border-radius: 12px; background: var(--rps-impact-icon-bg, #f0eaf7) !important; animation: none !important; }
 .plugin-stats-ui-wrap.rps-widget .rps-impact-card .icon-float svg { width: 24px; height: 24px; color: var(--rps-accent); }
 .plugin-stats-ui-wrap.rps-widget .stat-number { margin-block: 8px 10px; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
 .plugin-stats-ui-wrap.rps-widget .stat-heading { font-weight: 700; }

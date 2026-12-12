@@ -23,6 +23,18 @@
       return ids.map(id => unique.get(id)).filter(Boolean);
     }
     const count = Math.max(1, Math.min(12, Math.floor(Number(config.count) || 1)));
+    if (config.mode === 'longest') {
+      // Only rank a known, non-negative day count. Missing data must not be
+      // silently labelled as a long stay or treated as a genuine zero.
+      return animals.map(animal => {
+        const raw = animal.DAYSONSHELTER ?? animal.DaysOnShelter;
+        const days = typeof raw === 'number' ? raw :
+          typeof raw === 'string' && /^\d+(?:\.0+)?$/.test(raw.trim()) ? Number(raw) : NaN;
+        return { animal, days };
+      }).filter(row => Number.isSafeInteger(row.days) && row.days >= 0)
+        .sort((a, b) => b.days - a.days)
+        .slice(0, count).map(row => row.animal);
+    }
     if (config.mode === 'newest') {
       const days = animal => {
         const v = animal.DAYSONSHELTER ?? animal.DaysOnShelter;

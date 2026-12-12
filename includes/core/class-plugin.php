@@ -320,6 +320,7 @@ final class Plugin_UI_Suite_Plugin {
         'enabled_species' => 'cats',
       ],
       'adoptables' => [
+        'card_label_size' => '',
         'hide_widget_title' => 0, 'hide_widget_header' => 0, 'hide_widget_footer' => 0, 'transparent_widget_background' => 0,
         'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'text_muted_color' => '#475569', 'paw_opacity' => '0.15', 'paw_count' => 50,
         'title_text' => 'Meet Our Adoptable Animals', 'subtitle_text' => 'Longest in our care are shown first',
@@ -370,6 +371,7 @@ final class Plugin_UI_Suite_Plugin {
         'builder_header_actions' => "apply\nfavourite\nshare\nclose",
       ],
       'adopted' => [
+        'card_label_size' => '',
         'hide_widget_title' => 0, 'hide_widget_header' => 0, 'hide_widget_footer' => 0, 'transparent_widget_background' => 0,
         'layout_preset' => 'grid', 'card_design' => 'classic', 'visitor_view_switch' => 0,
         'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'text_primary_color' => '#374151', 'text_muted_color' => '#6b7280',
@@ -400,6 +402,7 @@ final class Plugin_UI_Suite_Plugin {
       ],
       'stats' => [
         'layout_preset' => 'tiles',
+        'icon_color' => '', 'icon_background_color' => '', 'simplified_text_color' => '', 'simplified_display_color' => '', 'simplified_line_color' => '', 'simplified_background_color' => '',
         'title_visibility' => 'inherit', 'heading_visibility' => 'inherit', 'subheading_visibility' => 'inherit', 'background_visibility' => 'inherit',
         'hide_title' => 0, 'hide_header' => 0, 'hide_subheading' => 0, 'hide_footer' => 0, 'transparent_background' => 0,
         'brand_color' => '#401268', 'background_color' => '#fcf5fd', 'min_year' => 2026, 'paw_opacity' => '0.15', 'paw_count' => 50,
@@ -778,11 +781,16 @@ final class Plugin_UI_Suite_Plugin {
       ? (string)min(999, (int)$value) : '';
   }
 
+  public static function gallery_card_label_size($value): string {
+    return (is_int($value) || is_string($value)) && preg_match('/^[0-9]{1,3}$/D', trim((string)$value))
+      ? (string)max(10, min(24, (int)$value)) : '';
+  }
+
   private static function site_widget_css(array $global): string {
     // Outrank the suite’s existing ID-based presets without targeting host elements.
     $scope = '[data-rps-ui]:is(.rps-widget,[data-rps-modal],[data-ssshop-appearance],.asm-animal-profile):is([data-rps-ui],#rps-site-style-priority)';
     // Match owned controls, not other page buttons, card shells, badges or card artwork.
-    $buttons = 'button:not(.asm-card,.rps-animal-card,.ssshop-title-open),input[type=submit],input[type=button],a:is(.rps-featured-link,.rps-general-apply,#asm-plugin-adoptables-cta > a,.ssshop-checkout,.ssshop-cart-summary,.ssshop-link-button,.rps-profile-cta,.button,[role=button])';
+    $buttons = 'button:not(.asm-card,.rps-animal-card,.ssshop-title-open,.rps-modal-photo-thumb),input[type=submit],input[type=button],a:is(.rps-featured-link,.rps-general-apply,#asm-plugin-adoptables-cta > a,.ssshop-checkout,.ssshop-cart-summary,.ssshop-link-button,.rps-profile-cta,.button,[role=button])';
     $selectors = [
       'title' => 'h1,h2.rps-widget-title,.ssshop-header h2,.ssshop-basket > h2',
       'heading' => 'h2:not(.rps-widget-title,.ssshop-header h2,.ssshop-basket > h2),h3,h4,h5,h6,.rps-card-name,.rps-featured-name,.rps-dialog-name,.rps-dialog-section-title,.stat-heading,.ssshop-title-open,#asm-modal-name,#asm-plugin-modal-name',
@@ -835,12 +843,13 @@ final class Plugin_UI_Suite_Plugin {
     if (!in_array($module, ['adoptables','adopted','stats'], true)) return '';
     self::enqueue_widget_layout_assets();
     $options = self::get_settings()[$module];
-    $allowed = $module === 'stats' ? ['tiles','compact','band'] : ['grid','list','blog'];
+    $allowed = $module === 'stats' ? ['tiles','compact','band','simplified_1','simplified_2'] : ['grid','list','blog'];
     $preset = in_array($options['layout_preset'] ?? '', $allowed, true) ? $options['layout_preset'] : $allowed[0];
     $attributes = 'data-rps-layout="' . esc_attr($preset) . '"';
     if ($module !== 'stats') {
       $design = in_array($options['card_design'] ?? '', ['classic','compact','thumbnail'], true) ? $options['card_design'] : 'classic';
       $attributes .= ' data-rps-card-design="' . esc_attr($design) . '" data-rps-view="' . ($preset === 'list' ? 'list' : 'grid') . '" data-rps-view-switch="' . (!empty($options['visitor_view_switch']) ? 'true' : 'false') . '"';
+      if (self::gallery_card_label_size($options['card_label_size'] ?? '') !== '') $attributes .= ' data-rps-custom-card-label-size="true"';
     }
     return $attributes;
   }
@@ -1101,7 +1110,7 @@ final class Plugin_UI_Suite_Plugin {
     $w = self::featured_settings($settings);
     if (empty($w['enabled'])) return '';
     $atts = is_array($atts) ? $atts : [];
-    $mode = in_array($w['mode'], ['random','newest','manual'], true) ? $w['mode'] : 'random';
+    $mode = in_array($w['mode'], ['random','newest','longest','manual'], true) ? $w['mode'] : 'random';
     $ids = self::normalise_featured_ids($w['manual_ids']);
     if (isset($atts['ids'])) { $mode = 'manual'; $ids = self::normalise_featured_ids($atts['ids']); }
     $count = max(1, min(12, (int)($atts['count'] ?? $w['count'])));
@@ -1282,7 +1291,7 @@ final class Plugin_UI_Suite_Plugin {
     $map = [
       'adoptables' => ['brand_color','background_color','text_muted_color','modal_divider_color','card_border_color','apply_button_bg_color','apply_button_text_color','apply_button_border_color','bonded_label_bg_color','bonded_label_text_color','indoor_only_label_bg_color','indoor_only_label_text_color'],
       'adopted' => ['brand_color','background_color','text_primary_color','text_muted_color','card_border_color'],
-      'stats' => ['brand_color','background_color','card_border_color'],
+      'stats' => ['brand_color','background_color','card_border_color','icon_color','icon_background_color','simplified_text_color','simplified_display_color','simplified_line_color','simplified_background_color'],
     ];
     return $map[$section] ?? [];
   }
@@ -1315,11 +1324,12 @@ final class Plugin_UI_Suite_Plugin {
       elseif (in_array($key, self::bool_keys($section), true)) $out[$key] = !empty($input[$key]) ? 1 : 0;
       elseif (in_array($key, self::textarea_keys($section), true)) $out[$key] = self::sanitise_textarea($input[$key] ?? '', $defaults[$key]);
       elseif (in_array($key, self::icon_keys($section), true)) $out[$key] = self::sanitize_icon_slug($input[$key] ?? $defaults[$key]);
+      elseif ($key === 'card_label_size') $out[$key] = self::gallery_card_label_size($input[$key]);
       elseif ($section === 'adopted' && $key === 'adoptables_cta_url') $out[$key] = esc_url_raw($input[$key] ?? '');
       elseif (in_array($key, self::select_keys($section), true)) {
         $val = sanitize_key($input[$key] ?? $defaults[$key]);
         if ($section === 'stats' && substr($key, -11) === '_visibility') $out[$key] = in_array($val, ['inherit','show','hide'], true) ? $val : $defaults[$key];
-        elseif ($key === 'layout_preset') $out[$key] = in_array($val, $section === 'stats' ? ['tiles','compact','band'] : ['grid','list','blog'], true) ? $val : $defaults[$key];
+        elseif ($key === 'layout_preset') $out[$key] = in_array($val, $section === 'stats' ? ['tiles','compact','band','simplified_1','simplified_2'] : ['grid','list','blog'], true) ? $val : $defaults[$key];
         elseif ($key === 'modal_photo_shape') $out[$key] = in_array($val, ['rectangle','square'], true) ? $val : $defaults[$key];
         elseif ($key === 'toolbar_alignment') $out[$key] = in_array($val, ['left','centre','right','space-between'], true) ? $val : $defaults[$key];
         elseif ($key === 'card_design') $out[$key] = in_array($val, ['classic','compact','thumbnail'], true) ? $val : $defaults[$key];
@@ -1452,7 +1462,7 @@ final class Plugin_UI_Suite_Plugin {
       $fi = $input['featured'] ?? [];
       $clean['featured']['shortcode'] = self::sanitize_shortcode_tag($fi['shortcode'] ?? ($clean['featured']['shortcode'] ?? ($clean['widgets']['featured_shortcode'] ?? $defaults['featured']['shortcode']))) ?: ($clean['featured']['shortcode'] ?? $defaults['featured']['shortcode']);
       foreach (['enabled','transparent_background','hide_header','hide_widget_title'] as $key) if (array_key_exists($key, $fi)) $clean['featured'][$key] = !empty($fi[$key]) ? 1 : 0;
-      $clean['featured']['mode'] = in_array(($fi['mode'] ?? $clean['featured']['mode']), ['random','newest','manual'], true) ? ($fi['mode'] ?? $clean['featured']['mode']) : 'random';
+      $clean['featured']['mode'] = in_array(($fi['mode'] ?? $clean['featured']['mode']), ['random','newest','longest','manual'], true) ? ($fi['mode'] ?? $clean['featured']['mode']) : 'random';
       $clean['featured']['count'] = self::sanitise_int($fi['count'] ?? '', $clean['featured']['count'], 1, 12);
       if (array_key_exists('manual_ids', $fi)) $clean['featured']['manual_ids'] = self::normalise_featured_ids($fi['manual_ids']);
       $clean['featured']['manual_id'] = preg_replace('/\D+/', '', (string)($fi['manual_id'] ?? $clean['featured']['manual_id']));
@@ -1910,7 +1920,7 @@ final class Plugin_UI_Suite_Plugin {
   }
 
   private static function render_widget_layout_controls($module, $options) {
-    $layouts = $module === 'stats' ? ['tiles'=>'Comfortable tiles','compact'=>'Compact tiles','band'=>'Impact band'] : ['grid'=>'Grid cards','list'=>'List rows','blog'=>'Blog / story cards'];
+    $layouts = $module === 'stats' ? ['tiles'=>'Comfortable tiles','compact'=>'Compact tiles','band'=>'Impact band','simplified_1'=>'Simplified 1 (top lines)','simplified_2'=>'Simplified 2 (side lines)'] : ['grid'=>'Grid cards','list'=>'List rows','blog'=>'Blog / story cards'];
     ob_start(); self::select_input($module, 'layout_preset', $options['layout_preset'] ?? array_key_first($layouts), $layouts); self::row('Layout style', ob_get_clean());
     if ($module === 'stats') return;
     ob_start(); self::select_input($module, 'modal_photo_shape', $options['modal_photo_shape'] ?? 'rectangle', ['rectangle'=>'Current rectangular style','square'=>'Square']); self::row('Modal photographs', ob_get_clean());
@@ -1937,6 +1947,14 @@ final class Plugin_UI_Suite_Plugin {
     self::row('Widget visibility', ob_get_clean());
   }
 
+  private static function render_gallery_label_size($module, array $options) {
+    $size = self::gallery_card_label_size($options['card_label_size'] ?? '');
+    $help = $module === 'adoptables' ? 'Changes the small labels on each card, including reservation status.' : 'Changes the small labels on each card, such as breed and Our story.';
+    self::row('Card label size (px)', '<input class="small-text" aria-label="Card label size (px)" type="number" min="10" max="24" step="1" name="' .
+      esc_attr(self::field_name($module, 'card_label_size')) . '" value="' . esc_attr($size) . '" placeholder="Auto"> <p class="description">' .
+      esc_html($help . ' Leave blank to keep the responsive default.') . '</p>');
+  }
+
   private static function render_adoptables_tab($o, $g) {
     self::form_start('adoptables');
     $items = [
@@ -1956,6 +1974,7 @@ final class Plugin_UI_Suite_Plugin {
 
     echo '<div class="plugin-suite-card plugin-suite-subsection '.($sub==='design'?'active':'').'" data-subtab="design"><h2>Design</h2><table class="form-table">';
     self::render_gallery_visibility_row('adoptables', $o);
+    self::render_gallery_label_size('adoptables', $o);
     foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','text_muted_color'=>'Muted text colour','modal_divider_color'=>'Modal divider colour','card_border_color'=>'Card border colour'] as $k=>$label){ ob_start(); self::colour_input('adoptables',$k,$o[$k]); self::row($label, ob_get_clean()); }
     foreach ([['paw_opacity','Paw print opacity',0,0.25,0.01],['paw_count','Paw print count',0,80,1],['font_family','Font family',0,0,0],['card_padding','Card padding (px)',0,120,1],['card_radius','Card corner radius (px)',0,120,1],['card_border_weight','Card border weight (px)',0,20,1]] as $r){ ob_start(); if($r[0]==='font_family') self::text_input('adoptables',$r[0],$o[$r[0]]); else self::number_input('adoptables',$r[0],$o[$r[0]],$r[2],$r[3],$r[4]); self::row($r[1], ob_get_clean()); }
     ob_start(); self::checkbox_input('adoptables','card_border_enabled',$o['card_border_enabled'],'Show card border'); self::row('Card border', ob_get_clean());
@@ -2023,6 +2042,7 @@ final class Plugin_UI_Suite_Plugin {
     if($sub==='design') {
       echo '<div class="plugin-suite-card" style="grid-column:1/-1;"><h2>Design</h2><table class="form-table">';
       self::render_gallery_visibility_row('adopted', $o);
+      self::render_gallery_label_size('adopted', $o);
       self::render_widget_layout_controls('adopted', $o);
       foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','text_primary_color'=>'Primary text colour','text_muted_color'=>'Muted text colour','card_border_color'=>'Card border colour'] as $k=>$label){ ob_start(); self::colour_input('adopted',$k,$o[$k]); self::row($label, ob_get_clean()); }
       foreach ([['paw_opacity','Paw print opacity',0,0.25,0.01],['paw_count','Paw print count',0,80,1],['font_family','Font family',0,0,0],['card_border_weight','Card border weight (px)',0,20,1]] as $r){ ob_start(); if($r[0]==='font_family') self::text_input('adopted',$r[0],$o[$r[0]]); else self::number_input('adopted',$r[0],$o[$r[0]],$r[2],$r[3],$r[4]); self::row($r[1], ob_get_clean()); }
@@ -2095,6 +2115,18 @@ final class Plugin_UI_Suite_Plugin {
       foreach ([['paw_opacity','Paw print opacity',0,0.25,0.01],['paw_count','Paw print count',0,80,1],['font_family','Font family',0,0,0],['card_radius','Card corner radius (px)',0,200,1],['card_padding','Card padding (px)',0,200,1],['card_border_weight','Card border weight (px)',0,20,1]] as $r){ ob_start(); if($r[0]==='font_family') self::text_input('stats',$r[0],$o[$r[0]]); else self::number_input('stats',$r[0],$o[$r[0]],$r[2],$r[3],$r[4]); self::row($r[1], ob_get_clean()); }
       ob_start(); self::checkbox_input('stats','card_border_enabled',$o['card_border_enabled'],'Show card border'); self::row('Card border', ob_get_clean());
       self::render_widget_layout_controls('stats', $o);
+      foreach ([
+        'icon_color'=>['Icon colour','Leave blank to keep the current theme colour.'],
+        'icon_background_color'=>['Icon background colour','Leave blank to keep the current theme background. The two icon colours apply to tiles and Impact band.'],
+        'simplified_background_color'=>['Simplified background colour','Leave blank to use the normal widget background. Transparent background still takes precedence.'],
+        'simplified_text_color'=>['Simplified text colour','For labels and supporting text. Leave blank for the default dark text.'],
+        'simplified_display_color'=>['Simplified heading and totals colour','Leave blank to use the Impact brand colour.'],
+        'simplified_line_color'=>['Simplified line colour','Leave blank to use the Impact brand colour.'],
+      ] as $key => [$label,$help]) {
+        $name = esc_attr(self::field_name('stats',$key));
+        self::row($label, '<input type="text" class="small-text" name="'.$name.'" value="'.esc_attr($o[$key]).'" aria-label="'.esc_attr($label).'" placeholder="#401268" pattern="#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})" maxlength="7" spellcheck="false"><p class="description">'.esc_html($help).'</p>');
+      }
+      echo '<tr><th scope="row">Simplified layouts</th><td><p class="description">These layouts show numbers and labels without icons, card captions or paw prints. The year selector and visibility settings still apply.</p></td></tr>';
       ob_start(); self::select_input('global','stats_data_mode',$g['stats_data_mode'] ?? 'built_in',['built_in'=>'Automatic: system data and existing reports','custom_report'=>'Optional custom reports (advanced)']); self::row('Impact statistics source', ob_get_clean() . '<p class="description">ASM automatically reuses an existing Summary By Year report and fills missing intake/adoption totals from built-in endpoints. No new report is required. Health totals show Not available when your existing reports or connected feeds do not supply them. Custom report mode uses Summary By Year and Cats In Care Now. Other systems retain configured feeds or available adoption records.</p>');
       echo '</table></div>';
     } elseif($sub==='text') {
@@ -2164,13 +2196,13 @@ final class Plugin_UI_Suite_Plugin {
       self::render_gallery_visibility_row('featured', $f);
       echo '</table></div>'; self::preview_frame_custom('featured','Featured Animal preview');
     } elseif ($sub === 'filters') {
-      echo '<div class="plugin-suite-card"><h2>Animal selection</h2><table class="form-table">'; ob_start(); self::select_input('featured','mode',$f['mode'],['random'=>'Random available animals','newest'=>'Newest intakes','manual'=>'Specific animal IDs']); self::row('Selection method', ob_get_clean()); ob_start(); self::number_input('featured','count',$f['count'],1,12); self::row('Number of animals (random or newest)', ob_get_clean()); ob_start(); self::text_input('featured','manual_ids',$f['manual_ids']); echo '<p class="description">Enter up to 12 animal IDs separated by commas, in display order. Manual mode shows available selected animals only.</p>'; self::row('Animal IDs (manual)', ob_get_clean()); echo '</table></div>';
+      echo '<div class="plugin-suite-card"><h2>Animal selection</h2><table class="form-table">'; ob_start(); self::select_input('featured','mode',$f['mode'],['random'=>'Random available animals','newest'=>'Newest intakes','longest'=>'Longest residents','manual'=>'Specific animal IDs']); self::row('Selection method', ob_get_clean() . '<p class="description">Longest residents shows available animals with the most recorded days in care. Animals without a recorded duration are skipped.</p>'); ob_start(); self::number_input('featured','count',$f['count'],1,12); self::row('Number of animals (automatic selection)', ob_get_clean()); ob_start(); self::text_input('featured','manual_ids',$f['manual_ids']); echo '<p class="description">Enter up to 12 animal IDs separated by commas, in display order. Manual mode shows available selected animals only.</p>'; self::row('Animal IDs (manual)', ob_get_clean()); echo '</table></div>';
     } elseif ($sub === 'embed') {
       self::render_embed_card('featured','Featured Animal', self::sanitize_shortcode_tag($f['shortcode'] ?? 'featured_animal'), 'Highlight one or several adoptable animals with responsive browsing. Optional shortcode attributes: count (1–12) or ids (comma-separated manual selection).'); self::preview_frame_custom('featured','Featured Animal live preview');
     } elseif ($sub === 'analytics') {
       $analytics = self::get_analytics(); echo '<div class="plugin-suite-card"><h2>Featured Animal analytics</h2><p>Tracked clicks: <strong>'.esc_html((string)($analytics['featured_widget_click'] ?? 0)).'</strong></p></div>';
     } elseif ($sub === 'help') {
-      echo '<div class="plugin-suite-card"><h2>Featured Animal help</h2><p>Choose how many animals to feature, or list specific animal IDs in display order. Random and newest selections respect the count. Manual mode skips animals no longer available; visitors can browse additional cards with the navigation controls.</p></div>';
+      echo '<div class="plugin-suite-card"><h2>Featured Animal help</h2><p>Choose how many animals to feature, or list specific animal IDs in display order. Random, newest and longest-resident selections respect the count. Manual mode skips animals no longer available; visitors can browse additional cards with the navigation controls.</p></div>';
     } else {
       echo '<div class="plugin-suite-card"><h2>Featured Animal</h2><table class="form-table">'; ob_start(); self::checkbox_input('featured','enabled',$f['enabled'],'Enable Featured Animal shortcode'); self::row('Enable', ob_get_clean()); foreach (['shortcode'=>'Shortcode','title_text'=>'Title','subtitle_text'=>'Subtitle','button_text'=>'Button text'] as $k=>$label){ ob_start(); self::text_input('featured',$k,$f[$k]); self::row($label, ob_get_clean()); } echo '</table></div>'; self::preview_frame_custom('featured','Featured Animal preview');
     }

@@ -1,3 +1,9 @@
+## 15.3.16
+- Add independent gallery card label sizing, and keep modal photo thumbnails as rounded squares regardless of global button radius.
+- Add Simplified 1 and Simplified 2 Impact layouts, with configurable background, text and line colours, plus separate icon and icon background colours.
+- Fix the Donations Embed settings page and preserve its shortcode, examples and preview.
+- Add a Longest residents selection method for Featured Animals.
+
 ## 15.3.15
 - Prevent the Adopted gallery flashing a single column on refresh, keeping the newest stories first from the initial paint.
 - Use the configured brand text colour on yellow suite buttons, with a contrast fallback.
