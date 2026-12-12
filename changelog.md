@@ -1,3 +1,8 @@
+## 15.3.14
+- Add an optional global button corner radius while preserving widget defaults when unset.
+- Let each text type follow chosen Divi or WordPress font and size variables.
+- Fix the Impact title, subheading and footer controls without hiding the year selector or figures.
+
 ## 15.3.13
 - Add Rescue Shop controls for fonts, text sizes, text colours and primary and secondary button colours.
 - Keep text readable on the Shop’s built-in panels when the configured colours are too faint.
