@@ -1,3 +1,7 @@
+## 15.3.15
+- Prevent the Adopted gallery flashing a single column on refresh, keeping the newest stories first from the initial paint.
+- Use the configured brand text colour on yellow suite buttons, with a contrast fallback.
+
 ## 15.3.14
 - Add an optional global button corner radius while preserving widget defaults when unset.
 - Let each text type follow chosen Divi or WordPress font and size variables.

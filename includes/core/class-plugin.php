@@ -725,15 +725,36 @@ final class Plugin_UI_Suite_Plugin {
     return 'data-rps-ui data-rps-modal data-rps-theme="' . $theme . '"';
   }
 
-  public static function contrast_ink($hex) {
+  private static function rgb_channels($hex): array {
     $hex = ltrim(self::sanitise_hex($hex, '#401268'), '#');
     if (strlen($hex) === 3) $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
-    $channels = array_map(function($part) {
-      $value = hexdec($part) / 255;
+    return array_map('hexdec', str_split($hex, 2));
+  }
+
+  private static function colour_luminance($hex): float {
+    $channels = array_map(static function($channel) {
+      $value = $channel / 255;
       return $value <= 0.04045 ? $value / 12.92 : pow(($value + 0.055) / 1.055, 2.4);
-    }, str_split($hex, 2));
-    $luminance = 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
-    return $luminance > 0.179 ? '#000000' : '#ffffff';
+    }, self::rgb_channels($hex));
+    return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
+  }
+
+  public static function contrast_ink($hex) {
+    return self::colour_luminance($hex) > 0.179 ? '#000000' : '#ffffff';
+  }
+
+  /** Use the suite brand ink for gold/yellow buttons without changing other palettes. */
+  public static function button_ink($background, $standard_ink, $brand = null): string {
+    [$r, $g, $b] = self::rgb_channels($background);
+    $spread = max($r, $g, $b) - min($r, $g, $b);
+    if ($spread < 22 || $r < $b || $g < $b) return $standard_ink;
+    $hue = 60 * ($r >= $g ? ($g - $b) / $spread : 2 + ($b - $r) / $spread);
+    if ($hue < 32 || $hue > 68) return $standard_ink;
+    $brand = self::sanitise_hex($brand ?? self::get_settings()['global']['brand_color'], '#401268');
+    $surface = self::colour_luminance($background);
+    $ink = self::colour_luminance($brand);
+    return (max($surface, $ink) + 0.05) / (min($surface, $ink) + 0.05) >= 4.5
+      ? $brand : self::contrast_ink($background);
   }
 
   private const SITE_TYPOGRAPHY = [
@@ -797,7 +818,7 @@ final class Plugin_UI_Suite_Plugin {
       $accent = self::sanitise_hex($g['widget_accent_color'] ?? '', '#ffbd59');
       $secondary = self::sanitise_hex($g['widget_secondary_color'] ?? '', '#7B27A7');
       $font = preg_replace('/[^a-zA-Z0-9 ,\-]/', '', (string)($g['widget_heading_font'] ?? '')) ?: 'Fraunces, Georgia, serif';
-      wp_add_inline_style('rescue-plugin-suite-brand', '[data-rps-theme=editorial]{--rps-decoration:' . $accent . ';--rps-decoration-ink:' . self::contrast_ink($accent) . ';--rps-secondary:' . $secondary . ';--rps-heading-font:' . $font . ';}');
+      wp_add_inline_style('rescue-plugin-suite-brand', '[data-rps-theme=editorial]{--rps-decoration:' . $accent . ';--rps-decoration-ink:' . self::button_ink($accent, self::contrast_ink($accent), $g['brand_color']) . ';--rps-secondary:' . $secondary . ';--rps-heading-font:' . $font . ';}');
       $site_css = self::site_widget_css($g);
       if ($site_css !== '') wp_add_inline_style('rescue-plugin-suite-brand', $site_css);
       $configured = true;
@@ -1004,7 +1025,7 @@ final class Plugin_UI_Suite_Plugin {
         <label style="display:block;"><span style="display:block;font-weight:700;color:#374151;margin-bottom:.35rem;">Good with cats</span><select id="<?php echo esc_attr($instance); ?>-asm-quiz-good-cats" style="width:100%;padding:10px 12px;border-radius:14px;border:1px solid #d1d5db;"><option value="either">No preference</option><option value="Yes">Yes</option><option value="No">No</option><option value="Unknown">Unknown</option><option value="Selective">Selective</option></select></label>
         <label style="display:block;"><span style="display:block;font-weight:700;color:#374151;margin-bottom:.35rem;">Good with dogs</span><select id="<?php echo esc_attr($instance); ?>-asm-quiz-good-dogs" style="width:100%;padding:10px 12px;border-radius:14px;border:1px solid #d1d5db;"><option value="either">No preference</option><option value="Yes">Yes</option><option value="No">No</option><option value="Unknown">Unknown</option><option value="Selective">Selective</option></select></label>
         <label style="display:block;"><span style="display:block;font-weight:700;color:#374151;margin-bottom:.35rem;">Good with children</span><select id="<?php echo esc_attr($instance); ?>-asm-quiz-good-children" style="width:100%;padding:10px 12px;border-radius:14px;border:1px solid #d1d5db;"><option value="either">No preference</option><option value="Yes">Yes</option><option value="No">No</option><option value="Unknown">Unknown</option><option value="Over 5">Over 5</option><option value="Over 12">Over 12</option></select></label>
-        <div><button id="<?php echo esc_attr($instance); ?>-asm-quiz-run" type="button" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:999px;background:var(--asm-quiz-brand);color:#fff;border:none;font-weight:700;cursor:pointer;">Show matches</button></div>
+        <div><button id="<?php echo esc_attr($instance); ?>-asm-quiz-run" type="button" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:999px;background:var(--asm-quiz-brand);color:<?php echo esc_attr(self::button_ink($settings['adoptables']['brand_color'] ?? '#401268', '#fff')); ?>;border:none;font-weight:700;cursor:pointer;">Show matches</button></div>
       </form>
       <div style="margin-top:1.25rem;"><h3 style="margin:0 0 .75rem;color:#111827;font-size:1.25rem;"><?php echo esc_html($q['results_title_text'] ?? 'Suggested matches'); ?></h3><div id="<?php echo esc_attr($instance); ?>-asm-quiz-results" role="status" aria-live="polite" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;"></div></div>
     </section>
@@ -1107,7 +1128,7 @@ final class Plugin_UI_Suite_Plugin {
       'transparent_widget_background'=>$w['transparent_background'],
     ]));
     ob_start(); ?>
-    <section <?php echo $presentation; ?> id="<?php echo esc_attr($instance); ?>" class="rps-widget asm-featured-animal-widget" <?php if (empty($w['hide_header'])): ?>aria-labelledby="<?php echo esc_attr($instance); ?>-asm-featured-title"<?php else: ?>aria-label="<?php echo esc_attr($title ?: 'Featured animals'); ?>"<?php endif; ?> data-rps-featured="<?php echo esc_attr(wp_json_encode($config)); ?>" style="--asm-featured-brand:<?php echo esc_attr($brand); ?>;--asm-featured-bg:<?php echo esc_attr($bg); ?>;--asm-featured-ink:<?php echo esc_attr(self::contrast_ink($brand)); ?>;background:var(--asm-featured-bg);">
+    <section <?php echo $presentation; ?> id="<?php echo esc_attr($instance); ?>" class="rps-widget asm-featured-animal-widget" <?php if (empty($w['hide_header'])): ?>aria-labelledby="<?php echo esc_attr($instance); ?>-asm-featured-title"<?php else: ?>aria-label="<?php echo esc_attr($title ?: 'Featured animals'); ?>"<?php endif; ?> data-rps-featured="<?php echo esc_attr(wp_json_encode($config)); ?>" style="--asm-featured-brand:<?php echo esc_attr($brand); ?>;--asm-featured-bg:<?php echo esc_attr($bg); ?>;--asm-featured-ink:<?php echo esc_attr(self::contrast_ink($brand)); ?>;--asm-featured-button-ink:<?php echo esc_attr(self::button_ink($brand, '#fff')); ?>;background:var(--asm-featured-bg);">
       <?php if (empty($w['hide_header'])): ?>
       <header class="rps-featured-heading">
         <h2 class="rps-widget-title" id="<?php echo esc_attr($instance); ?>-asm-featured-title"><?php echo esc_html($title); ?></h2>

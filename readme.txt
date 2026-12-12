@@ -1,5 +1,9 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.14
+Stable tag: 15.3.15
+
+15.3.15
+- Prevent the Adopted gallery flashing a single column on refresh, keeping the newest stories first from the initial paint.
+- Use the configured brand text colour on yellow suite buttons, with a contrast fallback.
 
 15.3.14
 - Add a global button corner radius and per-text-type Divi or WordPress typography variables.
