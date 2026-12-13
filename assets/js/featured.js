@@ -3,7 +3,7 @@
 
   const animalId = animal => String(animal.ANIMALID ?? animal.AnimalID ?? animal.animalid ?? animal.ID ?? animal.Id ?? '').trim();
   const isCat = animal => Number(animal.SPECIESID ?? animal.SpeciesID ?? 0) === 2 || /\bcat(s)?\b/i.test(String(animal.SPECIESNAME ?? animal.SpeciesName ?? ''));
-  const nameOf = animal => String(animal.ANIMALNAME ?? animal.AnimalName ?? 'Animal').trim() || 'Animal';
+  const providedName = animal => String(animal.ANIMALNAME ?? animal.AnimalName ?? '').trim();
   const slugPart = value => String(value || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   function modalSlug(animal) {
     const code = slugPart(animal.CODE ?? animal.SHELTERCODE ?? animal.ShelterCode);
@@ -70,7 +70,8 @@
       return node;
     }
     function makeCard(animal) {
-      const name = nameOf(animal);
+      const actualName = providedName(animal);
+      const name = actualName || 'Animal';
       const card = make('article', 'rps-featured-card');
       const media = make('div', 'rps-featured-media');
       const photo = make('img', '');
@@ -89,7 +90,10 @@
       if (meta) content.append(make('p', 'rps-featured-meta', meta));
       // Do not produce a link back to a homepage with no animal directory.
       if (config.profileBase || config.pageUrl) {
-        const link = make('a', 'rps-featured-link', config.button);
+        const template = String(config.button || 'Meet {name}');
+        const hasNameToken = template.includes('{name}');
+        const label = template.split('{name}').join(actualName || 'this animal');
+        const link = make('a', 'rps-featured-link', label);
         const id = animalId(animal).replace(/\D+/g, '');
         if (config.profileBase && id) link.href = config.profileBase + encodeURIComponent(modalSlug(animal)) + '/';
         else {
@@ -97,7 +101,7 @@
           href.searchParams.set('rps_cat', modalSlug(animal));
           link.href = href.href;
         }
-        link.setAttribute('aria-label', config.button + ': ' + name);
+        if (!hasNameToken) link.setAttribute('aria-label', label + ': ' + name);
         link.addEventListener('click', event => {
           const body = new URLSearchParams({ action: 'plugin_suite_track', event: 'featured_widget_click', nonce: config.nonce });
           fetch(config.trackUrl, { method: 'POST', credentials: 'same-origin', body, keepalive: true }).catch(() => {});

@@ -35,6 +35,13 @@ $GLOBALS['fixture_options'] = ['featured'=>['mode'=>'manual','manual_id'=>'42'],
 $legacy = Plugin_UI_Suite_Plugin::render_featured_shortcode();
 check(config($legacy)['ids'] === '42', 'Legacy manual ID retained');
 check(config($legacy)['count'] === 1, 'Single-animal default retained');
+check(config($legacy)['button'] === 'Meet {name}', 'New installations use a named button');
+$GLOBALS['fixture_options']['featured']['button_text'] = 'View animal';
+check(config(Plugin_UI_Suite_Plugin::render_featured_shortcode())['button'] === 'Meet {name}', 'Previous stock label upgraded');
+$GLOBALS['fixture_options']['featured']['button_text'] = 'Read my story';
+check(config(Plugin_UI_Suite_Plugin::render_featured_shortcode())['button'] === 'Read my story', 'Custom label preserved');
+$GLOBALS['fixture_options']['featured']['button_text'] = 'Get to know {name}';
+check(config(Plugin_UI_Suite_Plugin::render_featured_shortcode())['button'] === 'Get to know {name}', 'Custom template preserved');
 $GLOBALS['fixture_options']['featured'] = ['mode'=>'newest','count'=>6,'manual_ids'=>'42,7'];
 $multi = Plugin_UI_Suite_Plugin::render_featured_shortcode();
 $manual = Plugin_UI_Suite_Plugin::render_featured_shortcode(['ids'=>'3,2,99,1']);

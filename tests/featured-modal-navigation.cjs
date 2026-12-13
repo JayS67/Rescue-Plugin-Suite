@@ -29,6 +29,7 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('Loopback fixture
         console.error(await featured.innerText(), await featured.evaluate(el => [innerWidth,el.clientWidth,el.querySelector('.rps-featured-track').scrollWidth]),errors);
         throw error;
       });
+      assert.deepEqual(await featured.locator('.rps-featured-link').allTextContents(), ['Meet Mittens', 'Meet Cat 43', 'Meet Cat 44']);
       assert.equal(await prev.isEnabled(), false);
       await next.tap();
       await current.filter({ hasText: /^2 of 3$/ }).waitFor();
@@ -37,7 +38,7 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('Loopback fixture
       assert.equal(await next.isEnabled(), false);
       await prev.tap();
       await current.filter({ hasText: /^2 of 3$/ }).waitFor();
-      const link = featured.getByRole('link', { name: 'View animal: Cat 43', exact: true });
+      const link = featured.getByRole('link', { name: 'Meet Cat 43', exact: true });
       assert.equal(new URL(await link.getAttribute('href'), base).pathname, '/adopt/cat-43-f43/');
       await link.tap();
       await page.waitForURL(url => url.pathname === '/adopt/cat-43-f43/');

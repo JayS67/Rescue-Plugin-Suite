@@ -1,5 +1,8 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.22
+Stable tag: 15.3.23
+
+15.3.23
+Featured Animals buttons now say “Meet” followed by the animal’s name.
 
 15.3.22
 - Show photos in individual campaign embeds and let admins hide the campaign title without hiding the photos or donation controls.
