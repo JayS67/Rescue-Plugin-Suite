@@ -1,5 +1,6 @@
 """Exercise the real widget, AJAX handler and Stripe adapter with no outbound traffic."""
 import os
+import re
 from email import policy
 from email.parser import BytesParser
 from urllib.parse import urlsplit
@@ -32,20 +33,35 @@ def run(browser, mode, width=1280):
     context.route("**/*", route)
     page = context.new_page()
     assert page.goto(fixture).ok
-    recurring = page.get_by_role("tab", name="Regular")
-    frequency = page.get_by_label("Donation frequency")
-    expect(frequency).to_be_hidden()
+    tabs = page.get_by_role("tab")
+    expect(tabs).to_have_text(["One-Time", "Weekly", "Monthly", "Yearly"])
+    expect(page.locator("[data-payment-frequency]")).to_have_count(0)
+    one_time = page.get_by_role("tab", name="One-Time")
+    expect(one_time).to_have_attribute("aria-selected", "true")
     intervals = {"weekly": "week", "monthly": "month", "yearly": "year", "bad_price": "week"}
+    labels = {"week": "Weekly", "month": "Monthly", "year": "Yearly"}
     interval = intervals.get(mode)
     if interval:
+        target = page.get_by_role("tab", name=labels[interval])
         if width < 500:
-            recurring.tap()
+            target.tap()
+        elif interval == "month":
+            one_time.press("End")
+            expect(page.get_by_role("tab", name="Yearly")).to_be_focused()
+            page.get_by_role("tab", name="Yearly").press("ArrowLeft")
+            expect(target).to_be_focused()
+            target.press("Home")
+            expect(one_time).to_be_focused()
+            one_time.press("ArrowRight")
+            expect(page.get_by_role("tab", name="Weekly")).to_be_focused()
+            page.get_by_role("tab", name="Weekly").press("ArrowRight")
+            expect(target).to_be_focused()
         else:
-            page.get_by_role("tab", name="One-off").press("ArrowRight")
-            expect(recurring).to_be_focused()
-        expect(frequency).to_have_value("month")
-        expect(frequency.locator("option")).to_have_text(["Weekly", "Monthly", "Yearly"])
-        frequency.select_option(interval)
+            one_time.press("ArrowRight")
+            expect(target).to_be_focused()
+        expect(target).to_have_attribute("aria-selected", "true")
+        expect(page.get_by_role("tabpanel", name=labels[interval])).to_be_visible()
+        expect(page.get_by_role("tabpanel")).to_have_count(1)
     preset = page.locator("[data-payment-section]:visible [data-payment-amount='5']")
     button = page.get_by_role("button", name="Continue")
     if width < 500:
@@ -54,12 +70,23 @@ def run(browser, mode, width=1280):
         preset.press("Enter")
     total = page.locator("[data-payment-total]")
     expect(total).to_have_text("Total: £5.00" + (f" per {interval}" if interval else ""))
+    if os.environ.get("RPS_DONATION_APPEARANCE_TEST"):
+        expect(button).to_have_css("background-color", "rgb(254, 188, 15)")
+        expect(button).to_have_css("color", "rgb(64, 18, 104)")
+        expect(button).to_have_css("border-radius", "27px")
+        expect(one_time).to_have_css("border-radius", "27px")
+        expect(preset).to_have_css("border-radius", "27px")
+        expect(page.get_by_role("tablist")).to_have_css("grid-template-columns", re.compile(r"^\S+(?: \S+){"+("1" if width < 500 else "3")+r"}$"))
+    if os.environ.get("RPS_DONATION_APPEARANCE_TEST") and width >= 500:
+        button.hover()
+        expect(button).to_have_css("background-color", "rgb(254, 188, 15)")
+        expect(button).to_have_css("color", "rgb(64, 18, 104)")
     if mode == "weekly":
-        page.get_by_role("tab", name="One-off").tap()
+        expect(page.locator("[data-payment-impact]")).to_be_empty()
+        one_time.tap()
         preset.tap()
-        expect(frequency).to_be_hidden()
         expect(total).to_have_text("Total: £5.00")
-        recurring.tap()
+        page.get_by_role("tab", name="Weekly").tap()
         expect(total).to_have_text("Total: £5.00 per week")
     if width < 500:
         button.tap()
@@ -72,12 +99,13 @@ def run(browser, mode, width=1280):
         expect(page.get_by_role("heading", name="Fictional checkout only")).to_be_visible()
         expect(page).to_have_url(f'{base}/fixture-{interval or "one-off"}/')
     assert len(requests) == 1 and requests[0].get("recurring_interval") == interval
+    assert requests[0]["type"] == ("recurring" if interval else "one_off")
     if mode == "monthly":
         nonce = requests[0]["nonce"]
         endpoint = base + "/wp-admin/admin-ajax.php"
         form = {"action": "plugin_payments_checkout", "nonce": nonce, "type": "recurring", "amount": "5"}
         legacy = context.request.post(endpoint, form=form, headers={"X-RPS-Donation-Fixture": "legacy_monthly"})
-        assert legacy.ok and legacy.json()["data"]["id"] == "cs_fixture_month"
+        assert legacy.ok and legacy.json()["data"]["id"] == "cs_test_fixture_month"
         invalid = context.request.post(endpoint, form={**form, "recurring_interval": "day"})
         assert invalid.status == 400 and "valid donation frequency" in invalid.json()["data"]["message"]
         invalid_array = context.request.post(endpoint, form={**form, "recurring_interval[]": "month"})
@@ -92,10 +120,18 @@ def run(browser, mode, width=1280):
 with sync_playwright() as pw:
     browser = pw.webkit.launch(executable_path=os.environ["RPS_WEBKIT"])
     for case in ("one_off", "monthly", "weekly", "yearly", "bad_price"):
-        run(browser, case, 390 if case in ("weekly", "yearly") else 1280)
+        run(browser, case, {"weekly": 390, "yearly": 320}.get(case, 1280))
+    if os.environ.get("RPS_MONTHLY_DEFAULT_PAGE"):
+        page = browser.new_page()
+        assert page.goto(f'{base}/?page_id={int(os.environ["RPS_MONTHLY_DEFAULT_PAGE"])}').ok
+        expect(page.get_by_role("tab", name="Monthly")).to_have_attribute("aria-selected", "true")
+        expect(page.get_by_role("tabpanel", name="Monthly")).to_be_visible()
+        print("PASS recurring default starts on Monthly, not Weekly")
     if os.environ.get("RPS_OTHER_PROVIDER_PAGE"):
         page = browser.new_page()
         assert page.goto(f'{base}/?page_id={int(os.environ["RPS_OTHER_PROVIDER_PAGE"])}').ok
+        expect(page.get_by_role("tab")).to_have_count(2)
+        expect(page.get_by_role("tab", name="One-off")).to_be_visible()
         expect(page.get_by_role("tab", name="Monthly")).to_be_visible()
         expect(page.locator("[data-payment-frequency]")).to_have_count(0)
         print("PASS other subscription provider retains Monthly UI and no new choice")

@@ -30,11 +30,11 @@ add_filter('pre_http_request', static function ($response, $args, $url) {
         $body['unit_amount'] === '500' && $body['currency'] === 'gbp') return $mock($valid_price);
     if ($endpoint === '/v1/checkout/sessions' && $args['method'] === 'POST' && !isset($body['automatic_payment_methods'])) {
         if ($mode === 'one_off' && $body['mode'] === 'payment' && !isset($body['metadata']['recurring_interval']) && !isset($body['subscription_data']) &&
-            ($body['line_items'][0]['price_data']['unit_amount'] ?? '') === '500') return $mock(['id'=>'cs_fixture_one_off','url'=>home_url('/fixture-one-off/')]);
+            ($body['line_items'][0]['price_data']['unit_amount'] ?? '') === '500') return $mock(['id'=>'cs_test_fixture_one_off','url'=>home_url('/fixture-one-off/')]);
         if ($interval !== null && $mode !== 'bad_price' && $body['mode'] === 'subscription' &&
             ($body['line_items'][0]['price'] ?? '') === $valid_price['id'] &&
             ($body['metadata']['recurring_interval'] ?? '') === $interval &&
-            ($body['subscription_data']['metadata']['recurring_interval'] ?? '') === $interval) return $mock(['id'=>'cs_fixture_'.$interval,'url'=>home_url('/fixture-'.$interval.'/')]);
+            ($body['subscription_data']['metadata']['recurring_interval'] ?? '') === $interval) return $mock(['id'=>'cs_test_fixture_'.$interval,'url'=>home_url('/fixture-'.$interval.'/')]);
     }
     return new WP_Error('unexpected_fixture_stripe_request', 'Unexpected Stripe fixture request: '.$endpoint);
 }, 10, 3);
