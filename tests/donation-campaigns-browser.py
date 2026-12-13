@@ -76,7 +76,7 @@ with sync_playwright() as pw:
     expect(widgets).to_have_count(2)
     expect(widgets.first).to_have_attribute("data-campaign","vet-appeal")
     expect(widgets.first.get_by_role("heading",name="Vet Appeal")).to_be_visible()
-    expect(widgets.first.get_by_text("£3.5 raised of £25")).to_be_visible()
+    expect(widgets.first.get_by_text("£3.5 raised of £25")).to_have_count(0)
     expect(widgets.nth(1)).to_have_attribute("data-campaign","winter-appeal")
     expect(widgets.nth(1).get_by_role("heading",name="Winter Appeal")).to_be_visible()
     expect(page.get_by_text("This campaign is not accepting donations.")).to_have_count(2)

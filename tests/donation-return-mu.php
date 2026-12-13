@@ -31,16 +31,27 @@ add_filter('pre_http_request', static function ($pre, $args, $url) {
             !$expected_checkout) {
             return new WP_Error('mock_invalid_return', 'Unexpected fixture checkout request.');
         }
+        set_transient('fixture_session_' . $token, ['metadata'=>$body['metadata'],'mode'=>$body['mode']], HOUR_IN_SECONDS);
         $id = 'cs_test_fixture_' . $token;
         return $mock(['id'=>$id,'url'=>add_query_arg('next', rawurlencode($return), home_url('/fixture-stripe/'))]);
     }
     if ($args['method'] === 'GET' && preg_match('~^/v1/checkout/sessions/cs_test_fixture_([a-f0-9]{48})$~D', $path, $parts)) {
         $mode = $_SERVER['HTTP_X_RPS_RETURN_STATUS'] ?? '';
         if ($mode === 'paid_weekly') $mode = 'paid';
+        parse_str(parse_url($url, PHP_URL_QUERY) ?: '', $query);
+        if (($query['expand'] ?? []) !== ['payment_intent','invoice']) return new WP_Error('fixture_expand', 'Exact objects must be requested.');
+        $fixture = get_transient('fixture_session_' . $parts[1]);
+        if (!is_array($fixture)) return new WP_Error('fixture_missing_session', 'Unknown fictional Checkout.');
         if ($mode === 'unverified') return new WP_Error('fictional_gateway_error', 'Private fixture details never shown to donor.');
         $session = ['id'=>'cs_test_fixture_'.$parts[1], 'status'=>in_array($mode,['paid','pending'],true) ? 'complete' : ($mode === 'expired' ? 'expired' : 'open'),
-            'payment_status'=>$mode === 'paid' ? 'paid' : 'unpaid', 'metadata'=>['source'=>'plugin_payments','return_ref'=>hash('sha256',$parts[1])],
+            'payment_status'=>$mode === 'paid' ? 'paid' : 'unpaid', 'metadata'=>$fixture['metadata'], 'mode'=>$fixture['mode'], 'livemode'=>false, 'currency'=>'gbp', 'amount_total'=>500,
             'customer_details'=>['email'=>'not-for-display@example.invalid']];
+        if ($mode === 'paid' && $fixture['mode'] === 'payment') {
+            $session['payment_intent'] = ['id'=>'pi_return_'.$parts[1], 'status'=>'succeeded','livemode'=>false,'currency'=>'gbp','amount_received'=>500];
+        } elseif ($mode === 'paid' && $fixture['mode'] === 'subscription') {
+            $session['subscription'] = 'sub_return_'.$parts[1];
+            $session['invoice'] = ['id'=>'in_return_'.$parts[1], 'status'=>'paid','livemode'=>false,'currency'=>'gbp','amount_paid'=>500,'subscription'=>$session['subscription']];
+        }
         if ($mode === 'mismatch') {
             $session['payment_status'] = 'paid'; $session['metadata']['return_ref'] = str_repeat('0',64);
         }

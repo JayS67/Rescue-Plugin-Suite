@@ -21,7 +21,7 @@ def local(route):
     url = urlsplit(route.request.url)
     if (url.scheme, url.netloc) != (parts.scheme, parts.netloc):
         return route.abort()
-    if "animal-image" in route.request.url or url.path == "/campaign-visual-fixture.svg":
+    if "animal-image" in route.request.url or url.path.startswith("/campaign-visual-fixture"):
         return route.fulfill(body=photo, content_type="image/svg+xml")
     return route.continue_()
 
@@ -48,6 +48,7 @@ with sync_playwright() as pw:
         touch = width < 500
         context = browser.new_context(viewport={"width":width,"height":850}, is_mobile=touch, has_touch=touch)
         context.route("**/*", local)
+        context.add_init_script("Object.defineProperty(navigator, 'clipboard', {value:{writeText: async (value) => {window.fixtureCopiedLink = value;}}})")
         approved = context.new_page()
         campaign = context.new_page()
         visit(approved, "RPS_ANIMAL_VISUAL_PAGE")
@@ -107,6 +108,39 @@ with sync_playwright() as pw:
         modal_fill=read_box(progress.locator("span"))
         assert 0.10 < modal_fill["width"]/modal_gauge["width"] < 0.18, (modal_fill,modal_gauge)
         assert dlg.locator(".plugin-payments-campaign-image").count() == 0
+        overview = dlg.locator(".rps-campaign-dialog-overview")
+        details = dlg.locator(".rps-campaign-dialog-details")
+        donation = details.locator(".plugin-payments-widget")
+        assert styles(donation, "border-top-width", "border-bottom-width", "border-radius", "box-shadow") == {"border-top-width":"0px","border-bottom-width":"0px","border-radius":"0px","box-shadow":"none"}
+        expect(overview.get_by_text("Care for cats in foster", exact=False)).to_be_visible()
+        expect(details.get_by_text("Care for cats in foster", exact=False)).to_have_count(0)
+        assert overview.evaluate("node => {const photo = node.querySelector('.rps-campaign-dialog-media'), progress = node.querySelector('.rps-campaign-dialog-info'), desc = node.querySelector('.rps-campaign-dialog-description'); return !!(photo.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(progress.compareDocumentPosition(desc) & Node.DOCUMENT_POSITION_FOLLOWING);}")
+        if touch:
+            assert styles(overview, "overflow-y")["overflow-y"] == "visible"
+            assert styles(details, "overflow-y")["overflow-y"] == "visible"
+            assert styles(dlg.locator(".rps-campaign-dialog-scroll"), "overflow-y")["overflow-y"] == "auto"
+        else:
+            assert styles(overview,"overflow-y")["overflow-y"] == "auto"
+            assert styles(details,"overflow-y","border-left-width") == {"overflow-y":"auto","border-left-width":"1px"}
+            overview.evaluate("node => {const block=document.createElement('p'); block.style.height='1000px'; node.append(block); node.scrollTop=80;}")
+            details.evaluate("node => {const block=document.createElement('p'); block.style.height='1000px'; node.append(block);}")
+            assert overview.evaluate("node => node.scrollTop") == 80 and details.evaluate("node => node.scrollTop") == 0
+            details.evaluate("node => node.scrollTop=100")
+            assert overview.evaluate("node => node.scrollTop") == 80 and details.evaluate("node => node.scrollTop") == 100
+            for column in (overview, details):
+                column.evaluate("node => {node.lastElementChild.remove(); node.scrollTop=0;}")
+        share=header.get_by_role("button",name="Copy link to this campaign")
+        assert read_box(share)["height"]>=44
+        (share.tap() if touch else share.press("Enter"))
+        expect(header.get_by_role("status")).to_have_text("Link copied")
+        assert campaign.evaluate("window.fixtureCopiedLink") == open_campaign.get_attribute("href")
+        thumbs = overview.get_by_role("button",name="Show photo 2")
+        if os.environ.get("RPS_CAMPAIGN_MULTI_PHOTO"):
+            expect(thumbs).to_have_count(1)
+            (thumbs.tap() if touch else thumbs.press("Enter"))
+            expect(thumbs).to_have_attribute("aria-current","true")
+            expect(overview.locator("[data-rps-campaign-main-photo]")).to_have_attribute("src",base+"/campaign-visual-fixture-2.svg")
+            expect(card.locator(".rps-card-media img")).to_have_attribute("src",base+"/campaign-visual-fixture.svg")
         if width in (1440,390):
             approved.screenshot(path=out/f"{width}-approved-dialog.png", animations="disabled")
             campaign.screenshot(path=out/f"{width}-campaign-dialog.png", animations="disabled")

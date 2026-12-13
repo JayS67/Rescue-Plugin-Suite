@@ -107,7 +107,7 @@ final class Plugin_Stripe_Payment_Provider extends Plugin_Abstract_Payment_Provi
   }
   public function donation_checkout_session($id, array $settings) {
     if (!is_string($id) || !preg_match('/^cs_(?:live|test)_[A-Za-z0-9_]{1,220}$/D', $id)) return new WP_Error('stripe_invalid_session', __('Invalid Checkout session.', 'plugin-ui-suite'));
-    return $this->request('checkout/sessions/' . $id, $settings, ['expand'=>['payment_intent']], 'GET');
+    return $this->request('checkout/sessions/' . $id, $settings, ['expand'=>['payment_intent', 'invoice']], 'GET');
   }
   private function recurring_price(array $settings, $unit_amount, $currency, $interval) {
     $lookup_slug = ['week'=>'weekly', 'month'=>'monthly', 'year'=>'yearly'][$interval];
@@ -502,7 +502,7 @@ final class Plugin_Payments_Module {
 
   public static function init() { Plugin_Stripe_Donation_Return::register(); Plugin_Donation_Campaign_Permalinks::register(); self::register_registry_metadata(); add_action('admin_init',[__CLASS__,'register_settings']); add_action('rest_api_init',[__CLASS__,'register_rest_routes']); add_action('admin_enqueue_scripts',[__CLASS__,'enqueue_admin_assets']); add_action('wp_ajax_plugin_payments_checkout',[__CLASS__,'handle_checkout']); add_action('wp_ajax_nopriv_plugin_payments_checkout',[__CLASS__,'handle_checkout']); add_action('admin_post_plugin_payments_export_gift_aid',[__CLASS__,'export_gift_aid']); add_shortcode(self::SHORTCODE,[__CLASS__,'render_shortcode']); add_shortcode(self::GALLERY_SHORTCODE,[__CLASS__,'render_campaign_gallery']); add_action('init',[__CLASS__,'register_block']); add_action('wp_enqueue_scripts',[__CLASS__,'conditionally_enqueue_frontend_assets']); }
   public static function gateway_manager() { static $m; if (!$m) $m = new Plugin_Payment_Gateway_Manager(); return $m; }
-  public static function defaults() { return ['active_provider'=>'stripe','provider_settings'=>[],'general'=>['enabled'=>1,'test_mode'=>1,'live_mode'=>0,'default_type'=>'one_off','currency'=>'GBP','success_url'=>home_url('/thank-you/'),'cancel_url'=>home_url('/'),'button_text'=>'Continue','thank_you_message'=>'Thank you for your support.','enable_campaigns'=>1,'title'=>'Support our work','subtitle'=>'Choose an amount that works for you','intro_text'=>'','learn_more_url'=>''],'one_off'=>['enabled'=>1,'allow_custom'=>1,'min'=>1,'max'=>10000,'default'=>5,'presets'=>[['amount'=>'3','description'=>'Makes a small contribution'],['amount'=>'5','description'=>'Supports essential work'],['amount'=>'10','description'=>'Helps fund ongoing services'],['amount'=>'17.50','description'=>'Creates meaningful impact']]],'recurring'=>['enabled'=>1,'allow_custom'=>1,'min'=>1,'max'=>1000,'default'=>5,'presets'=>[['amount'=>'3','description'=>'Provides steady monthly support'],['amount'=>'5','description'=>'Funds reliable monthly help'],['amount'=>'10','description'=>'Sustains ongoing work'],['amount'=>'17.50','description'=>'Creates lasting impact']]],'campaigns'=>[],'gift_aid'=>['enabled'=>0,'wording'=>'Add Gift Aid to this donation.','declaration'=>'I confirm I am a UK taxpayer and want this charity to reclaim Gift Aid on my donation.','required'=>0,'store_declaration'=>1],'fee_recovery'=>['enabled'=>0,'payer'=>'rescue','override_defaults'=>0,'percentage'=>'','fixed'=>'','wording'=>'I would like to cover payment processing fees.'],'appearance'=>['primary'=>'#401268','continue_accent'=>'','background'=>'#ffffff','text'=>'#1f2937','font_family'=>'','button_style'=>'rounded','spacing'=>16,'radius'=>16,'shadow'=>1,'mode'=>'light','show_logo'=>0,'hide_widget_title'=>0,'hide_widget_header'=>0,'transparent_widget_background'=>0]]; }
+  public static function defaults() { return ['active_provider'=>'stripe','provider_settings'=>[],'general'=>['enabled'=>1,'test_mode'=>1,'live_mode'=>0,'default_type'=>'one_off','currency'=>'GBP','success_url'=>home_url('/thank-you/'),'cancel_url'=>home_url('/'),'button_text'=>'Continue','thank_you_message'=>'Thank you for your support.','enable_campaigns'=>1,'title'=>'Support our work','subtitle'=>'Choose an amount that works for you','intro_text'=>'','learn_more_url'=>''],'one_off'=>['enabled'=>1,'allow_custom'=>1,'min'=>1,'max'=>10000,'default'=>5,'presets'=>[['amount'=>'3','description'=>'Makes a small contribution'],['amount'=>'5','description'=>'Supports essential work'],['amount'=>'10','description'=>'Helps fund ongoing services'],['amount'=>'17.50','description'=>'Creates meaningful impact']]],'recurring'=>['enabled'=>1,'allow_custom'=>1,'min'=>1,'max'=>1000,'default'=>5,'presets'=>[['amount'=>'3','description'=>'Provides steady monthly support'],['amount'=>'5','description'=>'Funds reliable monthly help'],['amount'=>'10','description'=>'Sustains ongoing work'],['amount'=>'17.50','description'=>'Creates lasting impact']]],'campaigns'=>[],'gift_aid'=>['enabled'=>0,'wording'=>'Add Gift Aid to this donation.','declaration'=>'I confirm I am a UK taxpayer and want this charity to reclaim Gift Aid on my donation.','required'=>0,'store_declaration'=>1],'fee_recovery'=>['enabled'=>0,'payer'=>'rescue','override_defaults'=>0,'percentage'=>'','fixed'=>'','wording'=>'I would like to cover payment processing fees.'],'appearance'=>['primary'=>'#401268','continue_accent'=>'','background'=>'#ffffff','text'=>'#1f2937','font_family'=>'','button_style'=>'rounded','spacing'=>16,'radius'=>16,'shadow'=>1,'mode'=>'light','show_logo'=>0,'hide_widget_title'=>0,'hide_widget_header'=>0,'transparent_widget_background'=>0,'hide_campaign_filter_container'=>0]]; }
   public static function settings() {
     $settings = self::merge_settings(get_option(self::OPTION_KEY, []), self::defaults());
     $settings['campaigns'] = self::registered_campaigns($settings['campaigns'] ?? []);
@@ -579,7 +579,21 @@ final class Plugin_Payments_Module {
      */
     do_action('plugin_payments_enqueue_assets');
   }
-  public static function enqueue_admin_assets($hook) { if (!in_array($hook, ['toplevel_page_plugin-ui-suite','settings_page_plugin-ui-suite'], true) || ($_GET['tab'] ?? '') !== 'payments') return; self::enqueue_frontend_assets(); }
+  public static function enqueue_admin_assets($hook) {
+    if (!in_array($hook, ['toplevel_page_plugin-ui-suite','settings_page_plugin-ui-suite'], true) || ($_GET['tab'] ?? '') !== 'payments') return;
+    self::enqueue_frontend_assets();
+    if (($_GET['payments_section'] ?? '') === 'campaigns') {
+      wp_enqueue_media();
+      wp_enqueue_script('rps-campaign-photos-admin', PLUGIN_SUITE_URL.'assets/js/campaign-photos-admin.js', ['media-editor'], PLUGIN_SUITE_VERSION, true);
+      wp_localize_script('rps-campaign-photos-admin', 'RPSCampaignPhotos', [
+        'pick'=>__('Choose campaign photos','plugin-ui-suite'),
+        'select'=>__('Add selected photos','plugin-ui-suite'),
+        'up'=>__('Move up','plugin-ui-suite'),
+        'down'=>__('Move down','plugin-ui-suite'),
+        'remove'=>__('Remove photo','plugin-ui-suite'),
+      ]);
+    }
+  }
   public static function register_block() { if (function_exists('register_block_type')) register_block_type('asm-suite/donation-widget',['api_version'=>2,'title'=>'Payments Donation Widget','category'=>'widgets','attributes'=>['campaign'=>['type'=>'string'],'default'=>['type'=>'string'],'theme'=>['type'=>'string']],'render_callback'=>function($a=[]){ return self::render_shortcode($a); }]); }
   public static function register_rest_routes() { register_rest_route('plugin-payments/v1','/stripe-webhook',['methods'=>'POST','callback'=>[__CLASS__,'handle_stripe_webhook'],'permission_callback'=>'__return_true']); register_rest_route('plugin-payments/v1','/paypal-webhook',['methods'=>'POST','callback'=>[__CLASS__,'handle_paypal_webhook'],'permission_callback'=>'__return_true']); register_rest_route('plugin-payments/v1','/gocardless-webhook',['methods'=>'POST','callback'=>[__CLASS__,'handle_gocardless_webhook'],'permission_callback'=>'__return_true']); register_rest_route('plugin-payments/v1','/gocardless-return',['methods'=>'GET','callback'=>[__CLASS__,'handle_gocardless_return'],'permission_callback'=>'__return_true']); }
   public static function sanitize_settings($input) {
@@ -657,7 +671,7 @@ final class Plugin_Payments_Module {
       $clean['appearance']['shadow']=!empty($a['shadow'])?1:0;
       $clean['appearance']['mode']=($a['mode']??'light')==='dark'?'dark':'light';
       $clean['appearance']['show_logo']=!empty($a['show_logo'])?1:0;
-      foreach (['hide_widget_title','hide_widget_header','transparent_widget_background'] as $key) {
+      foreach (['hide_widget_title','hide_widget_header','transparent_widget_background','hide_campaign_filter_container'] as $key) {
         if (array_key_exists($key, $a)) $clean['appearance'][$key] = !empty($a[$key]) ? 1 : 0;
       }
     }
@@ -886,6 +900,42 @@ final class Plugin_Payments_Module {
     return $data;
   }
 
+  /** Accept only the exact paid Checkout Session verified against the stored return token. */
+  public static function reconcile_paid_stripe_donation(array $session): void {
+    if (($session['payment_status'] ?? '') !== 'paid' || !is_bool($session['livemode'] ?? null)) return;
+    $session_id = self::stripe_object_id($session['id'] ?? '', $session['livemode'] ? 'cs_live_' : 'cs_test_');
+    if ($session_id === '') return;
+    $mode = $session['livemode'] ? 'live' : 'test';
+    $event_id = 'verified-return-'.$session_id;
+    $recorded_at = current_time('mysql');
+    if (($session['mode'] ?? '') === 'payment') {
+      $metadata = self::stripe_donation_metadata($session['metadata'] ?? [], 'one_off');
+      $intent = $session['payment_intent'] ?? null;
+      if (!is_array($intent) || ($intent['status'] ?? '') !== 'succeeded' || ($intent['livemode'] ?? null) !== $session['livemode']
+          || ($intent['currency'] ?? '') !== ($session['currency'] ?? '') || ($intent['amount_received'] ?? null) !== ($session['amount_total'] ?? null)) return;
+      $id = self::stripe_object_id($intent['id'] ?? '', 'pi_');
+      $amount = $intent['amount_received'] ?? null;
+      if ($metadata !== null && $id !== '' && is_int($amount) && $amount > 0) {
+        self::record_stripe_donation_payment($id, 'succeeded', $event_id, $intent, $metadata, $mode, $recorded_at, $amount, ['session'=>$session_id]);
+      }
+    } elseif (($session['mode'] ?? '') === 'subscription') {
+      // Use only the invoice tied to this Checkout, not a later renewal.
+      $metadata = self::stripe_donation_metadata($session['metadata'] ?? [], 'recurring');
+      $invoice = $session['invoice'] ?? null;
+      if ($metadata === null || !is_array($invoice) || ($invoice['status'] ?? '') !== 'paid' || ($invoice['livemode'] ?? null) !== $session['livemode']
+          || ($invoice['currency'] ?? '') !== ($session['currency'] ?? '') || ($invoice['amount_paid'] ?? null) !== ($session['amount_total'] ?? null)
+          || !is_int($invoice['amount_paid'] ?? null) || $invoice['amount_paid'] <= 0) return;
+      $subscription = self::stripe_object_id($session['subscription'] ?? '', 'sub_');
+      $invoice_subscription = self::stripe_object_id($invoice['parent']['subscription_details']['subscription'] ?? $invoice['subscription'] ?? '', 'sub_');
+      if ($subscription === '' || $invoice_subscription !== $subscription || !empty($invoice['paid_out_of_band'])) return;
+      $id = self::stripe_object_id($invoice['id'] ?? '', 'in_');
+      if ($id === '') return;
+      $paid_at = $invoice['status_transitions']['paid_at'] ?? null;
+      if (is_int($paid_at) && $paid_at > 0) $recorded_at = wp_date('Y-m-d H:i:s', $paid_at);
+      self::record_stripe_donation_payment($id, 'invoice_paid', $event_id, $invoice, $metadata, $mode, $recorded_at, $invoice['amount_paid'], ['subscription'=>$subscription,'session'=>$session_id]);
+    }
+  }
+
   private static function record_stripe_checkout_event(array $object, string $type, string $event_id, string $mode, string $recorded_at): void {
     $session_id = self::stripe_object_id($object['id'] ?? '', 'cs_');
     if ($session_id === '') return;
@@ -1008,6 +1058,21 @@ final class Plugin_Payments_Module {
     foreach ($parts['v1'] as $signature) if (hash_equals($expected, $signature)) return true;
     return false;
   }
+  private static function sanitize_campaign_photos($value): array {
+    $rows = is_string($value) ? preg_split('/\R/', $value, 32) : $value;
+    if (!is_array($rows)) return [];
+    $photos = [];
+    foreach ($rows as $row) {
+      if (!is_string($row) || strlen($row) > 2048) continue;
+      $url = esc_url_raw(trim($row), ['http','https']);
+      $scheme = strtolower((string)wp_parse_url($url, PHP_URL_SCHEME));
+      if (!$url || !in_array($scheme, ['http','https'], true) || !wp_parse_url($url, PHP_URL_HOST)) continue;
+      if (!in_array($url, $photos, true)) $photos[] = $url;
+      if (count($photos) >= 12) break;
+    }
+    return $photos;
+  }
+
   private static function sanitize_campaigns($input, array $existing = []) {
     $campaigns = [];
     if (!is_array($input)) return $campaigns;
@@ -1044,6 +1109,7 @@ final class Plugin_Payments_Module {
         'subtitle'=>sanitize_text_field($row['subtitle'] ?? ''),
         'description'=>sanitize_textarea_field($row['description'] ?? ''),
         'featured_image'=>esc_url_raw($row['featured_image'] ?? ''),
+        'campaign_photos'=>self::sanitize_campaign_photos($row['campaign_photos'] ?? ($previous['campaign_photos'] ?? [])),
         'goal'=>max(0,(float)($row['goal'] ?? 0)),
         'progress'=>0,
         'amount_raised'=>0,
@@ -1110,6 +1176,18 @@ final class Plugin_Payments_Module {
     return !empty($settings['general']['enabled']) && !empty($settings['general']['enable_campaigns'])
       ? array_filter($settings['campaigns'], static fn($campaign)=>in_array($campaign['status'] ?? '', ['active','archived'], true))
       : [];
+  }
+
+  /** Minimal public progress for a confirmed live campaign return. */
+  public static function public_campaign_progress(string $slug): ?array {
+    $campaign = self::public_campaigns()[$slug] ?? null;
+    if (!is_array($campaign) || (float)($campaign['goal'] ?? 0) <= 0) return null;
+    $currency = self::settings()['general']['currency'];
+    $m = self::campaign_with_metrics($campaign, $currency)['_metrics'];
+    return [
+      'label'=>sprintf(__('%1$s raised of %2$s','plugin-ui-suite'), self::money($m['raised'],$currency), self::money($m['goal'],$currency)),
+      'percent'=>(int)round(max(0, min(100, (float)$m['percentage']))),
+    ];
   }
 
   private static function available_campaign(array $settings, string $slug): bool {
@@ -1347,16 +1425,32 @@ final class Plugin_Payments_Module {
       $modal_sizes[$device] = $editorial && $size === $default_size ? $fallback : max(10, min(80, $size));
     }
     $ink = Plugin_UI_Suite_Plugin::button_ink($brand, self::readable_text_color($brand));
+    $scales = [];
+    foreach (['mobile','tablet','desktop'] as $device) {
+      $scales[$device] = max(.5, min(2, (int)($gallery_style['card_scale_'.$device] ?? 100) / 100));
+    }
+    $paw_count = max(0, min(40, (int)($gallery_style['paw_count'] ?? 10)));
+    $paw_opacity = max(0, min(.25, (float)($gallery_style['paw_opacity'] ?? .08)));
+    $active_seen = 0;
     ob_start(); ?>
-    <section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(false, Plugin_UI_Suite_Plugin::widget_visibility_overrides($settings['appearance'])); ?> class="rps-widget rps-campaign-gallery" data-rps-campaign-gallery="<?php echo esc_attr($sequence); ?>" aria-label="<?php esc_attr_e('Donation campaigns','plugin-ui-suite'); ?>" style="--rps-campaign-brand:<?php echo esc_attr($brand); ?>;--rps-campaign-ink:<?php echo esc_attr($ink); ?>;--rps-campaign-background:<?php echo esc_attr($background); ?>;--rps-campaign-muted:<?php echo esc_attr($muted); ?>;--rps-campaign-card-border:<?php echo (int)$border_width; ?>px solid <?php echo esc_attr($border); ?>;--rps-campaign-modal-width:<?php echo (int)$modal_width; ?>px;--rps-campaign-title-m:<?php echo (int)$modal_sizes['mobile']; ?>px;--rps-campaign-title-t:<?php echo (int)$modal_sizes['tablet']; ?>px;--rps-campaign-title-d:<?php echo (int)$modal_sizes['desktop']; ?>px">
+    <section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(false, Plugin_UI_Suite_Plugin::widget_visibility_overrides($settings['appearance'])); ?> class="rps-widget rps-campaign-gallery" data-rps-campaign-gallery="<?php echo esc_attr($sequence); ?>" aria-label="<?php esc_attr_e('Donation campaigns','plugin-ui-suite'); ?>" style="--rps-campaign-brand:<?php echo esc_attr($brand); ?>;--rps-campaign-ink:<?php echo esc_attr($ink); ?>;--rps-campaign-background:<?php echo esc_attr($background); ?>;--rps-campaign-muted:<?php echo esc_attr($muted); ?>;--rps-campaign-card-border:<?php echo (int)$border_width; ?>px solid <?php echo esc_attr($border); ?>;--rps-campaign-modal-width:<?php echo (int)$modal_width; ?>px;--rps-campaign-title-m:<?php echo (int)$modal_sizes['mobile']; ?>px;--rps-campaign-title-t:<?php echo (int)$modal_sizes['tablet']; ?>px;--rps-campaign-title-d:<?php echo (int)$modal_sizes['desktop']; ?>px;--rps-campaign-scale-m:<?php echo esc_attr($scales['mobile']); ?>;--rps-campaign-scale-t:<?php echo esc_attr($scales['tablet']); ?>;--rps-campaign-scale-d:<?php echo esc_attr($scales['desktop']); ?>;--rps-campaign-paw-opacity:<?php echo esc_attr($paw_opacity); ?>">
+      <div class="rps-campaign-paws" aria-hidden="true">
+        <?php for ($paw=0; $paw<$paw_count; $paw++): ?>
+          <svg width="40" height="40" viewBox="0 0 100 100" fill="currentColor" focusable="false"
+            style="inset-block-start:<?php echo (int)(4 + ($paw * 29) % 90); ?>%;inset-inline-start:<?php echo (int)(3 + ($paw * 47 + 17) % 89); ?>%;transform:rotate(<?php echo (int)(($paw * 17) % 47 - 23); ?>deg)">
+            <ellipse cx="50" cy="70" rx="18" ry="20"/><ellipse cx="59" cy="38" rx="6" ry="8"/><ellipse cx="44" cy="41" rx="6" ry="8"/><ellipse cx="73" cy="51" rx="6" ry="8"/><ellipse cx="32" cy="48" rx="6" ry="8"/>
+          </svg>
+        <?php endfor; ?>
+      </div>
       <div class="rps-widget-shell max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative z-10">
         <div class="rps-widget-heading">
           <h2 class="rps-widget-title text-2xl sm:text-3xl md:text-4xl font-extrabold"><?php esc_html_e('Donation campaigns','plugin-ui-suite'); ?></h2>
         </div>
-      <div class="rps-campaign-filter rps-widget-toolbar" role="group" aria-label="<?php esc_attr_e('Campaign status','plugin-ui-suite'); ?>">
+      <div class="rps-campaign-filter rps-widget-toolbar" data-rps-campaign-filter-container="<?php echo empty($settings['appearance']['hide_campaign_filter_container']) ? 'true' : 'false'; ?>" role="group" aria-label="<?php esc_attr_e('Campaign status','plugin-ui-suite'); ?>">
         <button type="button" data-rps-campaign-filter="active" aria-pressed="true" aria-controls="<?php echo esc_attr($instance.'-grid'); ?>"><?php esc_html_e('Active','plugin-ui-suite'); ?></button>
         <button type="button" data-rps-campaign-filter="closed" aria-pressed="false" aria-controls="<?php echo esc_attr($instance.'-grid'); ?>"><?php esc_html_e('Closed','plugin-ui-suite'); ?></button>
       </div>
+      <div class="rps-campaign-stage">
       <p data-rps-campaign-empty="active" role="status" <?php if (array_filter($campaigns, static fn($row)=>($row['status'] ?? 'active') === 'active')) echo 'hidden'; ?>><?php esc_html_e('There are no active campaigns at the moment.','plugin-ui-suite'); ?></p>
       <p data-rps-campaign-empty="closed" role="status" hidden><?php esc_html_e('There are no closed campaigns to show yet.','plugin-ui-suite'); ?></p>
       <div class="rps-campaign-grid" id="<?php echo esc_attr($instance.'-grid'); ?>">
@@ -1364,13 +1458,16 @@ final class Plugin_Payments_Module {
         <?php foreach ($campaigns as $i=>$campaign):
           $title = $campaign['title'] ?: ($campaign['name'] ?: $campaign['slug']);
           $dialog_id = $instance . '-dialog-' . $i;
+          $photos = $campaign['campaign_photos'] ?? [];
+          if (!$photos && !empty($campaign['featured_image'])) $photos = [$campaign['featured_image']];
           $public_url = Plugin_Donation_Campaign_Permalinks::url($campaign['slug'], $gallery_page, $sequence);
           $key = 'gallery-' . $sequence . '-' . hash('sha256', $campaign['slug']);
           $progress = $campaign['_metrics'];
           $closed = ($campaign['status'] ?? '') === 'archived';
           $status = $closed ? 'closed' : 'active';
+          $initially_hidden = $closed || ++$active_seen > 4;
           ?>
-          <article class="rps-animal-card rps-campaign-card" data-rps-campaign-status="<?php echo esc_attr($status); ?>" <?php if ($closed) echo 'hidden'; ?>>
+          <article class="rps-animal-card rps-campaign-card" data-rps-campaign-status="<?php echo esc_attr($status); ?>" data-rps-campaign-metrics-slug="<?php echo esc_attr($campaign['slug']); ?>" <?php if ($initially_hidden) echo 'hidden'; ?>>
             <div class="rps-card-media">
               <?php if (!empty($campaign['featured_image'])): ?><img src="<?php echo esc_url($campaign['featured_image']); ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?>
             </div>
@@ -1385,7 +1482,7 @@ final class Plugin_Payments_Module {
               <<?php echo $control; ?> <?php if ($public_url): ?>href="<?php echo esc_url($public_url); ?>"<?php else: ?>type="button"<?php endif; ?> class="rps-card-link rps-campaign-open" aria-haspopup="dialog" aria-controls="<?php echo esc_attr($dialog_id); ?>" aria-label="<?php echo esc_attr(sprintf(__('View campaign: %s','plugin-ui-suite'),$title)); ?>" data-rps-campaign-open><?php esc_html_e('View campaign','plugin-ui-suite'); ?> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></<?php echo $control; ?>>
             </div>
           </article>
-          <dialog <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="<?php echo esc_attr($dialog_id); ?>" class="rps-campaign-dialog" aria-labelledby="<?php echo esc_attr($dialog_id.'-title'); ?>" data-rps-campaign-dialog data-rps-campaign-slug="<?php echo esc_attr($campaign['slug']); ?>" data-rps-dialog-status="<?php echo esc_attr($status); ?>">
+          <dialog <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="<?php echo esc_attr($dialog_id); ?>" class="rps-campaign-dialog" aria-labelledby="<?php echo esc_attr($dialog_id.'-title'); ?>" data-rps-campaign-dialog data-rps-campaign-slug="<?php echo esc_attr($campaign['slug']); ?>" data-rps-campaign-metrics-slug="<?php echo esc_attr($campaign['slug']); ?>" data-rps-dialog-status="<?php echo esc_attr($status); ?>">
             <div class="rps-campaign-panel rps-dialog-panel">
               <header class="rps-campaign-dialog-heading rps-dialog-header">
                 <div class="min-w-0">
@@ -1393,38 +1490,56 @@ final class Plugin_Payments_Module {
                   <h2 id="<?php echo esc_attr($dialog_id.'-title'); ?>" class="rps-dialog-name"><?php echo esc_html($title); ?></h2>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
+                  <?php if ($public_url): ?>
+                    <button type="button" class="rps-campaign-share-button inline-flex items-center justify-center gap-2 rounded-xl border-2 bg-white shrink-0" aria-label="<?php esc_attr_e('Copy link to this campaign','plugin-ui-suite'); ?>" data-rps-campaign-share="<?php echo esc_url($public_url); ?>" data-copied-text="<?php esc_attr_e('Link copied','plugin-ui-suite'); ?>">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>
+                      <span data-rps-campaign-share-text><?php esc_html_e('Share','plugin-ui-suite'); ?></span>
+                    </button>
+                    <span class="rps-sr-only" role="status" data-rps-campaign-share-status></span>
+                    <input type="url" class="rps-campaign-share-fallback" aria-label="<?php esc_attr_e('Copy this campaign link','plugin-ui-suite'); ?>" value="<?php echo esc_url($public_url); ?>" data-rps-campaign-share-fallback readonly hidden />
+                  <?php endif; ?>
                   <button type="button" class="rps-campaign-close inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white shrink-0" aria-label="<?php esc_attr_e('Close campaign','plugin-ui-suite'); ?>" data-rps-campaign-close autofocus>
                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M18 6L6 18M6 6l12 12"/></svg>
                   </button>
                 </div>
               </header>
-              <div class="rps-campaign-dialog-scroll" tabindex="0" role="region" aria-label="<?php esc_attr_e('Campaign details','plugin-ui-suite'); ?>">
-                <div class="rps-campaign-dialog-body<?php if (empty($campaign['featured_image'])) echo ' rps-campaign-dialog-no-photo'; ?>">
-                  <div class="rps-campaign-dialog-overview">
-                    <?php if (!empty($campaign['featured_image'])): ?>
+              <div class="rps-campaign-dialog-scroll">
+                <div class="rps-campaign-dialog-body<?php if (!$photos && $progress['goal'] <= 0 && $campaign['description'] === '') echo ' rps-campaign-dialog-no-overview'; ?>">
+                  <?php if ($photos || $progress['goal'] > 0 || $campaign['description'] !== ''): ?>
+                  <div class="rps-campaign-dialog-overview" tabindex="0" role="region" aria-label="<?php esc_attr_e('About this campaign','plugin-ui-suite'); ?>">
+                    <?php if ($photos): ?>
                       <div class="rps-campaign-dialog-media">
-                        <div class="relative"><img src="<?php echo esc_url($campaign['featured_image']); ?>" alt="" loading="lazy" decoding="async" /></div>
+                        <div class="relative"><img src="<?php echo esc_url($photos[0]); ?>" alt="<?php echo esc_attr($title); ?>" loading="lazy" decoding="async" data-rps-campaign-main-photo /></div>
+                        <?php if (count($photos) > 1): ?>
+                        <div class="rps-campaign-photo-thumbs" role="group" aria-label="<?php esc_attr_e('Campaign photos','plugin-ui-suite'); ?>">
+                          <?php foreach ($photos as $photo_index=>$photo): ?>
+                            <button type="button" class="rps-modal-photo-thumb" data-rps-campaign-photo="<?php echo esc_url($photo); ?>" data-photo-alt="<?php echo esc_attr(sprintf(__('%1$s photo %2$d','plugin-ui-suite'),$title,$photo_index+1)); ?>" aria-current="<?php echo $photo_index === 0 ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr(sprintf(__('Show photo %d','plugin-ui-suite'),$photo_index+1)); ?>"><img src="<?php echo esc_url($photo); ?>" alt="" loading="lazy" decoding="async" /></button>
+                          <?php endforeach; ?>
+                        </div>
+                        <?php endif; ?>
                       </div>
                     <?php endif; ?>
-                    <?php if ($progress['goal'] > 0 || $public_url): ?>
+                    <?php if ($progress['goal'] > 0): ?>
                       <div class="rps-campaign-dialog-info">
                         <div class="rps-campaign-dialog-progress">
-                          <?php if ($progress['goal'] > 0): ?><h3 class="rps-dialog-detail-heading"><?php esc_html_e('Fundraising progress','plugin-ui-suite'); ?></h3><?php endif; ?>
+                          <h3 class="rps-dialog-detail-heading"><?php esc_html_e('Fundraising progress','plugin-ui-suite'); ?></h3>
                           <?php echo self::render_campaign_thermometer($progress, $settings['general']['currency'], $title); ?>
-                          <?php if ($public_url): ?><div class="rps-campaign-share"><a class="rps-campaign-public-link" href="<?php echo esc_url($public_url); ?>"><?php esc_html_e('Shareable link to this modal','plugin-ui-suite'); ?></a></div><?php endif; ?>
                         </div>
                       </div>
                     <?php endif; ?>
-                  </div>
-                  <div class="rps-campaign-dialog-details">
-                    <?php if ($closed): ?>
-                      <div class="rps-campaign-closed-details">
+                    <?php if ($campaign['description'] !== ''): ?>
+                      <div class="rps-campaign-dialog-description">
                         <h3 class="rps-dialog-section-title"><?php esc_html_e('About this campaign','plugin-ui-suite'); ?></h3>
-                        <?php if ($campaign['description'] !== '') echo wpautop(esc_html($campaign['description'])); ?>
-                        <p class="rps-campaign-closed-badge"><?php esc_html_e('This campaign is closed and is no longer accepting donations.','plugin-ui-suite'); ?></p>
+                        <?php echo wpautop(esc_html($campaign['description'])); ?>
                       </div>
+                    <?php endif; ?>
+                  </div>
+                  <?php endif; ?>
+                  <div class="rps-campaign-dialog-details" tabindex="0" role="region" aria-label="<?php esc_attr_e('Campaign donations','plugin-ui-suite'); ?>">
+                    <?php if ($closed): ?>
+                      <p class="rps-campaign-closed-badge"><?php esc_html_e('This campaign is closed and is no longer accepting donations.','plugin-ui-suite'); ?></p>
                     <?php else: ?>
-                      <?php echo self::render_donation_widget(['campaign'=>$campaign['slug']], $key, false, false); ?>
+                      <?php echo self::render_donation_widget(['campaign'=>$campaign['slug']], $key); ?>
                     <?php endif; ?>
                   </div>
                 </div>
@@ -1433,7 +1548,13 @@ final class Plugin_Payments_Module {
           </dialog>
         <?php endforeach; ?>
         </div>
-        <noscript><p><?php esc_html_e('Enable JavaScript to view closed campaigns, open details or make a donation.','plugin-ui-suite'); ?></p></noscript>
+        </div>
+        <nav class="rps-campaign-pagination" data-rps-campaign-pagination data-rps-campaign-pager-visible="false" aria-hidden="true" aria-label="<?php esc_attr_e('Campaign pages','plugin-ui-suite'); ?>">
+          <button type="button" data-rps-campaign-page-change="-1" aria-controls="<?php echo esc_attr($instance.'-grid'); ?>"><?php esc_html_e('Previous','plugin-ui-suite'); ?></button>
+          <span data-rps-campaign-page-label role="status" aria-live="polite"></span>
+          <button type="button" data-rps-campaign-page-change="1" aria-controls="<?php echo esc_attr($instance.'-grid'); ?>"><?php esc_html_e('Next','plugin-ui-suite'); ?></button>
+        </nav>
+        <noscript><p><?php esc_html_e('Enable JavaScript to browse all campaigns, open details or make a donation.','plugin-ui-suite'); ?></p></noscript>
       </div>
     </section>
     <?php return ob_get_clean();
@@ -1450,7 +1571,7 @@ final class Plugin_Payments_Module {
       '</strong><span aria-hidden="true">' . esc_html($percentage . '%') . '</span></p></div>';
   }
 
-  private static function render_donation_widget($atts, string $return_key = '', bool $show_progress = true, bool $show_campaign_image = true) {
+  private static function render_donation_widget($atts, string $return_key = '') {
     $settings = self::settings();
     $raw_campaign = is_string($atts['campaign'] ?? null) ? trim($atts['campaign']) : '';
     $slug = $raw_campaign === '' ? self::default_campaign_slug($settings) : sanitize_key($raw_campaign);
@@ -1486,15 +1607,16 @@ final class Plugin_Payments_Module {
     $continue_ink=$continue_accent ? Plugin_UI_Suite_Plugin::button_ink($continue_accent, Plugin_UI_Suite_Plugin::contrast_ink($continue_accent)) : '';
     $widget_id=function_exists('wp_unique_id') ? wp_unique_id('plugin-payments-') : 'plugin-payments-'.uniqid();
     $describedby=$widget_id.'-impact '.$widget_id.'-error';
+    $campaign_widget = !empty($s['active_campaign']['slug']);
+    $campaign_modal = $campaign_widget && $return_key !== '';
+    $display_title = $campaign_widget && !$campaign_modal ? ($s['active_campaign']['name'] ?: $s['general']['title']) : $s['general']['title'];
     ob_start(); ?>
-<section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(true, Plugin_UI_Suite_Plugin::widget_visibility_overrides($s['appearance'])); ?> id="<?php echo esc_attr($widget_id); ?>" class="plugin-payments-widget plugin-payments-<?php echo esc_attr($s['appearance']['mode']); ?>" style="--ssp-primary:<?php echo esc_attr($s['appearance']['primary']); ?>;--ssp-on-primary:<?php echo esc_attr(Plugin_UI_Suite_Plugin::button_ink($s['appearance']['primary'], self::readable_text_color($s['appearance']['primary']))); ?>;--ssp-bg:<?php echo esc_attr($s['appearance']['background']); ?>;--ssp-text:<?php echo esc_attr($s['appearance']['text']); ?>;--ssp-radius:<?php echo (int)$s['appearance']['radius']; ?>px<?php if($continue_accent): ?>;--ssp-continue-accent:<?php echo esc_attr($continue_accent); ?>;--ssp-continue-ink:<?php echo esc_attr($continue_ink); ?><?php endif; ?>" data-currency="<?php echo esc_attr($s['general']['currency']); ?>" data-default-type="<?php echo esc_attr($default); ?>" data-provider="<?php echo esc_attr($p?$p->get_id():''); ?>" data-campaign="<?php echo esc_attr($s['active_campaign']['slug'] ?? ''); ?>" data-payment-return-key="<?php echo esc_attr($return_key); ?>" data-fee-rate="<?php echo esc_attr(self::fee_profile($s['active_provider'],$s['general']['currency'])['rate'] ?? 0); ?>" data-fee-fixed="<?php echo esc_attr(self::fee_profile($s['active_provider'],$s['general']['currency'])['fixed'] ?? 0); ?>" aria-labelledby="<?php echo esc_attr($widget_id); ?>-title">
-  <p class="rps-donation-eyebrow rps-widget-title">Support the rescue</p>
-  <h2 class="rps-widget-title" id="<?php echo esc_attr($widget_id); ?>-title"><?php echo esc_html($s['general']['title']); ?></h2>
-  <p class="plugin-payments-subtitle rps-widget-subtitle"><?php echo esc_html($s['general']['subtitle']); ?></p>
-  <?php if($s['general']['intro_text']): ?><p class="plugin-payments-intro"><?php echo esc_html($s['general']['intro_text']); ?></p><?php endif; ?>
-  <?php if($s['general']['learn_more_url']): ?><p><a class="plugin-payments-learn" href="<?php echo esc_url($s['general']['learn_more_url']); ?>"><?php esc_html_e('Learn more','plugin-ui-suite'); ?></a></p><?php endif; ?>
-  <?php if($show_campaign_image && !empty($s['active_campaign']['featured_image'])): ?><img class="plugin-payments-campaign-image" src="<?php echo esc_url($s['active_campaign']['featured_image']); ?>" alt="" loading="lazy" /><?php endif; ?>
-  <?php if($show_progress && !empty($s['active_campaign']['goal'])): $campaign_metrics=$s['active_campaign']['_metrics'] ?? self::campaign_with_metrics($s['active_campaign'],$s['general']['currency'])['_metrics']; $progress=$campaign_metrics['percentage']; ?><div class="plugin-payments-campaign-progress" aria-label="<?php esc_attr_e('Campaign progress','plugin-ui-suite'); ?>"><span style="width:<?php echo esc_attr($progress); ?>%"></span></div><p class="plugin-payments-hint"><?php echo esc_html(self::money($campaign_metrics['raised'] ?? 0,$s['general']['currency']).' raised of '.self::money($s['active_campaign']['goal'],$s['general']['currency'])); ?></p><?php endif; ?>
+<section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(!$campaign_modal, ($campaign_modal ? ['widget_transparent_background'=>1,'widget_wave_style'=>'minimal'] : []) + Plugin_UI_Suite_Plugin::widget_visibility_overrides($s['appearance'])); ?> id="<?php echo esc_attr($widget_id); ?>" class="plugin-payments-widget plugin-payments-<?php echo esc_attr($s['appearance']['mode']); ?>" style="--ssp-primary:<?php echo esc_attr($s['appearance']['primary']); ?>;--ssp-on-primary:<?php echo esc_attr(Plugin_UI_Suite_Plugin::button_ink($s['appearance']['primary'], self::readable_text_color($s['appearance']['primary']))); ?>;--ssp-bg:<?php echo esc_attr($s['appearance']['background']); ?>;--ssp-text:<?php echo esc_attr($s['appearance']['text']); ?>;--ssp-radius:<?php echo (int)$s['appearance']['radius']; ?>px<?php if($continue_accent): ?>;--ssp-continue-accent:<?php echo esc_attr($continue_accent); ?>;--ssp-continue-ink:<?php echo esc_attr($continue_ink); ?><?php endif; ?>" data-currency="<?php echo esc_attr($s['general']['currency']); ?>" data-default-type="<?php echo esc_attr($default); ?>" data-provider="<?php echo esc_attr($p?$p->get_id():''); ?>" data-campaign="<?php echo esc_attr($s['active_campaign']['slug'] ?? ''); ?>" data-payment-return-key="<?php echo esc_attr($return_key); ?>" data-fee-rate="<?php echo esc_attr(self::fee_profile($s['active_provider'],$s['general']['currency'])['rate'] ?? 0); ?>" data-fee-fixed="<?php echo esc_attr(self::fee_profile($s['active_provider'],$s['general']['currency'])['fixed'] ?? 0); ?>" aria-labelledby="<?php echo esc_attr($widget_id); ?>-title">
+  <?php if (!$campaign_widget): ?><p class="rps-donation-eyebrow rps-widget-title">Support the rescue</p><?php endif; ?>
+  <h2 class="rps-widget-title" id="<?php echo esc_attr($widget_id); ?>-title"><?php echo esc_html($display_title); ?></h2>
+  <?php if (!$campaign_widget || $campaign_modal): ?><p class="plugin-payments-subtitle rps-widget-subtitle"><?php echo esc_html($s['general']['subtitle']); ?></p><?php endif; ?>
+  <?php if(!$campaign_widget && $s['general']['intro_text']): ?><p class="plugin-payments-intro"><?php echo esc_html($s['general']['intro_text']); ?></p><?php endif; ?>
+  <?php if((!$campaign_widget || $campaign_modal) && $s['general']['learn_more_url']): ?><p><a class="plugin-payments-learn" href="<?php echo esc_url($s['general']['learn_more_url']); ?>"><?php esc_html_e('Learn more','plugin-ui-suite'); ?></a></p><?php endif; ?>
   <div class="plugin-payments-types<?php echo $supports_intervals ? ' plugin-payments-types-intervals' : ''; ?>" role="tablist" aria-label="<?php esc_attr_e('Donation frequency','plugin-ui-suite'); ?>">
     <?php foreach($choices as $choice=>$option): ?>
       <button id="<?php echo esc_attr($widget_id.'-tab-'.$choice); ?>" type="button" role="tab" data-payment-type="<?php echo esc_attr($choice); ?>" aria-controls="<?php echo esc_attr($widget_id.'-panel-'.$choice); ?>" aria-selected="<?php echo $choice===$default ? 'true' : 'false'; ?>" tabindex="<?php echo $choice===$default ? '0' : '-1'; ?>"<?php echo $choice===$default ? ' class="is-active"' : ''; ?>><?php echo esc_html($option['label']); ?><?php if($choice==='recurring'): ?> <span aria-hidden="true">&hearts;</span><?php endif; ?></button>
@@ -1864,7 +1986,13 @@ final class Plugin_Payments_Module {
     if ($current_section === 'diagnostics') { self::render_payment_diagnostics_page($s, $providers); if (!$embedded) echo '</div>'; return; }
     echo '<form method="post" action="'.esc_url(admin_url('options.php')).'">';
     settings_fields('plugin_payments_settings'); echo '<input type="hidden" name="_wp_http_referer" value="'.esc_url(add_query_arg(['page'=>'plugin-ui-suite','tab'=>'payments','payments_section'=>$current_section], admin_url('admin.php'))).'" />';
-    echo '<section class="plugin-payments-section '.($current_section==='general'?'active':'').'" id="payments-general"><h2>'.esc_html__('General','plugin-ui-suite').'</h2><p class="description">Turn donations on, choose test or live mode, set currency and pick which already-connected integration the donation widget should use.</p><table class="form-table" role="presentation">';
+    echo '<section class="plugin-payments-section '.($current_section==='general'?'active':'').'" id="payments-general"><h2>'.esc_html__('General','plugin-ui-suite').'</h2><p class="description">Turn donations on, set the currency and choose a connected provider. Stripe uses the environment of its configured integration key.</p><table class="form-table" role="presentation">';
+    if (($s['active_provider'] ?? '') === 'stripe') {
+      $key = trim((string)($s['provider_settings']['stripe']['secret_key'] ?? ''));
+      $environment = preg_match('/^(?:sk|rk)_test_/', $key) ? __('Sandbox (test)', 'plugin-ui-suite')
+        : (preg_match('/^(?:sk|rk)_live_/', $key) ? __('Live', 'plugin-ui-suite') : __('Not identified', 'plugin-ui-suite'));
+      echo '<tr><th scope="row">'.esc_html__('Stripe Checkout environment','plugin-ui-suite').'</th><td><strong>'.esc_html($environment).'</strong><p class="description">'.esc_html__('Check Payments in the same Stripe account and sandbox as the connected key. Sandbox donations do not count towards public campaign totals.','plugin-ui-suite').'</p></td></tr>';
+    }
     foreach(['enabled'=>'Enable payments','test_mode'=>'Test mode','live_mode'=>'Live mode'] as $k=>$label) echo '<tr><th>'.esc_html($label).'</th><td><input type="checkbox" name="'.esc_attr($name).'[general]['.esc_attr($k).']" value="1" '.checked($s['general'][$k]??0,1,false).'/></td></tr>';
     echo '<tr><th>'.esc_html__('Currency','plugin-ui-suite').'</th><td><input class="small-text" name="'.esc_attr($name).'[general][currency]" value="'.esc_attr($s['general']['currency']).'"/></td></tr><tr><th>'.esc_html__('Donation provider','plugin-ui-suite').'</th><td><select name="'.esc_attr($name).'[active_provider]">'; foreach($providers as $id=>$p) echo '<option value="'.esc_attr($id).'" '.selected($s['active_provider'],$id,false).'>'.esc_html($p->get_name()).'</option>'; echo '</select><p class="description">Choose from providers connected in Integrations. Credentials and webhooks are no longer managed on the Payments page.</p></td></tr></table></section>';
     if ($current_section === 'providers') $current_section = 'general';
@@ -1884,7 +2012,8 @@ final class Plugin_Payments_Module {
     $campaign_rows = array_values($s['campaigns'] ?? []); $campaign_rows[] = [];
     foreach($campaign_rows as $i=>$campaign){
       echo '<details class="ssp-campaign" '.(!empty($campaign['slug'])?'open':'').'><summary>'.esc_html(!empty($campaign['slug']) ? $campaign['slug'] : __('New campaign','plugin-ui-suite')).'</summary><table class="form-table" role="presentation">';
-      foreach(['slug'=>'Short name (used in shortcode)','name'=>'Campaign Name','featured_image'=>'Image','end_date'=>'End date'] as $k=>$label) echo '<tr><th>'.esc_html($label).'</th><td><input class="regular-text" name="'.esc_attr($name).'[campaigns]['.(int)$i.']['.esc_attr($k).']" value="'.esc_attr($campaign[$k]??'').'"/></td></tr>';
+      foreach(['slug'=>'Short name (used in shortcode)','name'=>'Campaign Name','featured_image'=>'Featured image (gallery card)','end_date'=>'End date'] as $k=>$label) echo '<tr><th>'.esc_html($label).'</th><td><input class="regular-text" name="'.esc_attr($name).'[campaigns]['.(int)$i.']['.esc_attr($k).']" value="'.esc_attr($campaign[$k]??'').'"/></td></tr>';
+      echo '<tr><th scope="row">'.esc_html__('Modal photo gallery','plugin-ui-suite').'</th><td><div data-rps-campaign-photo-editor><p><button type="button" class="button" data-rps-campaign-photo-picker>'.esc_html__('Choose photos from media library','plugin-ui-suite').'</button></p><ol data-rps-campaign-photo-order></ol><details><summary>'.esc_html__('Edit photo URLs directly','plugin-ui-suite').'</summary><textarea class="large-text code" rows="4" aria-label="'.esc_attr__('Modal photo URLs, in order','plugin-ui-suite').'" data-rps-campaign-photo-urls name="'.esc_attr($name).'[campaigns]['.(int)$i.'][campaign_photos]">'.esc_textarea(implode("\n", $campaign['campaign_photos'] ?? [])).'</textarea></details><p class="description">'.esc_html__('Add up to 12 photos in the order you want them shown. The first photo opens in the modal. Leave empty to use the featured image. This does not change the gallery card image.','plugin-ui-suite').'</p></div></td></tr>';
       echo '<tr><th>'.esc_html__('Description','plugin-ui-suite').'</th><td><textarea class="large-text" rows="3" name="'.esc_attr($name).'[campaigns]['.(int)$i.'][description]">'.esc_textarea($campaign['description']??'').'</textarea></td></tr>';
       echo '<tr><th>'.esc_html__('Goal','plugin-ui-suite').'</th><td><input class="small-text" name="'.esc_attr($name).'[campaigns]['.(int)$i.'][goal]" value="'.esc_attr($campaign['goal']??'').'"/><p class="description">Amount raised is calculated automatically from successful donations assigned to this campaign.</p></td></tr><tr><th>'.esc_html__('Status','plugin-ui-suite').'</th><td><select name="'.esc_attr($name).'[campaigns]['.(int)$i.'][status]"><option value="active" '.selected($campaign['status']??'active','active',false).'>Active</option><option value="archived" '.selected($campaign['status']??'active','archived',false).'>Archived</option></select> <label><input type="checkbox" name="'.esc_attr($name).'[campaigns]['.(int)$i.'][default_campaign]" value="1" '.checked($campaign['default_campaign']??0,1,false).'/> '.esc_html__('Default Campaign','plugin-ui-suite').'</label></td></tr>';
       foreach(['primary'=>'Colour'] as $k=>$label) echo '<tr><th>'.esc_html($label).'</th><td><input type="color" name="'.esc_attr($name).'[campaigns]['.(int)$i.']['.esc_attr($k).']" value="'.esc_attr($campaign[$k]??'#ffffff').'"/></td></tr>';
@@ -1907,7 +2036,7 @@ final class Plugin_Payments_Module {
     echo '</div><p><button type="button" class="button" id="ssp-add-campaign">'.esc_html__('Add another campaign','plugin-ui-suite').'</button></p><script>document.getElementById("ssp-add-campaign").addEventListener("click",function(){var c=document.querySelector("#ssp-campaigns .ssp-campaign:last-child"),n=c.cloneNode(true),i=document.querySelectorAll("#ssp-campaigns .ssp-campaign").length;n.querySelector("summary").textContent="New campaign";n.querySelectorAll("[name]").forEach(function(el){el.name=el.name.replace(/\\[campaigns\\]\\[\\d+\\]/,"[campaigns]["+i+"]");var label=el.getAttribute("aria-label");if(label)el.setAttribute("aria-label",label.replace(/ row \d+ /i," row "+(i+1)+" "));if(el.type==="checkbox"){el.checked=false;el.value="1";}else if(el.tagName==="SELECT"){el.value="active";}else if(el.type==="color"){el.value="#ffffff";}else{el.value="";}});n.open=true;c.parentNode.appendChild(n);});document.getElementById("ssp-campaigns").addEventListener("change",function(event){var field=event.target;if(field.type==="checkbox"&&field.checked&&field.name.endsWith("[default_campaign]")){this.querySelectorAll("input[type=checkbox]").forEach(function(box){if(box!==field&&box.name.endsWith("[default_campaign]"))box.checked=false;});}});</script>';
     echo '</section><section class="plugin-payments-section '.($current_section==='gift-aid'?'active':'').'" id="payments-gift-aid"><h2>'.esc_html__('Gift Aid','plugin-ui-suite').'</h2><table class="form-table" role="presentation"><tr><th>Enable</th><td><input type="checkbox" name="'.esc_attr($name).'[gift_aid][enabled]" value="1" '.checked($s['gift_aid']['enabled']??0,1,false).'/></td></tr><tr><th>Consent wording</th><td><input class="regular-text" name="'.esc_attr($name).'[gift_aid][wording]" value="'.esc_attr($s['gift_aid']['wording']??'').'"/></td></tr><tr><th>Declaration text</th><td><textarea class="large-text" rows="3" name="'.esc_attr($name).'[gift_aid][declaration]">'.esc_textarea($s['gift_aid']['declaration']??'').'</textarea></td></tr><tr><th>Behaviour</th><td><label><input type="checkbox" name="'.esc_attr($name).'[gift_aid][required]" value="1" '.checked($s['gift_aid']['required']??0,1,false).'/> Required</label> <label><input type="checkbox" name="'.esc_attr($name).'[gift_aid][store_declaration]" value="1" '.checked($s['gift_aid']['store_declaration']??0,1,false).'/> Store declaration</label></td></tr></table></section><section class="plugin-payments-section '.($current_section==='fees'?'active':'').'" id="payments-fees"><h2>'.esc_html__('Cover Processing Fees','plugin-ui-suite').'</h2><table class="form-table" role="presentation"><tr><th>Enable</th><td><input type="checkbox" name="'.esc_attr($name).'[fee_recovery][enabled]" value="1" '.checked($s['fee_recovery']['enabled']??0,1,false).'/></td></tr><tr><th>Who covers fees?</th><td><select name="'.esc_attr($name).'[fee_recovery][payer]"><option value="rescue" '.selected($s['fee_recovery']['payer']??'rescue','rescue',false).'>Rescue absorbs fees</option><option value="donor" '.selected($s['fee_recovery']['payer']??'rescue','donor',false).'>Donor covers fees</option></select><p class="description">Fees are calculated automatically from the active provider profile.</p></td></tr><tr><th>Advanced override</th><td><label><input type="checkbox" name="'.esc_attr($name).'[fee_recovery][override_defaults]" value="1" '.checked($s['fee_recovery']['override_defaults']??0,1,false).'/> Override provider defaults</label> <input class="small-text" placeholder="%" name="'.esc_attr($name).'[fee_recovery][percentage]" value="'.esc_attr($s['fee_recovery']['percentage']??'').'"/> <input class="small-text" placeholder="fixed" name="'.esc_attr($name).'[fee_recovery][fixed]" value="'.esc_attr($s['fee_recovery']['fixed']??'').'"/></td></tr><tr><th>Custom wording</th><td><input class="regular-text" name="'.esc_attr($name).'[fee_recovery][wording]" value="'.esc_attr($s['fee_recovery']['wording']??'').'"/></td></tr></table></section>';
     echo '<section class="plugin-payments-section '.($current_section==='appearance'?'active':'').'" id="payments-appearance"><h2>'.esc_html__('Appearance','plugin-ui-suite').'</h2><table class="form-table" role="presentation">';
-    foreach (['hide_widget_title'=>'Hide title','hide_widget_header'=>'Hide header','transparent_widget_background'=>'Transparent background'] as $key=>$label) {
+    foreach (['hide_widget_title'=>'Hide title','hide_widget_header'=>'Hide header','transparent_widget_background'=>'Transparent background','hide_campaign_filter_container'=>'Hide campaign status toggle container'] as $key=>$label) {
       $field = esc_attr($name).'[appearance]['.esc_attr($key).']';
       echo '<tr><th scope="row">'.esc_html($label).'</th><td><input type="hidden" name="'.$field.'" value="0" /><label><input type="checkbox" name="'.$field.'" value="1" '.checked(!empty($s['appearance'][$key]),true,false).' /> '.esc_html($label).'</label></td></tr>';
     }

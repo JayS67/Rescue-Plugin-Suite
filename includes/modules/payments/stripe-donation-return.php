@@ -68,8 +68,12 @@ final class Plugin_Stripe_Donation_Return {
       $state = 'unverified';
       if (!is_wp_error($session) && ($session['id'] ?? '') === $return['session_id']
           && ($session['metadata']['source'] ?? '') === 'plugin_payments'
+          && ($session['metadata']['campaign'] ?? '') === ($return['campaign'] ?? '')
           && is_string($session['metadata']['return_ref'] ?? null) && hash_equals($reference, $session['metadata']['return_ref'])) {
-        if (($session['payment_status'] ?? '') === 'paid') $state = 'paid';
+        if (($session['payment_status'] ?? '') === 'paid') {
+          $state = 'paid';
+          Plugin_Payments_Module::reconcile_paid_stripe_donation($session);
+        }
         elseif (($session['status'] ?? '') === 'expired') $state = 'expired';
         elseif (($session['status'] ?? '') === 'complete') $state = 'pending';
         elseif (($session['status'] ?? '') === 'open') {
@@ -83,14 +87,20 @@ final class Plugin_Stripe_Donation_Return {
       set_transient($key, $return, max(1, $return['expires'] - time()));
     }
     $copy = [
-      'paid' => $return['thank_you'] ?: __('Thank you. Your donation was received.', 'plugin-ui-suite'),
+      'paid' => strpos($return['session_id'], 'cs_test_') === 0
+        ? __('Stripe confirmed your test donation. No money was collected, and public campaign progress is unchanged.', 'plugin-ui-suite')
+        : ($return['thank_you'] ?: __('Thank you. Your donation was received.', 'plugin-ui-suite')),
       'expired' => __('Checkout expired and the donation was not completed. You can try again below.', 'plugin-ui-suite'),
       'pending' => __('Your payment is still being processed. Please don’t donate again for this payment.', 'plugin-ui-suite'),
       'failed' => __('Your payment didn’t go through. You can try again below.', 'plugin-ui-suite'),
       'incomplete' => __('Checkout was not completed. You can return to the donation form below.', 'plugin-ui-suite'),
       'unverified' => __('We couldn’t confirm your donation yet. Check for a Stripe receipt before trying again.', 'plugin-ui-suite'),
     ];
-    return ['state'=>$state, 'message'=>$copy[$state] ?? $copy['unverified'], 'campaign'=>$return['campaign'], 'widget'=>$return['widget'], 'widget_key'=>$return['widget_key'] ?? ''];
+    $result = ['state'=>$state, 'message'=>$copy[$state] ?? $copy['unverified'], 'campaign'=>$return['campaign'], 'widget'=>$return['widget'], 'widget_key'=>$return['widget_key'] ?? ''];
+    if ($state === 'paid' && strpos($return['session_id'], 'cs_live_') === 0 && !empty($return['campaign'])) {
+      $result['progress'] = Plugin_Payments_Module::public_campaign_progress($return['campaign']);
+    }
+    return $result;
   }
 
   public static function handle_result() {

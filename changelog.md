@@ -1,3 +1,9 @@
+## 15.3.21
+- Verify Stripe Checkout before showing donation success. Count a verified live donation only once, and keep sandbox payments out of public totals.
+- Add reorderable campaign photos, a split campaign modal and clipboard sharing on campaign and Adopted modals.
+- Use fixed campaign gallery pages: four across on desktop, two by two on tablet and phone, with a setting to hide the filter container.
+- Show the campaign name and donation controls in individual embeds without repeating the description.
+
 ## 15.3.20
 - Match campaign cards and modals to the animal galleries, with horizontal progress bars in both.
 - Open shared campaign links in the gallery modal rather than on a separate page; redirect older links to the gallery.
