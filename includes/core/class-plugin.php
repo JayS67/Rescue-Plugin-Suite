@@ -438,7 +438,7 @@ final class Plugin_UI_Suite_Plugin {
         'hide_widget_title' => 0,
         'title_text' => 'Featured animal',
         'subtitle_text' => 'Meet the animals looking for a home',
-        'button_text' => 'View animal',
+        'button_text' => 'Meet {name}',
         'layout_order' => "image\ntitle\nmeta\nbutton",
       ],
       'quiz' => [
@@ -2179,6 +2179,8 @@ final class Plugin_UI_Suite_Plugin {
       if (array_key_exists($old, $legacy) && !array_key_exists($new, $featured)) $mapped[$new] = $legacy[$old];
     }
     $result = array_merge($defaults, $mapped, $featured);
+    // Move the previous stock label to the new default without changing custom copy.
+    if ($result['button_text'] === 'View animal') $result['button_text'] = $defaults['button_text'];
     $result['manual_ids'] = self::normalise_featured_ids($result['manual_ids'] ?: $result['manual_id']);
     $result['count'] = max(1, min(12, (int)$result['count']));
     return $result;
@@ -2207,7 +2209,7 @@ final class Plugin_UI_Suite_Plugin {
     } elseif ($sub === 'help') {
       echo '<div class="plugin-suite-card"><h2>Featured Animal help</h2><p>Choose how many animals to feature, or list specific animal IDs in display order. Random, newest and longest-resident selections respect the count. Manual mode skips animals no longer available; visitors can browse additional cards with the navigation controls.</p></div>';
     } else {
-      echo '<div class="plugin-suite-card"><h2>Featured Animal</h2><table class="form-table">'; ob_start(); self::checkbox_input('featured','enabled',$f['enabled'],'Enable Featured Animal shortcode'); self::row('Enable', ob_get_clean()); foreach (['shortcode'=>'Shortcode','title_text'=>'Title','subtitle_text'=>'Subtitle','button_text'=>'Button text'] as $k=>$label){ ob_start(); self::text_input('featured',$k,$f[$k]); self::row($label, ob_get_clean()); } echo '</table></div>'; self::preview_frame_custom('featured','Featured Animal preview');
+      echo '<div class="plugin-suite-card"><h2>Featured Animal</h2><table class="form-table">'; ob_start(); self::checkbox_input('featured','enabled',$f['enabled'],'Enable Featured Animal shortcode'); self::row('Enable', ob_get_clean()); foreach (['shortcode'=>'Shortcode','title_text'=>'Title','subtitle_text'=>'Subtitle','button_text'=>'Button text'] as $k=>$label){ ob_start(); self::text_input('featured',$k,$f[$k]); if ($k === 'button_text') echo '<p class="description">Use <code>{name}</code> for the animal’s name, for example <code>Meet {name}</code>.</p>'; self::row($label, ob_get_clean()); } echo '</table></div>'; self::preview_frame_custom('featured','Featured Animal preview');
     }
     echo '</div>'; self::form_end();
   }

@@ -1,3 +1,7 @@
+## 15.3.23
+
+- Featured Animals buttons now say “Meet” followed by the animal’s name by default. Custom labels are preserved and can include `{name}`.
+
 ## 15.3.22
 - Show photos in individual campaign embeds and let admins hide the campaign title without hiding the photos or donation controls.
 - Open campaign modals from anywhere on a card. Add separate left, centre and right alignment settings for card and status buttons.
