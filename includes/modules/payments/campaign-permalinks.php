@@ -1,13 +1,14 @@
 <?php
-/** Public campaign pages and their canonical URLs. */
+/** Shareable campaign modal links; WordPress always renders the existing gallery page. */
 if (!defined('ABSPATH')) exit;
 
 final class Plugin_Donation_Campaign_Permalinks {
-  private const PREFIX = 'donation-campaigns';
-  private const QUERY = 'rps_donation_campaign';
+  const QUERY = 'rps_donation_campaign';
+  const GALLERY = 'rps_campaign_gallery';
+  private const GALLERY_TAG = 'donation_campaign_gallery';
+  private const LEGACY_PREFIX = 'donation-campaigns';
   private const SITEMAP_QUERY = 'rps_donation_campaign_sitemap';
   private const SITEMAP_PATH = 'rps-donation-campaigns-sitemap.xml';
-  private static $current = null;
 
   public static function register() {
     add_action('template_redirect', [__CLASS__, 'route'], 1);
@@ -19,30 +20,51 @@ final class Plugin_Donation_Campaign_Permalinks {
     return is_string($slug) && (bool)preg_match('/^[a-z0-9_-]{1,200}$/D', $slug);
   }
 
-  private static function published_page_at(string $path): bool {
-    $post = get_page_by_path($path, OBJECT, ['page', 'post']);
-    return $post && $post->post_status === 'publish';
+  private static function public_post(int $id) {
+    $post = $id ? get_post($id) : null;
+    return $post && $post->post_status === 'publish' && $post->post_password === '' && is_post_type_viewable($post->post_type)
+      ? $post : null;
   }
 
-  public static function url($slug): string {
+  private static function has_gallery($post): bool {
+    return $post && has_shortcode($post->post_content, self::GALLERY_TAG);
+  }
+
+  private static function discovered_page(): int {
+    static $id;
+    if ($id !== null) return $id;
+    // A site can identify a builder/template-driven public gallery without
+    // creating or editing any WordPress pages.
+    $configured = (int)apply_filters('plugin_payments_campaign_gallery_page_id', 0);
+    if (self::public_post($configured)) return $id = $configured;
+    $posts = get_posts(['post_type'=>['page','post'], 'post_status'=>'publish', 'has_password'=>false,
+      's'=>self::GALLERY_TAG, 'search_columns'=>['post_content'], 'numberposts'=>100, 'orderby'=>'ID', 'order'=>'ASC']);
+    foreach ($posts as $post) if (self::has_gallery($post)) return $id = (int)$post->ID;
+    return $id = 0;
+  }
+
+  public static function url($slug, int $page_id=0, int $gallery=0): string {
     if (!self::good_slug($slug)) return '';
-    $path = self::PREFIX . '/' . $slug;
-    if (get_option('permalink_structure') && !self::published_page_at($path)) {
-      return home_url(user_trailingslashit('/' . $path, 'single'));
-    }
-    return add_query_arg(self::QUERY, $slug, home_url('/'));
+    $post = self::public_post($page_id) ?: self::public_post(self::discovered_page());
+    $url = $post ? get_permalink($post) : false;
+    if (!$url) return '';
+    $args = [self::QUERY=>$slug];
+    if ($gallery > 1) $args[self::GALLERY] = $gallery;
+    return add_query_arg($args, $url);
   }
 
   private static function sitemap_url(): string {
-    if (get_option('permalink_structure')) return home_url('/' . self::SITEMAP_PATH);
-    return add_query_arg(self::SITEMAP_QUERY, '1', home_url('/'));
+    return get_option('permalink_structure') ? home_url('/' . self::SITEMAP_PATH)
+      : add_query_arg(self::SITEMAP_QUERY, '1', home_url('/'));
   }
 
   public static function sitemap_urls(): array {
     if (!(int)get_option('blog_public')) return [];
+    $page = self::discovered_page();
+    if (!$page) return [];
     $urls = [];
     foreach (Plugin_Payments_Module::public_campaigns() as $slug=>$campaign) {
-      $url = self::url($slug);
+      $url = self::url($slug, $page);
       if ($url !== '') $urls[] = ['loc'=>$url];
     }
     return $urls;
@@ -70,7 +92,7 @@ final class Plugin_Donation_Campaign_Permalinks {
     global $wp, $wp_query;
     if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET','HEAD'], true)) return;
     $path = trim((string)($wp->request ?? ''), '/');
-    if (($path === self::SITEMAP_PATH && !self::published_page_at($path)) ||
+    if (($path === self::SITEMAP_PATH && !is_singular()) ||
         ($path === '' && ($_GET[self::SITEMAP_QUERY] ?? null) === '1')) {
       $urls = self::sitemap_urls();
       if (!$urls) { status_header(404); exit; }
@@ -82,67 +104,50 @@ final class Plugin_Donation_Campaign_Permalinks {
       echo '</urlset>';
       exit;
     }
-    $slug = null;
-    $is_page_link = $path === '' && array_key_exists(self::QUERY, $_GET);
-    if (preg_match('~^' . self::PREFIX . '/([^/]+)$~D', $path, $match)) {
-      if (self::published_page_at($path)) return; // Existing site content wins.
-      $slug = rawurldecode($match[1]);
-    } elseif ($is_page_link) {
-      $slug = is_string($_GET[self::QUERY]) ? wp_unslash($_GET[self::QUERY]) : '';
-    } else return;
+    $legacy_path = preg_match('~^' . self::LEGACY_PREFIX . '/([^/]+)$~D', $path, $match) && !is_singular();
+    $has_query = array_key_exists(self::QUERY, $_GET);
+    if (!$legacy_path && !$has_query) return;
+    $query = $has_query && is_string($_GET[self::QUERY]) ? wp_unslash($_GET[self::QUERY]) : '';
+    $slug = $legacy_path ? rawurldecode($match[1]) : $query;
     $campaign = self::good_slug($slug) ? (Plugin_Payments_Module::public_campaigns()[$slug] ?? null) : null;
-    if (!$campaign) {
-      if ($wp_query) $wp_query->set_404();
-      status_header(404);
-      remove_action('template_redirect', 'redirect_canonical');
-      remove_action('template_redirect', 'wp_old_slug_redirect');
+    $post = is_singular() ? self::public_post((int)get_queried_object_id()) : null;
+    if (!$legacy_path && $post && $campaign && (self::has_gallery($post) || $post->ID === self::discovered_page())) {
+      // Let WordPress and the theme render their original page. The campaign
+      // query opens the correct modal and supplies only search/share metadata.
+      self::set_modal_metadata($campaign, self::url($slug) ?: self::url($slug, (int)$post->ID));
       return;
     }
-    $title = $campaign['title'] ?: ($campaign['name'] ?: $slug);
-    $description = wp_trim_words(wp_strip_all_tags($campaign['description'] ?: $campaign['subtitle']), 30, '…');
-    self::$current = ['title'=>$title, 'description'=>$description, 'image'=>$campaign['featured_image'], 'url'=>self::url($slug), 'campaign'=>$campaign];
-    if ($wp_query) { $wp_query->is_404 = false; $wp_query->is_home = false; }
-    status_header(200);
-    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
-    if (isset($_GET[Plugin_Stripe_Donation_Return::QUERY_ARG])) nocache_headers();
+    $legacy_root_query = $path === '' && $has_query && !isset($_GET['page_id']) && !isset($_GET['p']);
+    if (!$legacy_path && !$legacy_root_query) return;
+    $url = $campaign ? self::url($slug) : '';
+    if ($url) {
+      $extra = [];
+      foreach (['utm_source','utm_medium','utm_campaign','utm_content','utm_term',Plugin_Stripe_Donation_Return::QUERY_ARG] as $name) {
+        if (isset($_GET[$name]) && is_string($_GET[$name])) $extra[$name] = substr(sanitize_text_field(wp_unslash($_GET[$name])), 0, 200);
+      }
+      nocache_headers();
+      if (wp_safe_redirect(add_query_arg($extra,$url), 302, 'Rescue Plugin Suite')) exit;
+    }
+    if ($wp_query) $wp_query->set_404();
+    status_header(404);
     remove_action('template_redirect', 'redirect_canonical');
     remove_action('template_redirect', 'wp_old_slug_redirect');
+  }
+
+  private static function set_modal_metadata(array $campaign, string $url) {
+    $title = $campaign['title'] ?: ($campaign['name'] ?: $campaign['slug']);
+    $description = wp_trim_words(wp_strip_all_tags($campaign['description'] ?: $campaign['subtitle']), 30, '…');
+    $image = $campaign['featured_image'];
     remove_action('wp_head', 'rel_canonical');
     add_filter('pre_get_document_title', static fn()=>$title . ' | ' . get_bloginfo('name'));
-    add_action('wp_head', [__CLASS__, 'metadata'], 2);
-    // Prevent seo plugins from outputting a conflicting canonical from the underlying query.
     add_filter('wpseo_canonical', '__return_false', 99);
     add_filter('rank_math/frontend/canonical', '__return_false', 99);
-    Plugin_Payments_Module::enqueue_frontend_assets();
-    add_filter('template_include', static fn()=>__DIR__ . '/campaign-permalink-view.php', PHP_INT_MAX);
-  }
-
-  public static function metadata() {
-    $m = self::$current;
-    if (!$m) return;
-    echo '<link rel="canonical" href="'.esc_url($m['url']).'">'."\n";
-    if ($m['description'] !== '') echo '<meta name="description" content="'.esc_attr($m['description']).'">'."\n";
-    foreach (['og:type'=>'website','og:title'=>$m['title'],'og:description'=>$m['description'],'og:url'=>$m['url'],'og:image'=>$m['image']] as $key=>$value) {
-      if ($value !== '') echo '<meta property="'.esc_attr($key).'" content="'.esc_attr($value).'">'."\n";
-    }
-  }
-
-  public static function render_current() {
-    if (!self::$current) return;
-    $body = Plugin_Payments_Module::render_public_campaign_page(self::$current['campaign'], self::$current['title']);
-    if (!function_exists('wp_is_block_theme') || !wp_is_block_theme()) {
-      get_header();
-      echo $body; // Rendered by the escaped campaign widget.
-      get_footer();
-      return;
-    }
-    // Keep native header/footer parts on block themes without requiring a created post.
-    $head = do_blocks('<!-- wp:template-part {"slug":"header","tagName":"header"} /-->');
-    $foot = do_blocks('<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->');
-    ?><!doctype html>
-    <html <?php language_attributes(); ?>>
-    <head><meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head>
-    <body <?php body_class(); ?>><?php wp_body_open(); ?><div class="wp-site-blocks"><?php echo $head . $body . $foot; ?></div><?php wp_footer(); ?></body>
-    </html><?php
+    add_action('wp_head', static function () use ($url,$title,$description,$image) {
+      echo '<link rel="canonical" href="'.esc_url($url).'">'."\n";
+      if ($description !== '') echo '<meta name="description" content="'.esc_attr($description).'">'."\n";
+      foreach (['og:type'=>'website','og:title'=>$title,'og:description'=>$description,'og:url'=>$url,'og:image'=>$image] as $key=>$value) {
+        if ($value !== '') echo '<meta property="'.esc_attr($key).'" content="'.esc_attr($value).'">'."\n";
+      }
+    }, 2);
   }
 }

@@ -1,5 +1,11 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.19
+Stable tag: 15.3.20
+
+15.3.20
+- Match campaign cards and modals to the animal galleries, with horizontal progress bars in both.
+- Open shared campaign links in the gallery modal rather than on a separate page; redirect older links to the gallery.
+- Keep adopted and adoptable cat links working as cats move between galleries, and do not leave a duplicate profile behind after closing the modal.
+- Use My Story for adopted cards and story sections, and keep the Adopted scroll hint on tablet and mobile only.
 
 15.3.19
 - Correct Stripe donation amounts and avoid counting one payment twice; report Live and Sandbox separately.
