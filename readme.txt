@@ -1,5 +1,9 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.24
+Stable tag: 15.3.25
+
+15.3.25
+- Give the Enquiries Active and Pending Adoption pills separate background and text colours.
+- Make both colours editable for Apply to adopt and Filters, including the Filters icon.
 
 15.3.24
 - Updated Adoptables modal wording and toolbar colours, with separate reservation label text and colour settings.
