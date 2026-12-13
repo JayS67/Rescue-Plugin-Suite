@@ -1,5 +1,8 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.23
+Stable tag: 15.3.24
+
+15.3.24
+- Updated Adoptables modal wording and toolbar colours, with separate reservation label text and colour settings.
 
 15.3.23
 Featured Animals buttons now say “Meet” followed by the animal’s name.
