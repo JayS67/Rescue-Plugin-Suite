@@ -1,3 +1,8 @@
+## 15.3.25
+
+- Give the Enquiries Active and Pending Adoption pills separate background and text colours.
+- Make both colours editable for Apply to adopt and Filters, including the Filters icon.
+
 ## 15.3.24
 
 - Use “More about me” in Adoptables modals and retain “My Story” in Adopted modals.

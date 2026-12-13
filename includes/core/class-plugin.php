@@ -345,6 +345,9 @@ final class Plugin_UI_Suite_Plugin {
         'modal_global_text' => "If you think this kitty could be the perfect match for you, please complete the adoption application form located below our adoptable cats.\n\nWe do not rehome on a first-come, first-served basis; instead, we carefully match each of our precious cats and kittens with the most suitable homes. Therefore, if you see the enquiries active label, rest assured you can still apply! 🐾✨\n\nAll of our cats are rehomed vaccinated, flea and worm treated, microchipped, neutered (if old enough), and with 5 weeks free pet insurance provided by Agria.\n\nTo ensure every cat goes to the right home, all applicants will require a homecheck and as always, adoption fees apply. ✅\n\nWith love,\nYour rescue team 🐾",
         'show_reservation_label' => 1, 'show_pending_reservation_label' => 1, 'show_other_reservation_label' => 1, 'reservation_pending_label' => 'Pending Adoption', 'reservation_active_label' => 'Enquiries Active',
         'reservation_pending_text_color' => '#ffffff', 'reservation_active_text_color' => '#ffffff',
+        'reservation_pending_bg_color' => '', 'reservation_active_bg_color' => '',
+        'general_apply_bg_color' => '#febc0f', 'general_apply_text_color' => '',
+        'filters_button_bg_color' => '#7b27a7', 'filters_button_text_color' => '#ffffff',
         'reservation_label_halign' => 'left', 'reservation_label_valign' => 'top',
         'card_border_enabled' => 1, 'card_border_color' => '#401268', 'card_border_weight' => 2,
         'enable_deep_links' => 1, 'share_button_text' => 'Share', 'share_copied_text' => 'Link copied',
@@ -900,6 +903,11 @@ final class Plugin_UI_Suite_Plugin {
     wp_enqueue_style('plugin-suite-admin', PLUGIN_SUITE_URL . 'assets/css/admin.css', [], PLUGIN_SUITE_VERSION);
     wp_enqueue_script('plugin-suite-admin-help', PLUGIN_SUITE_URL . 'assets/js/admin-help.js', [], PLUGIN_SUITE_VERSION, true);
     wp_enqueue_script('plugin-suite-admin-sortable', PLUGIN_SUITE_URL . 'assets/js/admin-sortable.js', [], PLUGIN_SUITE_VERSION, true);
+    if (sanitize_key($_GET['tab'] ?? '') === 'adoptables') {
+      wp_enqueue_style('wp-color-picker');
+      wp_enqueue_script('wp-color-picker');
+      wp_add_inline_script('wp-color-picker', 'jQuery(function($){$(".rps-optional-colour").wpColorPicker();});');
+    }
   }
 
   public static function enqueue_block_editor_assets() {
@@ -1293,7 +1301,7 @@ final class Plugin_UI_Suite_Plugin {
 
   private static function colour_keys($section) {
     $map = [
-      'adoptables' => ['brand_color','background_color','text_muted_color','modal_divider_color','card_border_color','apply_button_bg_color','apply_button_text_color','apply_button_border_color','reservation_pending_text_color','reservation_active_text_color','bonded_label_bg_color','bonded_label_text_color','indoor_only_label_bg_color','indoor_only_label_text_color'],
+      'adoptables' => ['brand_color','background_color','text_muted_color','modal_divider_color','card_border_color','apply_button_bg_color','apply_button_text_color','apply_button_border_color','reservation_pending_text_color','reservation_active_text_color','reservation_pending_bg_color','reservation_active_bg_color','general_apply_bg_color','general_apply_text_color','filters_button_bg_color','filters_button_text_color','bonded_label_bg_color','bonded_label_text_color','indoor_only_label_bg_color','indoor_only_label_text_color'],
       'adopted' => ['brand_color','background_color','text_primary_color','text_muted_color','card_border_color'],
       'stats' => ['brand_color','background_color','card_border_color','icon_color','icon_background_color','simplified_text_color','simplified_display_color','simplified_line_color','simplified_background_color'],
     ];
@@ -1686,6 +1694,10 @@ final class Plugin_UI_Suite_Plugin {
   private static function text_input($section,$key,$value,$class='regular-text'){ printf('<input type="text" name="%s" value="%s" class="%s" aria-label="%s" data-rps-fallback-label="1" />', esc_attr(self::field_name($section,$key)), esc_attr($value), esc_attr($class), esc_attr(self::field_label($section,$key))); }
   private static function number_input($section,$key,$value,$min,$max,$step=1){ printf('<input type="number" name="%s" value="%s" min="%s" max="%s" step="%s" class="small-text" aria-label="%s" data-rps-fallback-label="1" />', esc_attr(self::field_name($section,$key)), esc_attr($value), esc_attr($min), esc_attr($max), esc_attr($step), esc_attr(self::field_label($section,$key))); }
   private static function colour_input($section,$key,$value){ printf('<input type="color" name="%s" value="%s" aria-label="%s" data-rps-fallback-label="1" /> <code>%s</code>', esc_attr(self::field_name($section,$key)), esc_attr($value), esc_attr(self::field_label($section,$key)), esc_html($value)); }
+  private static function optional_colour_input($section,$key,$value,$help){
+    printf('<input type="text" class="rps-optional-colour" name="%s" value="%s" maxlength="7" /> <p class="description">%s</p>',
+      esc_attr(self::field_name($section,$key)), esc_attr($value), esc_html($help));
+  }
   private static function checkbox_input($section,$key,$checked,$label){ $name = self::field_name($section,$key); printf('<input type="hidden" name="%s" value="0" /><label><input type="checkbox" name="%s" value="1" %s /> %s</label>', esc_attr($name), esc_attr($name), checked(!empty($checked), true, false), esc_html($label)); }
   private static function textarea_input($section,$key,$value,$rows=4){ printf('<textarea name="%s" rows="%d" class="large-text" aria-label="%s" data-rps-fallback-label="1">%s</textarea>', esc_attr(self::field_name($section,$key)), (int)$rows, esc_attr(self::field_label($section,$key)), esc_textarea($value)); }
   private static function select_input($section,$key,$value,$options){ printf('<select name="%s" aria-label="%s" data-rps-fallback-label="1">', esc_attr(self::field_name($section,$key)), esc_attr(self::field_label($section,$key))); foreach($options as $ov=>$ol) printf('<option value="%s" %s>%s</option>', esc_attr($ov), selected((string)$value,(string)$ov,false), esc_html($ol)); echo '</select>'; }
@@ -1984,6 +1996,11 @@ final class Plugin_UI_Suite_Plugin {
     ob_start(); self::checkbox_input('adoptables','card_border_enabled',$o['card_border_enabled'],'Show card border'); self::row('Card border', ob_get_clean());
     ob_start(); self::checkbox_input('adoptables','show_card_breed',$o['show_card_breed'] ?? 1,'Show breed on animal cards'); self::row('Card breed label', ob_get_clean() . '<p class="description">Breed stays available in filters and animal profiles when the card label is hidden.</p>');
     self::render_widget_layout_controls('adoptables', $o);
+    ob_start(); self::colour_input('adoptables', 'general_apply_bg_color', $o['general_apply_bg_color']); self::row('Apply to adopt button background colour', ob_get_clean());
+    ob_start(); self::optional_colour_input('adoptables', 'general_apply_text_color', $o['general_apply_text_color'], 'Leave blank to use the primary brand colour on yellow, with an automatic contrast fallback.'); self::row('Apply to adopt button text colour', ob_get_clean());
+    foreach (['filters_button_bg_color'=>'Filters button background colour','filters_button_text_color'=>'Filters button text and icon colour'] as $key=>$label) {
+      ob_start(); self::colour_input('adoptables', $key, $o[$key]); self::row($label, ob_get_clean());
+    }
     echo '</table></div>';
 
     echo '<div class="plugin-suite-card plugin-suite-subsection '.($sub==='text'?'active':'').'" data-subtab="text"><h2>Text</h2><table class="form-table">';
@@ -2013,7 +2030,12 @@ final class Plugin_UI_Suite_Plugin {
     ob_start(); self::checkbox_input('adoptables','show_pending_reservation_label',$o['show_pending_reservation_label'] ?? 1,'Show Pending Adoption labels'); self::row('Pending Adoption labels', ob_get_clean());
     ob_start(); self::checkbox_input('adoptables','show_other_reservation_label',$o['show_other_reservation_label'] ?? 1,'Show other active reservation labels'); self::row('Other reservation labels', ob_get_clean());
     foreach (['reservation_pending_label'=>'Pending Adoption label text','reservation_active_label'=>'Enquiries Active label text'] as $k=>$label){ ob_start(); self::text_input('adoptables',$k,$o[$k]); self::row($label, ob_get_clean()); }
-    foreach (['reservation_pending_text_color'=>'Pending Adoption card text colour','reservation_active_text_color'=>'Enquiries Active card text colour'] as $k=>$label){ ob_start(); self::colour_input('adoptables',$k,$o[$k]); self::row($label, ob_get_clean()); }
+    foreach (['pending'=>'Pending Adoption','active'=>'Enquiries Active'] as $status=>$label) {
+      $background = 'reservation_'.$status.'_bg_color';
+      $text = 'reservation_'.$status.'_text_color';
+      ob_start(); self::optional_colour_input('adoptables', $background, $o[$background], 'Leave blank to use the gallery brand colour.'); self::row($label.' pill background colour', ob_get_clean());
+      ob_start(); self::colour_input('adoptables', $text, $o[$text]); self::row($label.' pill text colour', ob_get_clean());
+    }
     echo '</table></div>';
 
     echo '<div class="plugin-suite-card plugin-suite-subsection '.($sub==='sharing'?'active':'').'" data-subtab="sharing"><h2>Sharing & apply</h2><table class="form-table">';
