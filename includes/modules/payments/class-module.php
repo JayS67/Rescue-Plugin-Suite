@@ -44,6 +44,9 @@ final class Plugin_Stripe_Payment_Provider extends Plugin_Abstract_Payment_Provi
     if (strpos((string)$settings['publishable_key'], 'pk_') !== 0) return ['connected'=>false,'message'=>__('Stripe publishable keys must start with pk_.', 'plugin-ui-suite')];
     return ['connected'=>true,'message'=>__('Stripe credentials are configured. Checkout will use Stripe Checkout with automatic payment methods.', 'plugin-ui-suite')];
   }
+  public static function donation_intervals() {
+    return ['week'=>__('Weekly', 'plugin-ui-suite'), 'month'=>__('Monthly', 'plugin-ui-suite'), 'year'=>__('Yearly', 'plugin-ui-suite')];
+  }
   public function create_checkout(array $request, array $settings) {
     $status = $this->validate_configuration($settings);
     if (empty($status['connected'])) return new WP_Error('stripe_not_configured', $status['message']);
@@ -53,34 +56,58 @@ final class Plugin_Stripe_Payment_Provider extends Plugin_Abstract_Payment_Provi
     $unit_amount = $this->unit_amount($amount, $currency);
     if ($unit_amount < 1) return new WP_Error('stripe_invalid_amount', __('The selected amount is too small for Stripe.', 'plugin-ui-suite'));
     $is_recurring = ($request['type'] ?? 'one_off') === 'recurring';
-    $line_item = $is_recurring ? ['price'=>$this->recurring_price($settings, $unit_amount, $currency), 'quantity'=>1] : ['price_data'=>['currency'=>$currency,'product_data'=>['name'=>__('Donation', 'plugin-ui-suite')],'unit_amount'=>$unit_amount], 'quantity'=>1];
+    $interval = $request['recurring_interval'] ?? 'month';
+    if ($is_recurring && (!is_string($interval) || !isset(self::donation_intervals()[$interval]))) {
+      return new WP_Error('stripe_invalid_interval', __('Choose a valid donation frequency.', 'plugin-ui-suite'));
+    }
+    $line_item = $is_recurring ? ['price'=>$this->recurring_price($settings, $unit_amount, $currency, $interval), 'quantity'=>1] : ['price_data'=>['currency'=>$currency,'product_data'=>['name'=>__('Donation', 'plugin-ui-suite')],'unit_amount'=>$unit_amount], 'quantity'=>1];
     if (is_wp_error($line_item['price'] ?? null)) return $line_item['price'];
+    // Hosted Checkout selects eligible Dashboard payment methods when
+    // payment_method_types is omitted. automatic_payment_methods is not a Session parameter.
     $body = [
       'mode' => $is_recurring ? 'subscription' : 'payment',
       'success_url' => esc_url_raw($request['success_url'] ?? home_url('/')),
       'cancel_url' => esc_url_raw($request['cancel_url'] ?? home_url('/')),
-      'automatic_payment_methods' => ['enabled' => 'true'],
       'line_items' => [$line_item],
       'metadata' => ['source'=>'plugin_payments','donation_type'=>$is_recurring?'recurring':'one_off','amount'=>(string)$amount,'currency'=>strtoupper($currency)],
     ];
-    if ($is_recurring) $body['subscription_data'] = ['metadata'=>$body['metadata']];
-    else $body['payment_intent_data'] = ['metadata'=>$body['metadata']];
+    if ($is_recurring) {
+      $body['metadata']['recurring_interval'] = $interval;
+      $body['subscription_data'] = ['metadata'=>$body['metadata']];
+    } else $body['payment_intent_data'] = ['metadata'=>$body['metadata']];
     $session = $this->request('checkout/sessions', $settings, $body);
     if (is_wp_error($session)) return $session;
     if (empty($session['url'])) return new WP_Error('stripe_checkout_missing_url', __('Stripe did not return a Checkout URL.', 'plugin-ui-suite'));
     return ['url'=>esc_url_raw($session['url']),'id'=>sanitize_text_field($session['id'] ?? ''),'provider'=>'stripe'];
   }
-  private function recurring_price(array $settings, $unit_amount, $currency) {
-    $lookup_key = 'plugin_donation_monthly_' . strtolower($currency) . '_' . (int)$unit_amount;
+  private function recurring_price(array $settings, $unit_amount, $currency, $interval) {
+    $lookup_slug = ['week'=>'weekly', 'month'=>'monthly', 'year'=>'yearly'][$interval];
+    $lookup_key = 'plugin_donation_' . $lookup_slug . '_' . strtolower($currency) . '_' . (int)$unit_amount;
     $existing = $this->request('prices', $settings, ['active'=>'true','limit'=>1,'lookup_keys'=>[$lookup_key]], 'GET');
     if (is_wp_error($existing)) return $existing;
-    if (!empty($existing['data'][0]['id'])) return sanitize_text_field($existing['data'][0]['id']);
-    $matching = $this->request('prices', $settings, ['active'=>'true','currency'=>$currency,'limit'=>100], 'GET');
-    if (is_wp_error($matching)) return $matching;
-    foreach (($matching['data'] ?? []) as $candidate) {
-      if ((int)($candidate['unit_amount'] ?? 0) === (int)$unit_amount && ($candidate['recurring']['interval'] ?? '') === 'month' && !empty($candidate['id'])) return sanitize_text_field($candidate['id']);
+    $matches = static function (array $price) use ($unit_amount, $currency, $interval) {
+      return !empty($price['id']) && (int)($price['unit_amount'] ?? 0) === (int)$unit_amount
+        && strtolower($price['currency'] ?? '') === $currency
+        && ($price['recurring']['interval'] ?? '') === $interval
+        && (int)($price['recurring']['interval_count'] ?? 1) === 1
+        && ($price['recurring']['usage_type'] ?? 'licensed') === 'licensed';
+    };
+    if (!empty($existing['data'][0]['id'])) {
+      $price = $existing['data'][0];
+      if (!$matches($price)) return new WP_Error('stripe_price_mismatch', __('The Stripe donation price does not match the requested amount or frequency.', 'plugin-ui-suite'));
+      return sanitize_text_field($price['id']);
     }
-    $price = $this->request('prices', $settings, ['currency'=>$currency,'unit_amount'=>(int)$unit_amount,'recurring'=>['interval'=>'month'],'product_data'=>['name'=>__('Monthly donation', 'plugin-ui-suite')],'lookup_key'=>$lookup_key], 'POST');
+    // Preserve the existing unkeyed monthly-price fallback only for monthly donations.
+    // Weekly/yearly prices must belong to this donation flow, not another Stripe product.
+    if ($interval === 'month') {
+      $matching = $this->request('prices', $settings, ['active'=>'true','currency'=>$currency,'limit'=>100], 'GET');
+      if (is_wp_error($matching)) return $matching;
+      foreach (($matching['data'] ?? []) as $candidate) {
+        if (is_array($candidate) && $matches($candidate)) return sanitize_text_field($candidate['id']);
+      }
+    }
+    $product_names = ['week'=>__('Weekly donation', 'plugin-ui-suite'), 'month'=>__('Monthly donation', 'plugin-ui-suite'), 'year'=>__('Yearly donation', 'plugin-ui-suite')];
+    $price = $this->request('prices', $settings, ['currency'=>$currency,'unit_amount'=>(int)$unit_amount,'recurring'=>['interval'=>$interval],'product_data'=>['name'=>$product_names[$interval]],'lookup_key'=>$lookup_key], 'POST');
     if (is_wp_error($price)) return $price;
     if (empty($price['id'])) return new WP_Error('stripe_price_missing_id', __('Stripe did not return a recurring Price ID.', 'plugin-ui-suite'));
     return sanitize_text_field($price['id']);
@@ -1033,6 +1060,15 @@ final class Plugin_Payments_Module {
     $donor_covers = !empty($caps['fee_recovery']) && !empty($s['fee_recovery']['enabled']) && ($s['fee_recovery']['payer'] ?? 'rescue') === 'donor' && !empty($_POST['fee_recovery']);
     $checkout_amount = (!empty($caps['fee_recovery']) && $donor_covers) ? self::amount_with_fee_recovery($amount, $s['active_provider'], $s['general']['currency']) : $amount;
     $request = ['amount'=>$checkout_amount,'base_amount'=>$amount,'type'=>$type,'payment_type'=>$definition,'currency'=>$s['general']['currency'],'success_url'=>$s['general']['success_url'],'cancel_url'=>$s['general']['cancel_url'],'campaign'=>$campaign,'fee_recovery'=>$donor_covers,'gift_aid'=>$gift_aid];
+    if ($s['active_provider'] === 'stripe' && $type === 'recurring') {
+      $interval = $_POST['recurring_interval'] ?? 'month';
+      if (!is_string($interval) || !isset(Plugin_Stripe_Payment_Provider::donation_intervals()[$interval])) {
+        wp_send_json_error(['message'=>__('Choose a valid donation frequency.', 'plugin-ui-suite')], 400);
+      }
+      $request['recurring_interval'] = $interval;
+    } elseif ($type === 'recurring' && isset($_POST['recurring_interval']) && $_POST['recurring_interval'] !== 'month') {
+      wp_send_json_error(['message'=>__('This donation frequency is no longer available. Refresh the page and try again.', 'plugin-ui-suite')], 400);
+    }
     /**
      * Fires immediately before creating checkout.
      *
@@ -1106,6 +1142,9 @@ final class Plugin_Payments_Module {
     $p=self::gateway_manager()->get($s['active_provider']);
     $caps=$p?$p->get_capabilities():[];
     $supports_recurring=!empty($caps['subscriptions']) && !empty($s['recurring']['enabled']);
+    $supports_intervals=$supports_recurring && $p->get_id() === 'stripe';
+    $show_fee_recovery=!empty($caps['fee_recovery']) && !empty($s['fee_recovery']['enabled']) && ($s['fee_recovery']['payer'] ?? 'rescue') === 'donor';
+    $frequency_suffixes=['week'=>__('per week','plugin-ui-suite'),'month'=>__('per month','plugin-ui-suite'),'year'=>__('per year','plugin-ui-suite')];
     $default=($atts['default']??$s['general']['default_type'])==='monthly'?'recurring':($atts['default']??$s['general']['default_type']);
     $default=$default==='recurring' && $supports_recurring ? 'recurring' : 'one_off';
     $widget_id=function_exists('wp_unique_id') ? wp_unique_id('plugin-payments-') : 'plugin-payments-'.uniqid();
@@ -1121,17 +1160,28 @@ final class Plugin_Payments_Module {
   <?php if(!empty($s['active_campaign']['goal'])): $campaign_metrics=$s['active_campaign']['_metrics'] ?? self::campaign_with_metrics($s['active_campaign'],$s['general']['currency'])['_metrics']; $progress=$campaign_metrics['percentage']; ?><div class="plugin-payments-campaign-progress" aria-label="<?php esc_attr_e('Campaign progress','plugin-ui-suite'); ?>"><span style="width:<?php echo esc_attr($progress); ?>%"></span></div><p class="plugin-payments-hint"><?php echo esc_html(self::money($campaign_metrics['raised'] ?? 0,$s['general']['currency']).' raised of '.self::money($s['active_campaign']['goal'],$s['general']['currency'])); ?></p><?php endif; ?>
   <div class="plugin-payments-types" role="tablist" aria-label="<?php esc_attr_e('Donation type','plugin-ui-suite'); ?>">
     <button id="<?php echo esc_attr($widget_id); ?>-tab-one-off" type="button" role="tab" data-payment-type="one_off" aria-controls="<?php echo esc_attr($widget_id); ?>-panel-one-off"><?php esc_html_e('One-off','plugin-ui-suite'); ?></button>
-    <?php if($supports_recurring): ?><button id="<?php echo esc_attr($widget_id); ?>-tab-recurring" type="button" role="tab" data-payment-type="recurring" aria-controls="<?php echo esc_attr($widget_id); ?>-panel-recurring"><?php esc_html_e('Monthly','plugin-ui-suite'); ?> <span aria-hidden="true">&hearts;</span></button><?php endif; ?>
+    <?php if($supports_recurring): ?><button id="<?php echo esc_attr($widget_id); ?>-tab-recurring" type="button" role="tab" data-payment-type="recurring" aria-controls="<?php echo esc_attr($widget_id); ?>-panel-recurring"><?php echo $supports_intervals ? esc_html__('Regular','plugin-ui-suite') : esc_html__('Monthly','plugin-ui-suite'); ?> <span aria-hidden="true">&hearts;</span></button><?php endif; ?>
   </div>
   <?php foreach(['one_off'=>'one-off','recurring'=>'recurring'] as $section=>$slug): if(empty($s[$section]['enabled']) || ($section==='recurring' && !$supports_recurring)) continue; ?>
     <div id="<?php echo esc_attr($widget_id.'-panel-'.$slug); ?>" class="plugin-payments-amounts" role="tabpanel" data-payment-section="<?php echo esc_attr($section); ?>" data-min-amount="<?php echo esc_attr($s[$section]['min']); ?>" data-max-amount="<?php echo esc_attr($s[$section]['max']); ?>" data-min-label="<?php echo esc_attr(self::money($s[$section]['min'],$s['general']['currency'])); ?>" data-max-label="<?php echo esc_attr(self::money($s[$section]['max'],$s['general']['currency'])); ?>" aria-labelledby="<?php echo esc_attr($widget_id.'-tab-'.$slug); ?>" <?php echo $section===$default?'':'hidden'; ?>>
+      <?php if ($section === 'recurring' && $supports_intervals): ?>
+        <label class="plugin-payments-frequency" for="<?php echo esc_attr($widget_id.'-frequency'); ?>">
+          <?php esc_html_e('Donation frequency','plugin-ui-suite'); ?>
+          <select id="<?php echo esc_attr($widget_id.'-frequency'); ?>" data-payment-frequency>
+            <?php foreach (Plugin_Stripe_Payment_Provider::donation_intervals() as $interval=>$label): ?>
+              <option value="<?php echo esc_attr($interval); ?>" <?php selected($interval, 'month'); ?> data-cadence="<?php echo esc_attr($frequency_suffixes[$interval]); ?>"><?php echo esc_html($label); ?></option>
+            <?php endforeach; ?>
+          </select>
+        </label>
+      <?php endif; ?>
       <?php foreach($s[$section]['presets'] as $preset): ?><button type="button" data-payment-amount="<?php echo esc_attr($preset['amount']); ?>" data-payment-description="<?php echo esc_attr($preset['description']); ?>" aria-pressed="false"><?php echo esc_html(self::money($preset['amount'],$s['general']['currency'])); ?></button><?php endforeach; ?>
       <?php if(!empty($s[$section]['allow_custom']) && ($section==='one_off' || !empty($caps['variable_subscriptions']))): ?>
         <label for="<?php echo esc_attr($widget_id.'-'.$section.'-custom'); ?>"><?php esc_html_e('Choose your own amount','plugin-ui-suite'); ?><span class="plugin-payments-hint"><?php printf(esc_html__('Between %1$s and %2$s','plugin-ui-suite'), esc_html(self::money($s[$section]['min'],$s['general']['currency'])), esc_html(self::money($s[$section]['max'],$s['general']['currency']))); ?></span><input id="<?php echo esc_attr($widget_id.'-'.$section.'-custom'); ?>" type="number" min="<?php echo esc_attr($s[$section]['min']); ?>" max="<?php echo esc_attr($s[$section]['max']); ?>" step="0.01" inputmode="decimal" data-payment-custom data-payment-description="<?php esc_attr_e('Custom donation amount selected.','plugin-ui-suite'); ?>" aria-describedby="<?php echo esc_attr($describedby); ?>" /></label>
       <?php endif; ?>
     </div>
   <?php endforeach; ?>
-  <?php if(!empty($caps['fee_recovery']) && !empty($s['fee_recovery']['enabled']) && ($s['fee_recovery']['payer'] ?? 'rescue') === 'donor'): ?><label class="plugin-payments-fee-recovery"><input type="checkbox" data-payment-fee-recovery checked /> <span><?php echo esc_html($s['fee_recovery']['wording']); ?></span></label><p class="plugin-payments-total" data-payment-total aria-live="polite"></p><?php endif; ?>
+  <?php if($show_fee_recovery): ?><label class="plugin-payments-fee-recovery"><input type="checkbox" data-payment-fee-recovery checked /> <span><?php echo esc_html($s['fee_recovery']['wording']); ?></span></label><?php endif; ?>
+  <?php if($show_fee_recovery || $supports_intervals): ?><p class="plugin-payments-total" data-payment-total aria-live="polite"></p><?php endif; ?>
   <?php if(!empty($caps['gift_aid']) && !empty($s['gift_aid']['enabled'])): ?><label class="plugin-payments-gift-aid"><input type="checkbox" data-payment-gift-aid <?php echo !empty($s['gift_aid']['required']) ? 'required aria-required="true"' : ''; ?> /> <span><strong><?php echo esc_html($s['gift_aid']['wording']); ?></strong><br><?php echo esc_html($s['gift_aid']['declaration']); ?></span></label><?php endif; ?>
   <p id="<?php echo esc_attr($widget_id); ?>-impact" class="plugin-payments-impact" data-payment-impact aria-live="polite"></p>
   <p id="<?php echo esc_attr($widget_id); ?>-error" class="plugin-payments-error" data-payment-error role="status" aria-live="polite"></p>
@@ -1184,7 +1234,7 @@ final class Plugin_Payments_Module {
     echo '<label>Campaign <select name="dashboard_campaign"><option value="">All</option>'; foreach($settings['campaigns']??[] as $slug=>$c) echo '<option value="'.esc_attr($slug).'" '.selected($filters['campaign'],$slug,false).'>'.esc_html($slug).'</option>'; echo '</select></label>';
     echo '<label>Provider <select name="dashboard_provider"><option value="">All</option>'; foreach($providers as $id=>$p) echo '<option value="'.esc_attr($id).'" '.selected($filters['provider'],$id,false).'>'.esc_html($p->get_name()).'</option>'; echo '</select></label>';
     echo '<label>Date from <input type="date" name="dashboard_date_from" value="'.esc_attr($filters['date_from']).'"/></label><label>Date to <input type="date" name="dashboard_date_to" value="'.esc_attr($filters['date_to']).'"/></label><label>Donation type <select name="dashboard_type"><option value="">All</option><option value="one_off" '.selected($filters['type'],'one_off',false).'>One-off</option><option value="recurring" '.selected($filters['type'],'recurring',false).'>Recurring</option></select></label><label>Currency <input name="dashboard_currency" value="'.esc_attr($filters['currency']).'" placeholder="GBP"/></label><button class="button button-primary">Filter</button></form>';
-    foreach ([['Today',$today],['This month',$month],['This year',$year],['Recurring monthly income',$recurring],['Average donation',$avg],['Payment success rate',$success_rate.'%'],['Refund rate',$refund_rate.'%']] as $card) echo '<div class="ssp-card"><span>'.esc_html($card[0]).'</span><strong>'.esc_html(is_numeric($card[1])?self::money($card[1],$filters['currency']?:'GBP'):$card[1]).'</strong></div>';
+    foreach ([['Today',$today],['This month',$month],['This year',$year],['Recorded recurring donations',$recurring],['Average donation',$avg],['Payment success rate',$success_rate.'%'],['Refund rate',$refund_rate.'%']] as $card) echo '<div class="ssp-card"><span>'.esc_html($card[0]).'</span><strong>'.esc_html(is_numeric($card[1])?self::money($card[1],$filters['currency']?:'GBP'):$card[1]).'</strong></div>';
     echo '<div class="ssp-dashboard-charts"><div class="ssp-chart"><h3>Campaign progress</h3>'.self::dashboard_campaign_progress_chart($settings['campaigns']??[],$filters['currency']?:'GBP').'</div><div class="ssp-chart"><h3>Top campaigns</h3>'.self::dashboard_chart(self::dashboard_top($rows,'campaign'),$filters['currency']?:'GBP').'</div><div class="ssp-chart"><h3>Top payment methods</h3>'.self::dashboard_chart(self::dashboard_top($rows,'provider'),$filters['currency']?:'GBP').'</div></div></div>';
   }
   private static function dashboard_campaign_progress_chart($campaigns, $currency){ $items=[]; foreach((array)$campaigns as $slug=>$campaign){ if(!empty($campaign['goal'])){ $campaign=self::campaign_with_metrics((array)$campaign,$currency); $items[$slug]=['progress'=>(float)($campaign['amount_raised']??0),'goal'=>(float)$campaign['goal']]; }} if(empty($items)) return '<p>'.esc_html__('No campaign goals configured.','plugin-ui-suite').'</p>'; $html=''; foreach($items as $slug=>$data){ $pct=$data['goal']>0?min(100,($data['progress']/$data['goal'])*100):0; $html.='<div class="ssp-chart-row"><span>'.esc_html($slug).'</span><div class="ssp-bar"><span style="width:'.esc_attr($pct).'%"></span></div><strong>'.esc_html(self::money($data['progress'],$currency).' / '.self::money($data['goal'],$currency)).'</strong></div>'; } return $html; }
@@ -1399,7 +1449,7 @@ final class Plugin_Payments_Module {
       echo '<tr><th>'.esc_html__('Description','plugin-ui-suite').'</th><td><textarea class="large-text" rows="3" name="'.esc_attr($name).'[campaigns]['.(int)$i.'][description]">'.esc_textarea($campaign['description']??'').'</textarea></td></tr>';
       echo '<tr><th>'.esc_html__('Goal','plugin-ui-suite').'</th><td><input class="small-text" name="'.esc_attr($name).'[campaigns]['.(int)$i.'][goal]" value="'.esc_attr($campaign['goal']??'').'"/><p class="description">Amount raised is calculated automatically from successful donations assigned to this campaign.</p></td></tr><tr><th>'.esc_html__('Status','plugin-ui-suite').'</th><td><select name="'.esc_attr($name).'[campaigns]['.(int)$i.'][status]"><option value="active" '.selected($campaign['status']??'active','active',false).'>Active</option><option value="archived" '.selected($campaign['status']??'active','archived',false).'>Archived</option></select> <label><input type="checkbox" name="'.esc_attr($name).'[campaigns]['.(int)$i.'][default_campaign]" value="1" '.checked($campaign['default_campaign']??0,1,false).'/> '.esc_html__('Default Campaign','plugin-ui-suite').'</label></td></tr>';
       foreach(['primary'=>'Colour'] as $k=>$label) echo '<tr><th>'.esc_html($label).'</th><td><input type="color" name="'.esc_attr($name).'[campaigns]['.(int)$i.']['.esc_attr($k).']" value="'.esc_attr($campaign[$k]??'#ffffff').'"/></td></tr>';
-      $metrics = !empty($campaign['slug']) ? self::campaign_with_metrics($campaign, $s['general']['currency'])['_metrics'] : ['raised'=>0,'goal'=>(float)($campaign['goal']??0),'remaining'=>(float)($campaign['goal']??0),'percentage'=>0,'donor_count'=>0,'recurring_monthly'=>0,'recent'=>[]]; echo '<tr><th>'.esc_html__('Campaign totals','plugin-ui-suite').'</th><td><strong>'.esc_html(self::money($metrics['raised'],$s['general']['currency'])).'</strong> raised · '.esc_html(self::money($metrics['remaining'],$s['general']['currency'])).' remaining · '.esc_html(round($metrics['percentage'])).'% complete · '.esc_html($metrics['donor_count']).' donors · '.esc_html(self::money($metrics['recurring_monthly'],$s['general']['currency'])).' monthly</td></tr>';
+      $metrics = !empty($campaign['slug']) ? self::campaign_with_metrics($campaign, $s['general']['currency'])['_metrics'] : ['raised'=>0,'goal'=>(float)($campaign['goal']??0),'remaining'=>(float)($campaign['goal']??0),'percentage'=>0,'donor_count'=>0,'recurring_monthly'=>0,'recent'=>[]]; echo '<tr><th>'.esc_html__('Campaign totals','plugin-ui-suite').'</th><td><strong>'.esc_html(self::money($metrics['raised'],$s['general']['currency'])).'</strong> raised · '.esc_html(self::money($metrics['remaining'],$s['general']['currency'])).' remaining · '.esc_html(round($metrics['percentage'])).'% complete · '.esc_html($metrics['donor_count']).' donors · '.esc_html(self::money($metrics['recurring_monthly'],$s['general']['currency'])).' in recurring donations</td></tr>';
       echo '<tr><th>'.esc_html__('One-off suggested amounts','plugin-ui-suite').'</th><td><textarea class="large-text" rows="4" name="'.esc_attr($name).'[campaigns]['.(int)$i.'][one_off_presets]">'.esc_textarea(self::campaign_presets_text($campaign['one_off_presets']??[])).'</textarea></td></tr>';
       echo '<tr><th>'.esc_html__('Recurring suggested amounts','plugin-ui-suite').'</th><td><textarea class="large-text" rows="4" name="'.esc_attr($name).'[campaigns]['.(int)$i.'][recurring_presets]">'.esc_textarea(self::campaign_presets_text($campaign['recurring_presets']??[])).'</textarea></td></tr>';
       echo '</table></details>';

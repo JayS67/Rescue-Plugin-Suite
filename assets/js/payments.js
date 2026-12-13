@@ -6,10 +6,6 @@
     return Number.isFinite(number) ? number : NaN;
   }
 
-  function formatType(type) {
-    return type === 'recurring' ? 'Monthly' : 'One-off';
-  }
-
   function init(widget) {
     var typeButtons = Array.prototype.slice.call(widget.querySelectorAll('[data-payment-type]'));
     var sections = Array.prototype.slice.call(widget.querySelectorAll('[data-payment-section]'));
@@ -19,6 +15,7 @@
     var feeRecovery = widget.querySelector('[data-payment-fee-recovery]');
     var total = widget.querySelector('[data-payment-total]');
     var giftAid = widget.querySelector('[data-payment-gift-aid]');
+    var frequency = widget.querySelector('[data-payment-frequency]');
     var currentType = widget.dataset.defaultType === 'recurring' ? 'recurring' : 'one_off';
     var submitting = false;
     var checkoutMessage = '';
@@ -46,6 +43,11 @@
       if (Number.isFinite(min) && value < min) return false;
       if (Number.isFinite(max) && value > max) return false;
       return true;
+    }
+
+    function formatType(type) {
+      if (type !== 'recurring') return 'One-off';
+      return frequency ? frequency.options[frequency.selectedIndex].text : 'Monthly';
     }
 
     function validationMessage(type, amount) {
@@ -104,10 +106,13 @@
       var message = validationMessage(currentType, state.amount);
       var valid = amountIsValid(currentType, state.amount);
 
-      if (impact) impact.textContent = state.description || '';
+      // Monthly impact claims should not be shown for a different cadence.
+      var displayDescription = !frequency || currentType !== 'recurring' || frequency.value === 'month' || state.source === 'custom';
+      if (impact) impact.textContent = displayDescription ? state.description || '' : '';
       if (error) error.textContent = checkoutMessage || message;
       if (continueButton) continueButton.disabled = submitting || !valid || !!(giftAid && giftAid.required && !giftAid.checked);
-      if (total) total.textContent = valid ? 'Total: ' + formatMoney(amountWithFees(state.amount)) : '';
+      var cadence = frequency && currentType === 'recurring' ? ' ' + frequency.options[frequency.selectedIndex].dataset.cadence : '';
+      if (total) total.textContent = valid ? 'Total: ' + formatMoney(amountWithFees(state.amount)) + cadence : '';
     }
 
     function selectType(type) {
@@ -177,6 +182,7 @@
 
     if (feeRecovery) feeRecovery.addEventListener('change', updateOptions);
     if (giftAid) giftAid.addEventListener('change', updateOptions);
+    if (frequency) frequency.addEventListener('change', updateOptions);
 
     if (continueButton) {
       continueButton.addEventListener('click', function () {
@@ -206,6 +212,7 @@
         formData.append('action', 'plugin_payments_checkout');
         formData.append('nonce', window.PluginPayments.nonce);
         formData.append('type', currentType);
+        if (frequency && currentType === 'recurring') formData.append('recurring_interval', frequency.value);
         formData.append('amount', state.amount);
         formData.append('campaign', widget.dataset.campaign || '');
         formData.append('gift_aid', widget.querySelector('[data-payment-gift-aid]') && widget.querySelector('[data-payment-gift-aid]').checked ? '1' : '0');
