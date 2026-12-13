@@ -13,8 +13,8 @@ origin = f'{base}/?page_id={int(os.environ["RPS_TEST_PAGE"])}&utm_source=fixture
 with sync_playwright() as pw:
     browser = pw.webkit.launch(executable_path=os.environ["RPS_WEBKIT"])
     for mode, state, text in [
-        ("paid", "paid", "Thank you"),
-        ("paid_weekly", "paid", "Thank you"),
+        ("paid", "paid", "Stripe confirmed your test donation"),
+        ("paid_weekly", "paid", "Stripe confirmed your test donation"),
         ("incomplete", "incomplete", "Checkout was not completed"),
         ("expired", "expired", "Checkout expired"),
         ("pending", "pending", "still being processed"),

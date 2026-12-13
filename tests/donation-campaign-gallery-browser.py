@@ -12,7 +12,7 @@ origin = f'{base}/?page_id={int(os.environ["RPS_TEST_PAGE"])}&utm_source=fixture
 
 with sync_playwright() as pw:
     browser = pw.webkit.launch(executable_path=os.environ["RPS_WEBKIT"])
-    for width in (1440, 390):
+    for width in (1440, 820, 390):
         mobile = width < 500
         context = browser.new_context(viewport={"width": width, "height": 850}, is_mobile=mobile,
             has_touch=mobile, extra_http_headers={"X-RPS-Return-Status":"paid"})
@@ -23,6 +23,10 @@ with sync_playwright() as pw:
         context.route("**/*", local)
         page = context.new_page()
         assert page.goto(origin).ok
+        standalone = page.locator(".plugin-payments-widget:not([data-payment-return-key^='gallery-'])")
+        expect(standalone.get_by_role("heading",name="Vet Appeal")).to_be_visible()
+        expect(standalone.locator(".plugin-payments-intro,.plugin-payments-subtitle,.plugin-payments-campaign-image,.plugin-payments-campaign-progress")).to_have_count(0)
+        expect(standalone.locator("[data-payment-continue]")).to_be_visible()
         galleries = page.locator(".rps-campaign-gallery")
         expect(galleries).to_have_count(2)
         for gallery in (galleries.nth(0), galleries.nth(1)):
@@ -37,7 +41,8 @@ with sync_playwright() as pw:
         keys = page.locator("[data-payment-return-key^='gallery-']").evaluate_all("nodes => nodes.map(n => n.dataset.paymentReturnKey)")
         assert len(keys) == len(set(keys)) == 4, (keys, page.locator(".plugin-payments-widget").evaluate_all("nodes => nodes.map(n => [n.dataset.campaign, n.dataset.paymentReturnKey])"))
         columns = galleries.first.locator(".rps-campaign-grid").evaluate("(el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(x => x !== '0px').length")
-        assert (1 if mobile else 2) <= columns <= 2, columns
+        assert columns == (4 if width >= 1024 else 2), columns
+        stable_height = galleries.nth(1).locator(".rps-campaign-grid").bounding_box()["height"]
         chosen = galleries.nth(1)
         closed = chosen.get_by_role("button", name="Closed", exact=True)
         if mobile: closed.tap()
@@ -45,6 +50,7 @@ with sync_playwright() as pw:
         expect(closed).to_have_attribute("aria-pressed", "true")
         expect(chosen.locator(".rps-campaign-card:visible")).to_have_count(1)
         expect(galleries.first.locator(".rps-campaign-card:visible")).to_have_count(2)
+        assert chosen.locator(".rps-campaign-grid").bounding_box()["height"] == stable_height
         past = chosen.locator('[data-rps-campaign-open][aria-label="View campaign: Past Appeal"]')
         if mobile: past.tap()
         else: past.press("Enter")
@@ -83,7 +89,8 @@ with sync_playwright() as pw:
         if mobile: amount.tap(); submit.tap()
         else: amount.press("Enter"); submit.press("Enter")
         feedback = dialog.locator('[data-result-state="paid"]')
-        expect(feedback).to_be_visible(timeout=20000)
+        expect(feedback).to_contain_text("No money was collected",timeout=45000)
+        expect(dialog.get_by_role("progressbar")).to_have_attribute("aria-valuenow","14")
         expect(feedback).to_be_focused()
         expect(page.locator('dialog[open]')).to_have_count(1)
         expect(page.locator('[data-result-state]')).to_have_count(1)

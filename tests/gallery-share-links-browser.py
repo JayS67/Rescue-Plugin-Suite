@@ -25,7 +25,8 @@ def restrict(route):
 with sync_playwright() as p:
     browser = p.webkit.launch(executable_path=os.environ["RPS_WEBKIT"])
     context = browser.new_context(viewport={"width":1440, "height":850})
-    context.add_init_script("Object.defineProperty(navigator, 'share', {value: ({url}) => {window.sharedCatUrl=url; return Promise.resolve();}})")
+    context.add_init_script("""Object.defineProperty(navigator, 'share', {value: () => {window.nativeShareOpened=true; return Promise.resolve();}});
+    Object.defineProperty(navigator, 'clipboard', {value: {writeText: url => {window.sharedCatUrl=url; return Promise.resolve();}}});""")
     context.route("**/*", restrict)
     page = context.new_page()
     wp("option", "update", "rps_fixture_state", "adopted")
@@ -45,6 +46,8 @@ with sync_playwright() as p:
     page.set_viewport_size({"width":390, "height":850})
     expect(hint).to_be_visible()
     modal.locator("#asm-plugin-modal-share").click()
+    expect(modal.locator("#asm-plugin-modal-share-text")).to_have_text("Link copied")
+    assert not page.evaluate("!!window.nativeShareOpened")
     shared = page.evaluate("window.sharedCatUrl")
     assert shared == base + adopted_page + slug, shared
     assert page.goto(shared).status == 200

@@ -263,31 +263,114 @@
     update();
   }
 
-  function setCampaignFilter(gallery, state) {
-    var count = 0;
-    gallery.querySelectorAll('[data-rps-campaign-status]').forEach(function (card) {
-      card.hidden = card.dataset.rpsCampaignStatus !== state;
-      if (!card.hidden) count++;
-    });
+  function setCampaignFilter(gallery, state, page, targetDialog) {
+    var cards = Array.from(gallery.querySelectorAll('[data-rps-campaign-status]'));
+    var matches = cards.filter(function (card) { return card.dataset.rpsCampaignStatus === state; });
+    if (targetDialog) {
+      var index = matches.findIndex(function (card) {
+        var open = card.querySelector('[data-rps-campaign-open]');
+        return open && open.getAttribute('aria-controls') === targetDialog.id;
+      });
+      if (index >= 0) page = Math.floor(index / 4);
+    }
+    var pages = Math.max(1, Math.ceil(matches.length / 4));
+    page = Math.min(Math.max(Number(page) || 0, 0), pages - 1);
+    gallery.dataset.rpsCampaignFilterState = state;
+    gallery.dataset.rpsCampaignPage = String(page);
+    var windowCards = matches.slice(page * 4, page * 4 + 4);
+    cards.forEach(function (card) { card.hidden = !windowCards.includes(card); });
     gallery.querySelectorAll('[data-rps-campaign-filter]').forEach(function (button) {
       button.setAttribute('aria-pressed', button.dataset.rpsCampaignFilter === state ? 'true' : 'false');
     });
     gallery.querySelectorAll('[data-rps-campaign-empty]').forEach(function (empty) {
-      empty.hidden = empty.dataset.rpsCampaignEmpty !== state || count > 0;
+      empty.hidden = empty.dataset.rpsCampaignEmpty !== state || matches.length > 0;
     });
+    var nav = gallery.querySelector('[data-rps-campaign-pagination]');
+    if (nav) {
+      nav.dataset.rpsCampaignPagerVisible = pages > 1 ? 'true' : 'false';
+      nav.setAttribute('aria-hidden', pages > 1 ? 'false' : 'true');
+      var label = nav.querySelector('[data-rps-campaign-page-label]');
+      if (label) label.textContent = (page + 1) + ' / ' + pages;
+      nav.querySelectorAll('[data-rps-campaign-page-change]').forEach(function (button) {
+        var nextPage = page + Number(button.dataset.rpsCampaignPageChange);
+        button.setAttribute('aria-disabled', nextPage < 0 || nextPage >= pages ? 'true' : 'false');
+      });
+    }
   }
 
   function openCampaignDialog(dialog) {
     if (!dialog || dialog.open || typeof dialog.showModal !== 'function') return;
     var gallery = dialog.closest('.rps-campaign-gallery');
-    if (gallery && dialog.dataset.rpsDialogStatus) setCampaignFilter(gallery, dialog.dataset.rpsDialogStatus);
+    if (gallery && dialog.dataset.rpsDialogStatus) setCampaignFilter(gallery, dialog.dataset.rpsDialogStatus, 0, dialog);
     dialog.showModal();
+  }
+
+  function initCampaignDialogMedia(dialog) {
+    var main = dialog.querySelector('[data-rps-campaign-main-photo]');
+    var photos = dialog.querySelectorAll('[data-rps-campaign-photo]');
+    if (main) photos.forEach(function (photo) {
+      photo.addEventListener('click', function () {
+        main.src = photo.dataset.rpsCampaignPhoto;
+        main.alt = photo.dataset.photoAlt;
+        photos.forEach(function (item) { item.setAttribute('aria-current', item === photo ? 'true' : 'false'); });
+      });
+    });
+    var share = dialog.querySelector('[data-rps-campaign-share]');
+    if (!share) return;
+    var fallback = dialog.querySelector('[data-rps-campaign-share-fallback]');
+    var text = share.querySelector('[data-rps-campaign-share-text]');
+    var status = dialog.querySelector('[data-rps-campaign-share-status]');
+    var label = text.textContent;
+    var timer;
+    share.addEventListener('click', async function () {
+      var copied = false;
+      status.textContent = '';
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(share.dataset.rpsCampaignShare);
+          copied = true;
+        }
+      } catch (error) { /* Try the dialog-local copy field below. */ }
+      if (!copied) {
+        fallback.hidden = false;
+        fallback.select();
+        try { copied = document.execCommand('copy'); } catch (error) { /* Leave a selectable URL open. */ }
+      }
+      if (copied) {
+        fallback.hidden = true;
+        text.textContent = share.dataset.copiedText;
+        status.textContent = share.dataset.copiedText;
+        share.focus({preventScroll: true});
+        window.clearTimeout(timer);
+        timer = window.setTimeout(function () {
+          text.textContent = label;
+          status.textContent = '';
+        }, 2000);
+      } else {
+        fallback.focus({preventScroll: true});
+        fallback.select();
+      }
+    });
+    dialog.addEventListener('close', function () {
+      fallback.hidden = true;
+      window.clearTimeout(timer);
+      text.textContent = label;
+      status.textContent = '';
+    });
   }
 
   function initCampaignGalleries() {
     document.querySelectorAll('.rps-campaign-gallery').forEach(function (gallery) {
       if (gallery.dataset.campaignInitialized) return;
       gallery.dataset.campaignInitialized = 'true';
+      setCampaignFilter(gallery, 'active', 0);
+      gallery.querySelectorAll('[data-rps-campaign-page-change]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          if (button.getAttribute('aria-disabled') === 'true') return;
+          setCampaignFilter(gallery, gallery.dataset.rpsCampaignFilterState,
+            Number(gallery.dataset.rpsCampaignPage) + Number(button.dataset.rpsCampaignPageChange));
+        });
+      });
       gallery.querySelectorAll('[data-rps-campaign-filter]').forEach(function (button) {
         button.addEventListener('click', function () { setCampaignFilter(gallery, button.dataset.rpsCampaignFilter); });
       });
@@ -295,6 +378,7 @@
       gallery.querySelectorAll('[data-rps-campaign-open]').forEach(function (button) {
         var dialog = document.getElementById(button.getAttribute('aria-controls'));
         if (!dialog || !gallery.contains(dialog)) return;
+        initCampaignDialogMedia(dialog);
         button.addEventListener('click', function (event) {
           if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
               || typeof dialog.showModal !== 'function') return;
@@ -346,6 +430,24 @@
     }
   }
 
+  function updateCampaignProgress(slug, progress) {
+    if (!slug || !progress || typeof progress.label !== 'string' || !Number.isInteger(progress.percent) ||
+        progress.percent < 0 || progress.percent > 100) return;
+    document.querySelectorAll('[data-rps-campaign-metrics-slug]').forEach(function (surface) {
+      if (surface.dataset.rpsCampaignMetricsSlug !== slug) return;
+      var gauge = surface.querySelector('.rps-campaign-thermometer-gauge');
+      var label = surface.querySelector('.rps-campaign-progress-label strong');
+      var percent = surface.querySelector('.rps-campaign-progress-label span');
+      if (gauge) {
+        gauge.setAttribute('aria-valuenow', String(progress.percent));
+        gauge.setAttribute('aria-valuetext', progress.label);
+        gauge.style.setProperty('--rps-campaign-fill', progress.percent + '%');
+      }
+      if (label) label.textContent = progress.label;
+      if (percent) percent.textContent = progress.percent + '%';
+    });
+  }
+
   function showCheckoutReturn(widgets) {
     if (!widgets.length || !window.PluginPayments || !window.PluginPayments.ajaxUrl) return;
     var page = new URL(window.location.href);
@@ -386,7 +488,10 @@
         var widget = key ? (matches.length === 1 ? matches[0] : null)
           : (matches.indexOf(indexed) !== -1 ? indexed : (matches.length === 1 ? matches[0] : null));
         if (!widget && widgets.length === 1 && !key && !result.campaign && !widgets[0].dataset.paymentReturnKey) widget = widgets[0];
-        if (widget) show(widget, result.state, result.message);
+        if (widget) {
+          if (result.state === 'paid') updateCampaignProgress(result.campaign, result.progress);
+          show(widget, result.state, result.message);
+        }
         else showUnmatched('We couldn’t match this checkout to a donation form. Check for a Stripe receipt before trying again.');
       }).catch(function () {
         showUnmatched('We couldn’t confirm your donation yet. Check for a Stripe receipt before trying again.');

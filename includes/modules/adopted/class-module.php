@@ -1628,24 +1628,35 @@ final class Plugin_Adopted_UI_Shortcode {
     if (shareBtn) {
       shareBtn.classList.toggle("hidden", !CFG.enableDeepLinks);
       shareBtn.setAttribute("aria-label", `Share ${name}`);
+      if (shareBtn._rpsCopyTimer) window.clearTimeout(shareBtn._rpsCopyTimer);
       if (shareText) shareText.textContent = CFG.shareButtonText;
       qs("asm-plugin-modal-share-status").textContent = "";
       shareBtn.onclick = async () => {
         const url = adoptedModalUrl(a);
+        let copied = false;
         try {
-          if (navigator.share) {
-            await navigator.share({ title: name, url });
-          } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(url);
-            if (shareText) {
-              shareText.textContent = CFG.shareCopiedText;
-              qs("asm-plugin-modal-share-status").textContent = CFG.shareCopiedText;
-              window.setTimeout(() => { shareText.textContent = CFG.shareButtonText; }, 1600);
-            }
-          } else {
-            window.prompt("Copy this link", url);
+            copied = true;
           }
-        } catch (e) {}
+        } catch (e) { /* Some browsers restrict the clipboard API. */ }
+        if (!copied) {
+          const input = document.createElement("input");
+          input.value = url;
+          input.readOnly = true;
+          input.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+          (shareBtn.closest('[role="dialog"]') || document.body).appendChild(input);
+          try { input.select(); copied = document.execCommand("copy"); } catch (e) {}
+          input.remove();
+        }
+        shareBtn.focus({preventScroll:true});
+        if (!copied) { window.prompt(<?php echo wp_json_encode(__('Copy this link','plugin-ui-suite')); ?>, url); return; }
+        if (shareText) {
+          if (shareBtn._rpsCopyTimer) window.clearTimeout(shareBtn._rpsCopyTimer);
+          shareText.textContent = CFG.shareCopiedText;
+          qs("asm-plugin-modal-share-status").textContent = CFG.shareCopiedText;
+          shareBtn._rpsCopyTimer = window.setTimeout(() => { shareText.textContent = CFG.shareButtonText; }, 1800);
+        }
       };
     }
 
