@@ -16,6 +16,26 @@ with sync_playwright() as p:
         assert page.goto(page_url).ok
         gallery = page.locator(".rps-campaign-gallery")
         expect(gallery.locator(".rps-campaign-paws svg").first).to_be_visible()
+        paws = gallery.locator(".rps-campaign-paws svg")
+        assert paws.count() >= 2
+        expect(gallery.locator(".rps-campaign-paws")).to_have_attribute("aria-hidden", "true")
+        assert paws.first.evaluate("""paw => {
+            const animation = paw.getAnimations()[0];
+            if (!animation || animation.animationName !== 'rps-campaign-paw') return false;
+            const { duration, delay } = animation.effect.getTiming();
+            animation.pause();
+            animation.currentTime = delay + duration * 0.5;
+            const peak = { opacity: +getComputedStyle(paw).opacity, transform: getComputedStyle(paw).transform };
+            animation.currentTime = delay + duration * 0.9;
+            const end = getComputedStyle(paw);
+            return duration >= 3600 && duration <= 5200 && peak.opacity > +end.opacity
+                && end.transform !== peak.transform && end.pointerEvents === 'none';
+        }""")
+        assert paws.nth(1).evaluate("paw=>paw.getAnimations()[0].effect.getTiming().delay") < 0
+        page.emulate_media(reduced_motion="reduce")
+        assert paws.evaluate_all("""elements => elements.every(paw =>
+            paw.getAnimations().length === 0 && +getComputedStyle(paw).opacity > 0)""")
+        page.emulate_media(reduced_motion="no-preference")
         expect(gallery.locator(".rps-campaign-filter")).to_have_attribute("data-rps-campaign-filter-container","false")
         assert gallery.locator(".rps-campaign-filter").evaluate("e=>getComputedStyle(e).backgroundColor") == "rgba(0, 0, 0, 0)"
         grid = gallery.locator(".rps-campaign-grid")
@@ -43,6 +63,6 @@ with sync_playwright() as p:
         expect(shown).to_have_count(1)
         assert heights() == initial, (width, heights(), initial)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        print(f"PASS {width}px: fixed four-slot gallery, pages/links, unchanged height and hidden toggle box.",flush=True)
+        print(f"PASS {width}px: fixed four-slot gallery, pages/links, unchanged height, paw animation and reduced motion.",flush=True)
         context.close()
     browser.close()

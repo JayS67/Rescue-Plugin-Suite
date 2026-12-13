@@ -117,10 +117,46 @@ def run(browser, mode, width=1280):
     context.close()
 
 
+def campaign_weekly(browser, page_id):
+    """The campaign dialog must carry both frequency and attribution to Checkout."""
+    context = browser.new_context(viewport={"width": 390, "height": 850}, is_mobile=True, has_touch=True)
+    requests = []
+
+    def route(call):
+        url = urlsplit(call.request.url)
+        if (url.scheme, url.netloc) != (site.scheme, site.netloc):
+            return call.abort()
+        if url.path.endswith("admin-ajax.php"):
+            requests.append(call.request.post_data)
+            return call.continue_(headers={**call.request.headers,
+                                           "x-rps-donation-fixture": "weekly",
+                                           "x-rps-donation-campaign": "yes"})
+        if url.path == "/fixture-week/":
+            return call.fulfill(status=200, content_type="text/html", body="<h1>Fictional recurring checkout</h1>")
+        return call.continue_()
+
+    context.route("**/*", route)
+    page = context.new_page()
+    assert page.goto(f"{base}/?page_id={int(page_id)}").ok
+    page.get_by_role("link", name="View campaign: Vet appeal").tap()
+    dialog = page.get_by_role("dialog", name="Vet appeal")
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("tab", name="Weekly").tap()
+    dialog.locator("[data-payment-section]:visible [data-payment-amount='5']").tap()
+    expect(dialog.locator("[data-payment-total]")).to_have_text("Total: £5.00 per week")
+    dialog.get_by_role("button", name="Continue").tap()
+    expect(page.get_by_role("heading", name="Fictional recurring checkout")).to_be_visible()
+    assert len(requests) == 1
+    print("PASS campaign modal: weekly selection reaches Stripe subscription Checkout with the sandbox key and campaign metadata.")
+    context.close()
+
+
 with sync_playwright() as pw:
     browser = pw.webkit.launch(executable_path=os.environ["RPS_WEBKIT"])
     for case in ("one_off", "monthly", "weekly", "yearly", "bad_price"):
         run(browser, case, {"weekly": 390, "yearly": 320}.get(case, 1280))
+    if os.environ.get("RPS_CAMPAIGN_VISUAL_PAGE"):
+        campaign_weekly(browser, os.environ["RPS_CAMPAIGN_VISUAL_PAGE"])
     if os.environ.get("RPS_MONTHLY_DEFAULT_PAGE"):
         page = browser.new_page()
         assert page.goto(f'{base}/?page_id={int(os.environ["RPS_MONTHLY_DEFAULT_PAGE"])}').ok

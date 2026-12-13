@@ -1,5 +1,12 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.21
+Stable tag: 15.3.22
+
+15.3.22
+- Show photos in individual campaign embeds and let admins hide the campaign title without hiding the photos or donation controls.
+- Open campaign modals from anywhere on a card. Add separate left, centre and right alignment settings for card and status buttons.
+- Use the actual gallery page and campaign short name for modal links; keep existing links usable.
+- Animate campaign pawprints, with a static background for reduced motion.
+
 
 15.3.21
 - Verify Stripe Checkout before showing donation success. Count a verified live donation only once, and keep sandbox payments out of public totals.

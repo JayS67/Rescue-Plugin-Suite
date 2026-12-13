@@ -7,6 +7,8 @@
   }
 
   function init(widget) {
+    var media = widget.querySelector('[data-rps-campaign-embed-media]');
+    if (media) initCampaignPhotos(media);
     var typeButtons = Array.prototype.slice.call(widget.querySelectorAll('[data-payment-type]'));
     var sections = Array.prototype.slice.call(widget.querySelectorAll('[data-payment-section]'));
     var impact = widget.querySelector('[data-payment-impact]');
@@ -305,9 +307,9 @@
     dialog.showModal();
   }
 
-  function initCampaignDialogMedia(dialog) {
-    var main = dialog.querySelector('[data-rps-campaign-main-photo]');
-    var photos = dialog.querySelectorAll('[data-rps-campaign-photo]');
+  function initCampaignPhotos(container) {
+    var main = container.querySelector('[data-rps-campaign-main-photo]');
+    var photos = container.querySelectorAll('[data-rps-campaign-photo]');
     if (main) photos.forEach(function (photo) {
       photo.addEventListener('click', function () {
         main.src = photo.dataset.rpsCampaignPhoto;
@@ -315,6 +317,10 @@
         photos.forEach(function (item) { item.setAttribute('aria-current', item === photo ? 'true' : 'false'); });
       });
     });
+  }
+
+  function initCampaignDialogMedia(dialog) {
+    initCampaignPhotos(dialog);
     var share = dialog.querySelector('[data-rps-campaign-share]');
     if (!share) return;
     var fallback = dialog.querySelector('[data-rps-campaign-share-fallback]');
@@ -359,6 +365,37 @@
     });
   }
 
+  function showCampaignLocation(link) {
+    if (!link.matches('a[href]')) return;
+    var page = new URL(window.location.href);
+    var target = new URL(link.href, page);
+    if (page.origin !== target.origin) return;
+    page.pathname = target.pathname;
+    ['rps_donation_campaign', 'rps_campaign_gallery'].forEach(function (key) {
+      var value = target.searchParams.get(key);
+      if (value) page.searchParams.set(key, value);
+      else page.searchParams.delete(key);
+    });
+    try { window.history.replaceState(window.history.state, '', page.href); } catch (exception) { /* Modal is open. */ }
+  }
+
+  function clearCampaignLocation(gallery, dialog, link) {
+    var page = new URL(window.location.href);
+    var sameGallery = (page.searchParams.get('rps_campaign_gallery') || '1') === (gallery.dataset.rpsCampaignGallery || '1');
+    var slug = page.searchParams.get('rps_donation_campaign');
+    var galleryHome = gallery.dataset.rpsCampaignPageUrl;
+    if (!sameGallery || !galleryHome) return;
+    var home = new URL(galleryHome, page);
+    var target = link.matches('a[href]') ? new URL(link.href, page) : null;
+    var pathKey = function (url) { return url.pathname.replace(/\/$/, ''); };
+    var isPrettyLink = !slug && target && pathKey(page) === pathKey(target) && pathKey(home) !== pathKey(target);
+    if (home.origin !== page.origin || (slug !== dialog.dataset.rpsCampaignSlug && !isPrettyLink)) return;
+    page.pathname = home.pathname;
+    page.searchParams.delete('rps_donation_campaign');
+    page.searchParams.delete('rps_campaign_gallery');
+    try { window.history.replaceState(window.history.state, '', page.href); } catch (exception) { /* Modal is closed. */ }
+  }
+
   function initCampaignGalleries() {
     document.querySelectorAll('.rps-campaign-gallery').forEach(function (gallery) {
       if (gallery.dataset.campaignInitialized) return;
@@ -384,24 +421,11 @@
               || typeof dialog.showModal !== 'function') return;
           event.preventDefault();
           openCampaignDialog(dialog);
-          if (button.matches('a[href]')) {
-            var page = new URL(window.location.href);
-            page.searchParams.set('rps_donation_campaign', dialog.dataset.rpsCampaignSlug);
-            var sequence = gallery.dataset.rpsCampaignGallery || '';
-            if (sequence && sequence !== '1') page.searchParams.set('rps_campaign_gallery', sequence);
-            else page.searchParams.delete('rps_campaign_gallery');
-            try { window.history.replaceState(window.history.state, '', page.href); } catch (exception) { /* Modal is still open. */ }
-          }
+          showCampaignLocation(button);
         });
         dialog.querySelector('[data-rps-campaign-close]').addEventListener('click', function () { dialog.close(); });
         dialog.addEventListener('close', function () {
-          var page = new URL(window.location.href);
-          var sameGallery = (page.searchParams.get('rps_campaign_gallery') || '1') === (gallery.dataset.rpsCampaignGallery || '1');
-          if (sameGallery && page.searchParams.get('rps_donation_campaign') === dialog.dataset.rpsCampaignSlug) {
-            page.searchParams.delete('rps_donation_campaign');
-            page.searchParams.delete('rps_campaign_gallery');
-            try { window.history.replaceState(window.history.state, '', page.href); } catch (exception) { /* Modal is still closed. */ }
-          }
+          clearCampaignLocation(gallery, dialog, button);
           button.focus();
         });
         dialog.addEventListener('click', function (event) {
@@ -416,10 +440,10 @@
   function openLinkedCampaign() {
     var page = new URL(window.location.href);
     if (/^[a-f0-9]{48}$/.test(page.searchParams.get('rps_donation_return') || '')) return;
-    var slug = page.searchParams.get('rps_donation_campaign') || '';
+    var galleries = Array.prototype.slice.call(document.querySelectorAll('.rps-campaign-gallery'));
+    var slug = page.searchParams.get('rps_donation_campaign') || (galleries[0] && galleries[0].dataset.rpsLinkedCampaign) || '';
     if (!/^[a-z0-9_-]{1,200}$/.test(slug)) return;
     var sequence = page.searchParams.get('rps_campaign_gallery') || '';
-    var galleries = Array.prototype.slice.call(document.querySelectorAll('.rps-campaign-gallery'));
     var targeted = galleries.find(function (gallery) { return gallery.dataset.rpsCampaignGallery === sequence; });
     var candidates = targeted ? [targeted].concat(galleries.filter(function (gallery) { return gallery !== targeted; })) : galleries;
     for (var gallery of candidates) {

@@ -396,3 +396,22 @@ Plugin_Payments_Module::record_subscription_event(
 
 Plugin_Payments_Module::audit('acme_webhook_received', ['event_id' => 'acme_event_123']);
 ```
+
+
+## Individual campaign links and embeds
+
+With pretty permalinks, a campaign gallery on `/fundraising/` links to
+`/fundraising/short-name/`. The host page still renders normally and opens
+its campaign dialog; it is not a new WordPress Page. Old query links still
+open the modal, and the legacy directory redirects to the gallery link.
+Plain permalinks and occupied child Page slugs use the campaign query link
+instead. Where a page has multiple galleries, an instance query selects
+the right one without changing its canonical campaign URL. When a theme
+renders the gallery from a template instead of the page content, the
+existing `plugin_payments_campaign_gallery_page_id` filter can identify its
+public page for routing and sitemap discovery.
+
+The individual `[donation_widget campaign="short-name"]` embed uses the
+campaign title and its ordered photos, or the featured photo when no
+gallery photos exist. Donations → Appearance contains the independent
+embed title toggle and the card/status button alignment options.
