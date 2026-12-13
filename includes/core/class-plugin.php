@@ -802,7 +802,10 @@ final class Plugin_UI_Suite_Plugin {
     ];
     $css = '';
     $radius = self::site_button_radius($global['widget_button_radius'] ?? '');
-    if ($radius !== '') $css .= $scope . ' :is(' . $buttons . '){border-radius:' . $radius . 'px!important;}';
+    if ($radius !== '') {
+      $donation_scope = '[data-rps-ui].plugin-payments-widget:is([data-rps-ui],#rps-site-style-priority)';
+      $css .= $scope . ' :is(' . $buttons . '),' . $donation_scope . ' button{border-radius:' . $radius . 'px!important;}';
+    }
     foreach ($selectors as $role => $selector) {
       if (empty($global['theme_type_' . $role])) continue;
       $declarations = '';

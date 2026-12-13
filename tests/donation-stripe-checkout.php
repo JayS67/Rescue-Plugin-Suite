@@ -7,6 +7,7 @@ if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI
     throw new RuntimeException('Use a disposable loopback WordPress.');
 }
 $baseline = getenv('RPS_STRIPE_CHECKOUT_BASELINE') === '1';
+$return_url_baseline = getenv('RPS_STRIPE_RETURN_URL_BASELINE') === '1';
 $check = static function($ok, $message) { if (!$ok) throw new RuntimeException($message); };
 $seen = [];
 $mock = static function($pre,$args,$url) use (&$seen,$check) {
@@ -22,9 +23,11 @@ $mock = static function($pre,$args,$url) use (&$seen,$check) {
         parse_str((string)$args['body'],$payload);
         $seen[]=$payload;
         $invalid=array_key_exists('automatic_payment_methods',$payload);
-        $status=$invalid?400:200;
+        $missing_url = empty($payload['success_url']) ? 'success_url' : (empty($payload['cancel_url']) ? 'cancel_url' : '');
+        $status=($invalid || $missing_url !== '')?400:200;
         $body=$invalid?['error'=>['message'=>'Received unknown parameter: automatic_payment_methods']]
-            :['id'=>'cs_test_fixture','url'=>'https://checkout.stripe.com/c/pay/fixture-only'];
+            :($missing_url !== '' ? ['error'=>['message'=>"You passed an empty string for '$missing_url'."]]
+            :['id'=>'cs_test_fixture','url'=>'https://checkout.stripe.com/c/pay/fixture-only']);
     } else {
         throw new RuntimeException('Unexpected Stripe request in checkout fixture');
     }
@@ -54,6 +57,36 @@ try {
             $check(($payload['line_items'][0]['price_data']['unit_amount']??'')==='1250'&&($payload['payment_intent_data']['metadata']['donation_type']??'')==='one_off','One-off amount or metadata changed');
         }
         echo "PASS: $type hosted Checkout request accepted by the local Stripe fixture.\n";
+    }
+    if (!$baseline) {
+        $site_home = home_url('/');
+        $success = home_url('/donation-thanks/?source=website');
+        $cancel = home_url('/donate/?source=website');
+        foreach (['one_off','recurring'] as $type) {
+            $input = ['amount'=>12.50,'currency'=>'GBP','type'=>$type];
+            if ($return_url_baseline) {
+                $result=$provider->create_checkout($input + ['success_url'=>'','cancel_url'=>''],$settings);
+                $check(is_wp_error($result) && $result->get_error_message()==="You passed an empty string for 'success_url'.",'Blank URL error was not reproduced on the baseline');
+                echo "Reproduced blank Stripe success URL on previous release ($type).\n";
+                continue;
+            }
+            $cases = [
+                [[], $site_home, $site_home],
+                [['success_url'=>'','cancel_url'=>''], $site_home, $site_home],
+                [['success_url'=>' ','cancel_url'=>$cancel], $site_home, $cancel],
+                [['success_url'=>$success,'cancel_url'=>''], $success, $site_home],
+                [['success_url'=>'/not-absolute/','cancel_url'=>'https://'], $site_home, $site_home],
+                [['success_url'=>[], 'cancel_url'=>''], $site_home, $site_home],
+            ];
+            foreach ($cases as [$urls, $expected_success, $expected_cancel]) {
+                $result=$provider->create_checkout($input+$urls,$settings);
+                $payload=$seen[count($seen)-1];
+                $check(!is_wp_error($result),'Stripe fixture rejected the return URLs');
+                $check(($payload['success_url']??'')===$expected_success,'Wrong Stripe success return destination');
+                $check(($payload['cancel_url']??'')===$expected_cancel,'Wrong Stripe cancellation return destination');
+            }
+            echo "PASS: $type return URLs fall back independently and preserve configured destinations.\n";
+        }
     }
 } finally {
     remove_filter('pre_http_request',$mock,PHP_INT_MIN);

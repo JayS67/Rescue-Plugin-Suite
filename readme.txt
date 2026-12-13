@@ -1,5 +1,11 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.18
+Stable tag: 15.3.19
+
+15.3.19
+- Correct Stripe donation amounts and avoid counting one payment twice; report Live and Sandbox separately.
+- Offer direct One-Time, Weekly, Monthly and Yearly choices, the global button radius and a configurable Continue accent.
+- Return Stripe donors to the same page and widget with a verified payment result; handle missing return URLs.
+- Add individual campaign embeds and a campaign gallery with active and closed filters, progress thermometers, and shareable, indexable campaign pages.
 
 15.3.18
 - Fix Stripe donation checkout by removing an unsupported Checkout Sessions field.

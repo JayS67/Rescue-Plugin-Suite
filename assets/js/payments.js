@@ -16,20 +16,18 @@
     var total = widget.querySelector('[data-payment-total]');
     var giftAid = widget.querySelector('[data-payment-gift-aid]');
     var frequency = widget.querySelector('[data-payment-frequency]');
-    var currentType = widget.dataset.defaultType === 'recurring' ? 'recurring' : 'one_off';
+    var currentType = widget.dataset.defaultType || 'one_off';
     var submitting = false;
     var checkoutMessage = '';
-    var selected = {
-      one_off: { amount: '', source: '', description: '' },
-      recurring: { amount: '', source: '', description: '' }
-    };
+    var selected = Object.create(null);
+    if (!sectionFor(currentType) && sections.length) currentType = sections[0].dataset.paymentSection;
 
     function sectionFor(type) {
       return widget.querySelector('[data-payment-section="' + type + '"]');
     }
 
     function selectedState() {
-      return selected[currentType];
+      return selected[currentType] || { amount: '', source: '', description: '' };
     }
 
     function amountIsValid(type, amount) {
@@ -46,6 +44,8 @@
     }
 
     function formatType(type) {
+      var section = sectionFor(type);
+      if (section && section.dataset.paymentLabel) return section.dataset.paymentLabel;
       if (type !== 'recurring') return 'One-off';
       return frequency ? frequency.options[frequency.selectedIndex].text : 'Monthly';
     }
@@ -106,13 +106,18 @@
       var message = validationMessage(currentType, state.amount);
       var valid = amountIsValid(currentType, state.amount);
 
+      var activeSection = sectionFor(currentType);
+      var interval = activeSection && activeSection.dataset.paymentInterval;
+      if (!interval && frequency && currentType === 'recurring') interval = frequency.value;
       // Monthly impact claims should not be shown for a different cadence.
-      var displayDescription = !frequency || currentType !== 'recurring' || frequency.value === 'month' || state.source === 'custom';
+      var displayDescription = !interval || interval === 'month' || state.source === 'custom';
       if (impact) impact.textContent = displayDescription ? state.description || '' : '';
       if (error) error.textContent = checkoutMessage || message;
       if (continueButton) continueButton.disabled = submitting || !valid || !!(giftAid && giftAid.required && !giftAid.checked);
-      var cadence = frequency && currentType === 'recurring' ? ' ' + frequency.options[frequency.selectedIndex].dataset.cadence : '';
-      if (total) total.textContent = valid ? 'Total: ' + formatMoney(amountWithFees(state.amount)) + cadence : '';
+      var cadence = activeSection && activeSection.dataset.paymentCadence;
+      if (!cadence && frequency && currentType === 'recurring') cadence = frequency.options[frequency.selectedIndex].dataset.cadence;
+      if (cadence) cadence = ' ' + cadence;
+      if (total) total.textContent = valid ? 'Total: ' + formatMoney(amountWithFees(state.amount)) + (cadence || '') : '';
     }
 
     function selectType(type) {
@@ -137,6 +142,11 @@
         } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
           event.preventDefault();
           nextIndex = (index - 1 + typeButtons.length) % typeButtons.length;
+          typeButtons[nextIndex].focus();
+          selectType(typeButtons[nextIndex].dataset.paymentType);
+        } else if (event.key === 'Home' || event.key === 'End') {
+          event.preventDefault();
+          nextIndex = event.key === 'Home' ? 0 : typeButtons.length - 1;
           typeButtons[nextIndex].focus();
           selectType(typeButtons[nextIndex].dataset.paymentType);
         }
@@ -211,9 +221,20 @@
         var formData = new FormData();
         formData.append('action', 'plugin_payments_checkout');
         formData.append('nonce', window.PluginPayments.nonce);
-        formData.append('type', currentType);
-        if (frequency && currentType === 'recurring') formData.append('recurring_interval', frequency.value);
+        var activeSection = sectionFor(currentType);
+        var chargeType = activeSection.dataset.paymentChargeType || currentType;
+        var interval = activeSection.dataset.paymentInterval || (frequency && frequency.value);
+        formData.append('type', chargeType);
+        if (interval && chargeType === 'recurring') formData.append('recurring_interval', interval);
         formData.append('amount', state.amount);
+        if (!widget.closest('.wp-admin, .ssp-payments-preview')) {
+          var returnPage = new URL(window.location.href);
+          returnPage.hash = '';
+          returnPage.searchParams.delete('rps_donation_return');
+          formData.append('return_page', returnPage.href);
+          formData.append('return_widget', Array.prototype.indexOf.call(document.querySelectorAll('.plugin-payments-widget'), widget));
+          if (widget.dataset.paymentReturnKey) formData.append('return_widget_key', widget.dataset.paymentReturnKey);
+        }
         formData.append('campaign', widget.dataset.campaign || '');
         formData.append('gift_aid', widget.querySelector('[data-payment-gift-aid]') && widget.querySelector('[data-payment-gift-aid]').checked ? '1' : '0');
         formData.append('fee_recovery', feeRecovery && feeRecovery.checked ? '1' : '0');
@@ -242,12 +263,106 @@
     update();
   }
 
+  function setCampaignFilter(gallery, state) {
+    var count = 0;
+    gallery.querySelectorAll('[data-rps-campaign-status]').forEach(function (card) {
+      card.hidden = card.dataset.rpsCampaignStatus !== state;
+      if (!card.hidden) count++;
+    });
+    gallery.querySelectorAll('[data-rps-campaign-filter]').forEach(function (button) {
+      button.setAttribute('aria-pressed', button.dataset.rpsCampaignFilter === state ? 'true' : 'false');
+    });
+    gallery.querySelectorAll('[data-rps-campaign-empty]').forEach(function (empty) {
+      empty.hidden = empty.dataset.rpsCampaignEmpty !== state || count > 0;
+    });
+  }
+
+  function openCampaignDialog(dialog) {
+    if (!dialog || dialog.open || typeof dialog.showModal !== 'function') return;
+    var gallery = dialog.closest('.rps-campaign-gallery');
+    if (gallery && dialog.dataset.rpsDialogStatus) setCampaignFilter(gallery, dialog.dataset.rpsDialogStatus);
+    dialog.showModal();
+  }
+
+  function initCampaignGalleries() {
+    document.querySelectorAll('.rps-campaign-gallery').forEach(function (gallery) {
+      if (gallery.dataset.campaignInitialized) return;
+      gallery.dataset.campaignInitialized = 'true';
+      gallery.querySelectorAll('[data-rps-campaign-filter]').forEach(function (button) {
+        button.addEventListener('click', function () { setCampaignFilter(gallery, button.dataset.rpsCampaignFilter); });
+      });
+
+      gallery.querySelectorAll('[data-rps-campaign-open]').forEach(function (button) {
+        var dialog = document.getElementById(button.getAttribute('aria-controls'));
+        if (!dialog || !gallery.contains(dialog)) return;
+        button.addEventListener('click', function () { openCampaignDialog(dialog); });
+        dialog.querySelector('[data-rps-campaign-close]').addEventListener('click', function () { dialog.close(); });
+        dialog.addEventListener('close', function () { button.focus(); });
+        dialog.addEventListener('click', function (event) {
+          if (event.target !== dialog) return;
+          var panel = dialog.getBoundingClientRect();
+          if (event.clientX < panel.left || event.clientX > panel.right || event.clientY < panel.top || event.clientY > panel.bottom) dialog.close();
+        });
+      });
+    });
+  }
+
+  function showCheckoutReturn(widgets) {
+    if (!widgets.length || !window.PluginPayments || !window.PluginPayments.ajaxUrl) return;
+    var page = new URL(window.location.href);
+    var token = page.searchParams.get('rps_donation_return');
+    if (!token || !/^[a-f0-9]{48}$/.test(token)) return;
+    var form = new FormData();
+    form.append('action', 'plugin_payments_checkout_result');
+    form.append('token', token);
+    function show(widget, state, message) {
+      var feedback = document.createElement('p');
+      feedback.className = 'plugin-payments-result';
+      feedback.dataset.resultState = state;
+      feedback.setAttribute('role', 'status');
+      feedback.tabIndex = -1;
+      feedback.textContent = message;
+      openCampaignDialog(widget.closest('[data-rps-campaign-dialog]'));
+      var tabs = widget.matches('.plugin-payments-widget') ? widget.querySelector('[role="tablist"]') : null;
+      if (tabs) tabs.before(feedback); else widget.prepend(feedback);
+      feedback.focus();
+      page.searchParams.delete('rps_donation_return');
+      try { window.history.replaceState(window.history.state, '', page.href); } catch (exception) { /* Result still visible. */ }
+    }
+    function showUnmatched(message) {
+      var outsideDialog = widgets.find(function (item) { return !item.closest('[data-rps-campaign-dialog]'); });
+      var gallery = document.querySelector('.rps-campaign-gallery');
+      if (outsideDialog || gallery) show(outsideDialog || gallery, 'unverified', message);
+    }
+    fetch(window.PluginPayments.ajaxUrl, { method: 'POST', credentials: 'same-origin', cache: 'no-store', body: form })
+      .then(function (response) { return response.json(); })
+      .then(function (json) {
+        var result = json && json.success && json.data;
+        if (!result || typeof result.message !== 'string') throw new Error('Checkout result is unavailable.');
+        var key = result.widget_key || '';
+        var matches = widgets.filter(function (item) {
+          return (item.dataset.campaign || '') === result.campaign && (item.dataset.paymentReturnKey || '') === key;
+        });
+        var indexed = widgets[result.widget];
+        var widget = key ? (matches.length === 1 ? matches[0] : null)
+          : (matches.indexOf(indexed) !== -1 ? indexed : (matches.length === 1 ? matches[0] : null));
+        if (!widget && widgets.length === 1 && !key && !result.campaign && !widgets[0].dataset.paymentReturnKey) widget = widgets[0];
+        if (widget) show(widget, result.state, result.message);
+        else showUnmatched('We couldn’t match this checkout to a donation form. Check for a Stripe receipt before trying again.');
+      }).catch(function () {
+        showUnmatched('We couldn’t confirm your donation yet. Check for a Stripe receipt before trying again.');
+      });
+  }
+
   function initWidgets() {
-    Array.prototype.slice.call(document.querySelectorAll('.plugin-payments-widget')).forEach(function (widget) {
+    var widgets = Array.prototype.slice.call(document.querySelectorAll('.plugin-payments-widget'));
+    widgets.forEach(function (widget) {
       if (widget.dataset.paymentInitialized) return;
       widget.dataset.paymentInitialized = 'true';
       init(widget);
     });
+    initCampaignGalleries();
+    showCheckoutReturn(widgets);
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initWidgets, { once: true });
