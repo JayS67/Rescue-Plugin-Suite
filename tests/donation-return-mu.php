@@ -24,7 +24,7 @@ add_filter('pre_http_request', static function ($pre, $args, $url) {
         $expected_checkout = $weekly ? ($body['mode'] === 'subscription' && ($body['line_items'][0]['price'] ?? '') === 'price_fixture_week'
             && ($body['subscription_data']['metadata']['recurring_interval'] ?? '') === 'week')
             : ($body['mode'] === 'payment' && ($body['line_items'][0]['price_data']['unit_amount'] ?? '') === '500');
-        $campaign_page = preg_match('~^/donation-campaigns/[a-z0-9_-]+/?$~D', parse_url($return, PHP_URL_PATH) ?: '') || !empty($query['rps_donation_campaign']);
+        $campaign_page = preg_match('~^/(?:donation-campaigns|donate)/[a-z0-9_-]+/?$~D', parse_url($return, PHP_URL_PATH) ?: '') || !empty($query['rps_donation_campaign']);
         if ($return !== ($body['cancel_url'] ?? '') || parse_url($return, PHP_URL_HOST) !== '127.0.0.1' ||
             ($query['utm_source'] ?? '') !== 'fixture' || (empty($query['page_id']) && !$campaign_page) ||
             !preg_match('/^[a-f0-9]{48}$/D', $token) || hash('sha256', $token) !== $reference ||

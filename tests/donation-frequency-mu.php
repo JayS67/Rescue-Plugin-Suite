@@ -10,6 +10,10 @@ add_filter('pre_http_request', static function ($response, $args, $url) {
     if (!str_starts_with($url, 'https://api.stripe.com/v1/') || $mode === '') {
         return new WP_Error('fixture_blocked', 'Outbound HTTP is disabled in this fixture.');
     }
+    if (($args['headers']['Authorization'] ?? '') !== 'Bearer sk_test_fixture') {
+        return new WP_Error('unexpected_fixture_stripe_key', 'Expected the sandbox fixture credential.');
+    }
+    $campaign = ($_SERVER['HTTP_X_RPS_DONATION_CAMPAIGN'] ?? '') === 'yes' ? 'vet-appeal' : '';
     $endpoint = wp_parse_url($url, PHP_URL_PATH);
     $body = [];
     parse_str($args['method'] === 'GET' ? wp_parse_url($url, PHP_URL_QUERY) : ($args['body'] ?? ''), $body);
@@ -34,7 +38,9 @@ add_filter('pre_http_request', static function ($response, $args, $url) {
         if ($interval !== null && $mode !== 'bad_price' && $body['mode'] === 'subscription' &&
             ($body['line_items'][0]['price'] ?? '') === $valid_price['id'] &&
             ($body['metadata']['recurring_interval'] ?? '') === $interval &&
-            ($body['subscription_data']['metadata']['recurring_interval'] ?? '') === $interval) return $mock(['id'=>'cs_test_fixture_'.$interval,'url'=>home_url('/fixture-'.$interval.'/')]);
+            ($body['subscription_data']['metadata']['recurring_interval'] ?? '') === $interval &&
+            ($body['metadata']['campaign'] ?? '') === $campaign &&
+            ($body['subscription_data']['metadata']['campaign'] ?? '') === $campaign) return $mock(['id'=>'cs_test_fixture_'.$interval,'url'=>home_url('/fixture-'.$interval.'/')]);
     }
     return new WP_Error('unexpected_fixture_stripe_request', 'Unexpected Stripe fixture request: '.$endpoint);
 }, 10, 3);

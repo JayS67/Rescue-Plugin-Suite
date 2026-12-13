@@ -9,6 +9,7 @@ final class Plugin_Donation_Campaign_Permalinks {
   private const LEGACY_PREFIX = 'donation-campaigns';
   private const SITEMAP_QUERY = 'rps_donation_campaign_sitemap';
   private const SITEMAP_PATH = 'rps-donation-campaigns-sitemap.xml';
+  private static $linked_campaign = '';
 
   public static function register() {
     add_action('template_redirect', [__CLASS__, 'route'], 1);
@@ -48,9 +49,39 @@ final class Plugin_Donation_Campaign_Permalinks {
     $post = self::public_post($page_id) ?: self::public_post(self::discovered_page());
     $url = $post ? get_permalink($post) : false;
     if (!$url) return '';
-    $args = [self::QUERY=>$slug];
+    $args = [];
+    // Do not generate a modal path that is already a published child Page.
+    $child_path = $post->post_type === 'page' ? get_page_uri($post) . '/' . $slug : '';
+    $child = $child_path !== '' ? get_page_by_path($child_path, OBJECT, 'page') : null;
+    $occupied = $child && self::public_post((int)$child->ID);
+    if (get_option('permalink_structure') && wp_parse_url($url, PHP_URL_QUERY) === null && !$occupied) {
+      $url = user_trailingslashit(trailingslashit($url) . $slug, 'page');
+    } else {
+      $args[self::QUERY] = $slug;
+    }
     if ($gallery > 1) $args[self::GALLERY] = $gallery;
-    return add_query_arg($args, $url);
+    return $args ? add_query_arg($args, $url) : $url;
+  }
+
+  public static function linked_campaign(): string { return self::$linked_campaign; }
+
+  private static function is_gallery_page($post): bool {
+    return self::has_gallery($post) || ($post && (int)$post->ID === self::discovered_page());
+  }
+
+  private static function path_target(string $path): array {
+    if (!preg_match('~^(?:(.+)/)?([^/]+)$~D', $path, $parts)) return [];
+    $slug = rawurldecode($parts[2]);
+    if (!self::good_slug($slug)) return [];
+    $campaign = Plugin_Payments_Module::public_campaigns()[$slug] ?? null;
+    if (!$campaign) return [];
+    $parent = ($parts[1] ?? '') === '' ? home_url('/') : home_url('/' . $parts[1] . '/');
+    $post = self::public_post((int)url_to_postid($parent));
+    if (!self::is_gallery_page($post)) return [];
+    $target = self::url($slug, (int)$post->ID);
+    $requested = wp_parse_url(home_url('/' . $path), PHP_URL_PATH);
+    if ($target === '' || untrailingslashit((string)wp_parse_url($target, PHP_URL_PATH)) !== untrailingslashit((string)$requested)) return [];
+    return [$post, $slug, $campaign, $target];
   }
 
   private static function sitemap_url(): string {
@@ -104,6 +135,21 @@ final class Plugin_Donation_Campaign_Permalinks {
       echo '</urlset>';
       exit;
     }
+    // Only replace a WordPress 404. A real published page/route always wins.
+    if (is_404() && get_option('permalink_structure') && ($target = self::path_target($path))) {
+      [$post, $slug, $campaign, $canonical] = $target;
+      $wp_query->query([$post->post_type === 'page' ? 'page_id' : 'p' => (int)$post->ID,
+        'post_type'=>$post->post_type]);
+      if (!is_singular() || (int)get_queried_object_id() !== (int)$post->ID) return;
+      $wp->query_vars = $wp_query->query_vars;
+      $wp->register_globals();
+      status_header(200);
+      remove_action('template_redirect', 'redirect_canonical');
+      remove_action('template_redirect', 'wp_old_slug_redirect');
+      self::$linked_campaign = $slug;
+      self::set_modal_metadata($campaign, $canonical);
+      return;
+    }
     $legacy_path = preg_match('~^' . self::LEGACY_PREFIX . '/([^/]+)$~D', $path, $match) && !is_singular();
     $has_query = array_key_exists(self::QUERY, $_GET);
     if (!$legacy_path && !$has_query) return;
@@ -111,10 +157,11 @@ final class Plugin_Donation_Campaign_Permalinks {
     $slug = $legacy_path ? rawurldecode($match[1]) : $query;
     $campaign = self::good_slug($slug) ? (Plugin_Payments_Module::public_campaigns()[$slug] ?? null) : null;
     $post = is_singular() ? self::public_post((int)get_queried_object_id()) : null;
-    if (!$legacy_path && $post && $campaign && (self::has_gallery($post) || $post->ID === self::discovered_page())) {
+    if (!$legacy_path && $post && $campaign && self::is_gallery_page($post)) {
       // Let WordPress and the theme render their original page. The campaign
       // query opens the correct modal and supplies only search/share metadata.
-      self::set_modal_metadata($campaign, self::url($slug) ?: self::url($slug, (int)$post->ID));
+      self::$linked_campaign = $slug;
+      self::set_modal_metadata($campaign, self::url($slug, (int)$post->ID));
       return;
     }
     $legacy_root_query = $path === '' && $has_query && !isset($_GET['page_id']) && !isset($_GET['p']);
