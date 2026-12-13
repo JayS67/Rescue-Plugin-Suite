@@ -1112,25 +1112,6 @@ final class Plugin_Payments_Module {
       : [];
   }
 
-  public static function render_public_campaign_page(array $campaign, string $title): string {
-    ob_start();
-    ?>
-    <main class="rps-campaign-page" id="main-content">
-      <h1><?php echo esc_html($title); ?></h1>
-      <?php $currency=self::settings()['general']['currency']; $metrics=self::campaign_with_metrics($campaign,$currency)['_metrics']; ?>
-      <?php echo self::render_campaign_thermometer($metrics,$currency,$title); ?>
-      <?php if (($campaign['status'] ?? '') === 'active'): ?>
-        <?php echo self::render_donation_widget(['campaign'=>$campaign['slug']], '', false); ?>
-      <?php else: ?>
-        <p class="rps-campaign-page-closed"><?php esc_html_e('This campaign is closed and is no longer accepting donations.','plugin-ui-suite'); ?></p>
-        <?php if ($campaign['featured_image']): ?><img src="<?php echo esc_url($campaign['featured_image']); ?>" alt="" /><?php endif; ?>
-        <?php if ($campaign['description']): ?><div><?php echo wpautop(esc_html($campaign['description'])); ?></div><?php endif; ?>
-      <?php endif; ?>
-    </main>
-    <?php
-    return ob_get_clean();
-  }
-
   private static function available_campaign(array $settings, string $slug): bool {
     $row = $settings['campaigns'][$slug] ?? null;
     return $slug !== '' && !empty($settings['general']['enable_campaigns']) && is_array($row) && ($row['status'] ?? 'active') === 'active';
@@ -1348,13 +1329,31 @@ final class Plugin_Payments_Module {
     }
     $instance = wp_unique_id('rps-campaign-gallery-');
     $sequence = ++self::$gallery_sequence;
-    $global = Plugin_UI_Suite_Plugin::get_settings()['global'];
-    $brand = sanitize_hex_color($global['brand_color'] ?? '') ?: '#401268';
+    $gallery_page = is_singular() ? (int)get_queried_object_id() : 0;
+    // Use the approved gallery's presentation tokens without changing its options.
+    $suite_style = Plugin_UI_Suite_Plugin::get_settings();
+    $gallery_style = Plugin_UI_Suite_Plugin::get_adoptables_render_options($suite_style);
+    $brand = sanitize_hex_color($gallery_style['brand_color'] ?? '') ?: '#401268';
+    $background = sanitize_hex_color($gallery_style['background_color'] ?? '') ?: '#fcf5fd';
+    $muted = sanitize_hex_color($gallery_style['text_muted_color'] ?? '') ?: '#475569';
+    $border = sanitize_hex_color($gallery_style['card_border_color'] ?? '') ?: $brand;
+    $border_width = !empty($gallery_style['card_border_enabled']) ? max(0, min(20, (int)($gallery_style['card_border_weight'] ?? 2))) : 0;
+    $modal_width = max(280, min(1600, (int)($gallery_style['modal_max_width'] ?? 896)));
+    $modal_sizes = [];
+    foreach (['mobile'=>27, 'tablet'=>32, 'desktop'=>36] as $device=>$fallback) {
+      $default_size = $device === 'mobile' ? 18 : 20;
+      $size = (int)($gallery_style['fs_modal_name_'.$device] ?? $default_size);
+      $editorial = ($suite_style['global']['widget_theme'] ?? '') !== 'classic';
+      $modal_sizes[$device] = $editorial && $size === $default_size ? $fallback : max(10, min(80, $size));
+    }
     $ink = Plugin_UI_Suite_Plugin::button_ink($brand, self::readable_text_color($brand));
     ob_start(); ?>
-    <section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(false, Plugin_UI_Suite_Plugin::widget_visibility_overrides($settings['appearance'])); ?> class="rps-widget rps-campaign-gallery" aria-label="<?php esc_attr_e('Donation campaigns','plugin-ui-suite'); ?>" style="--rps-campaign-brand:<?php echo esc_attr($brand); ?>;--rps-campaign-ink:<?php echo esc_attr($ink); ?>">
-      <h2 class="rps-widget-title"><?php esc_html_e('Donation campaigns','plugin-ui-suite'); ?></h2>
-      <div class="rps-campaign-filter" role="group" aria-label="<?php esc_attr_e('Campaign status','plugin-ui-suite'); ?>">
+    <section <?php echo Plugin_UI_Suite_Plugin::widget_presentation_attributes(false, Plugin_UI_Suite_Plugin::widget_visibility_overrides($settings['appearance'])); ?> class="rps-widget rps-campaign-gallery" data-rps-campaign-gallery="<?php echo esc_attr($sequence); ?>" aria-label="<?php esc_attr_e('Donation campaigns','plugin-ui-suite'); ?>" style="--rps-campaign-brand:<?php echo esc_attr($brand); ?>;--rps-campaign-ink:<?php echo esc_attr($ink); ?>;--rps-campaign-background:<?php echo esc_attr($background); ?>;--rps-campaign-muted:<?php echo esc_attr($muted); ?>;--rps-campaign-card-border:<?php echo (int)$border_width; ?>px solid <?php echo esc_attr($border); ?>;--rps-campaign-modal-width:<?php echo (int)$modal_width; ?>px;--rps-campaign-title-m:<?php echo (int)$modal_sizes['mobile']; ?>px;--rps-campaign-title-t:<?php echo (int)$modal_sizes['tablet']; ?>px;--rps-campaign-title-d:<?php echo (int)$modal_sizes['desktop']; ?>px">
+      <div class="rps-widget-shell max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative z-10">
+        <div class="rps-widget-heading">
+          <h2 class="rps-widget-title text-2xl sm:text-3xl md:text-4xl font-extrabold"><?php esc_html_e('Donation campaigns','plugin-ui-suite'); ?></h2>
+        </div>
+      <div class="rps-campaign-filter rps-widget-toolbar" role="group" aria-label="<?php esc_attr_e('Campaign status','plugin-ui-suite'); ?>">
         <button type="button" data-rps-campaign-filter="active" aria-pressed="true" aria-controls="<?php echo esc_attr($instance.'-grid'); ?>"><?php esc_html_e('Active','plugin-ui-suite'); ?></button>
         <button type="button" data-rps-campaign-filter="closed" aria-pressed="false" aria-controls="<?php echo esc_attr($instance.'-grid'); ?>"><?php esc_html_e('Closed','plugin-ui-suite'); ?></button>
       </div>
@@ -1365,60 +1364,93 @@ final class Plugin_Payments_Module {
         <?php foreach ($campaigns as $i=>$campaign):
           $title = $campaign['title'] ?: ($campaign['name'] ?: $campaign['slug']);
           $dialog_id = $instance . '-dialog-' . $i;
-          $public_url = Plugin_Donation_Campaign_Permalinks::url($campaign['slug']);
+          $public_url = Plugin_Donation_Campaign_Permalinks::url($campaign['slug'], $gallery_page, $sequence);
           $key = 'gallery-' . $sequence . '-' . hash('sha256', $campaign['slug']);
           $progress = $campaign['_metrics'];
           $closed = ($campaign['status'] ?? '') === 'archived';
           $status = $closed ? 'closed' : 'active';
           ?>
           <article class="rps-animal-card rps-campaign-card" data-rps-campaign-status="<?php echo esc_attr($status); ?>" <?php if ($closed) echo 'hidden'; ?>>
-            <?php if (!empty($campaign['featured_image'])): ?><div class="rps-card-media"><img src="<?php echo esc_url($campaign['featured_image']); ?>" alt="" loading="lazy" decoding="async" /></div><?php endif; ?>
+            <div class="rps-card-media">
+              <?php if (!empty($campaign['featured_image'])): ?><img src="<?php echo esc_url($campaign['featured_image']); ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?>
+            </div>
             <div class="rps-card-details">
               <h3 class="rps-card-name"><?php echo esc_html($title); ?></h3>
               <?php if ($campaign['description'] !== ''): ?><p class="rps-card-meta"><?php echo esc_html(wp_trim_words($campaign['description'], 20)); ?></p><?php endif; ?>
               <?php if ($closed): ?><span class="rps-campaign-closed-badge"><?php esc_html_e('Closed','plugin-ui-suite'); ?></span><?php endif; ?>
-              <?php echo self::render_campaign_thermometer($progress, $settings['general']['currency'], $title); ?>
+              <?php echo self::render_campaign_thermometer($progress, $settings['general']['currency'], $title, true); ?>
             </div>
-            <div class="rps-card-footer"><button type="button" class="rps-card-link rps-campaign-open" aria-haspopup="dialog" aria-controls="<?php echo esc_attr($dialog_id); ?>" aria-label="<?php echo esc_attr(sprintf(__('View campaign: %s','plugin-ui-suite'),$title)); ?>" data-rps-campaign-open><?php esc_html_e('View campaign','plugin-ui-suite'); ?> <span aria-hidden="true">→</span></button>
-              <?php if ($public_url): ?><a class="rps-campaign-public-link" href="<?php echo esc_url($public_url); ?>" aria-label="<?php echo esc_attr(sprintf(__('Campaign page: %s','plugin-ui-suite'),$title)); ?>"><?php esc_html_e('Campaign page','plugin-ui-suite'); ?></a><?php endif; ?>
+            <div class="rps-card-footer">
+              <?php $control = $public_url ? 'a' : 'button'; ?>
+              <<?php echo $control; ?> <?php if ($public_url): ?>href="<?php echo esc_url($public_url); ?>"<?php else: ?>type="button"<?php endif; ?> class="rps-card-link rps-campaign-open" aria-haspopup="dialog" aria-controls="<?php echo esc_attr($dialog_id); ?>" aria-label="<?php echo esc_attr(sprintf(__('View campaign: %s','plugin-ui-suite'),$title)); ?>" data-rps-campaign-open><?php esc_html_e('View campaign','plugin-ui-suite'); ?> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></<?php echo $control; ?>>
             </div>
           </article>
-          <dialog <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="<?php echo esc_attr($dialog_id); ?>" class="rps-campaign-dialog" aria-labelledby="<?php echo esc_attr($dialog_id.'-title'); ?>" data-rps-campaign-dialog data-rps-dialog-status="<?php echo esc_attr($status); ?>">
-            <div class="rps-campaign-dialog-heading">
-              <h2 id="<?php echo esc_attr($dialog_id.'-title'); ?>" class="rps-dialog-name"><?php echo esc_html($title); ?></h2>
-              <button type="button" class="rps-campaign-close" aria-label="<?php esc_attr_e('Close campaign','plugin-ui-suite'); ?>" data-rps-campaign-close autofocus><span aria-hidden="true">×</span></button>
-            </div>
-            <?php if ($public_url): ?><div class="rps-campaign-share"><a class="rps-campaign-public-link" href="<?php echo esc_url($public_url); ?>"><?php esc_html_e('Open shareable campaign page','plugin-ui-suite'); ?></a></div><?php endif; ?>
-            <div class="rps-campaign-dialog-progress"><?php echo self::render_campaign_thermometer($progress, $settings['general']['currency'], $title); ?></div>
-            <?php if ($closed): ?>
-              <div class="rps-campaign-closed-details">
-                <?php if (!empty($campaign['featured_image'])): ?><img src="<?php echo esc_url($campaign['featured_image']); ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?>
-                <?php if ($campaign['description'] !== '') echo wpautop(esc_html($campaign['description'])); ?>
-                <p class="rps-campaign-closed-badge"><?php esc_html_e('This campaign is closed and is no longer accepting donations.','plugin-ui-suite'); ?></p>
+          <dialog <?php echo Plugin_UI_Suite_Plugin::modal_presentation_attributes(); ?> id="<?php echo esc_attr($dialog_id); ?>" class="rps-campaign-dialog" aria-labelledby="<?php echo esc_attr($dialog_id.'-title'); ?>" data-rps-campaign-dialog data-rps-campaign-slug="<?php echo esc_attr($campaign['slug']); ?>" data-rps-dialog-status="<?php echo esc_attr($status); ?>">
+            <div class="rps-campaign-panel rps-dialog-panel">
+              <header class="rps-campaign-dialog-heading rps-dialog-header">
+                <div class="min-w-0">
+                  <span class="rps-dialog-kicker" aria-hidden="true"><?php esc_html_e('Fundraising campaign','plugin-ui-suite'); ?></span>
+                  <h2 id="<?php echo esc_attr($dialog_id.'-title'); ?>" class="rps-dialog-name"><?php echo esc_html($title); ?></h2>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" class="rps-campaign-close inline-flex items-center justify-center w-10 h-10 rounded-xl border-2 bg-white shrink-0" aria-label="<?php esc_attr_e('Close campaign','plugin-ui-suite'); ?>" data-rps-campaign-close autofocus>
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                  </button>
+                </div>
+              </header>
+              <div class="rps-campaign-dialog-scroll" tabindex="0" role="region" aria-label="<?php esc_attr_e('Campaign details','plugin-ui-suite'); ?>">
+                <div class="rps-campaign-dialog-body<?php if (empty($campaign['featured_image'])) echo ' rps-campaign-dialog-no-photo'; ?>">
+                  <div class="rps-campaign-dialog-overview">
+                    <?php if (!empty($campaign['featured_image'])): ?>
+                      <div class="rps-campaign-dialog-media">
+                        <div class="relative"><img src="<?php echo esc_url($campaign['featured_image']); ?>" alt="" loading="lazy" decoding="async" /></div>
+                      </div>
+                    <?php endif; ?>
+                    <?php if ($progress['goal'] > 0 || $public_url): ?>
+                      <div class="rps-campaign-dialog-info">
+                        <div class="rps-campaign-dialog-progress">
+                          <?php if ($progress['goal'] > 0): ?><h3 class="rps-dialog-detail-heading"><?php esc_html_e('Fundraising progress','plugin-ui-suite'); ?></h3><?php endif; ?>
+                          <?php echo self::render_campaign_thermometer($progress, $settings['general']['currency'], $title); ?>
+                          <?php if ($public_url): ?><div class="rps-campaign-share"><a class="rps-campaign-public-link" href="<?php echo esc_url($public_url); ?>"><?php esc_html_e('Shareable link to this modal','plugin-ui-suite'); ?></a></div><?php endif; ?>
+                        </div>
+                      </div>
+                    <?php endif; ?>
+                  </div>
+                  <div class="rps-campaign-dialog-details">
+                    <?php if ($closed): ?>
+                      <div class="rps-campaign-closed-details">
+                        <h3 class="rps-dialog-section-title"><?php esc_html_e('About this campaign','plugin-ui-suite'); ?></h3>
+                        <?php if ($campaign['description'] !== '') echo wpautop(esc_html($campaign['description'])); ?>
+                        <p class="rps-campaign-closed-badge"><?php esc_html_e('This campaign is closed and is no longer accepting donations.','plugin-ui-suite'); ?></p>
+                      </div>
+                    <?php else: ?>
+                      <?php echo self::render_donation_widget(['campaign'=>$campaign['slug']], $key, false, false); ?>
+                    <?php endif; ?>
+                  </div>
+                </div>
               </div>
-            <?php else: ?>
-              <?php echo self::render_donation_widget(['campaign'=>$campaign['slug']], $key, false); ?>
-            <?php endif; ?>
+            </div>
           </dialog>
         <?php endforeach; ?>
         </div>
         <noscript><p><?php esc_html_e('Enable JavaScript to view closed campaigns, open details or make a donation.','plugin-ui-suite'); ?></p></noscript>
+      </div>
     </section>
     <?php return ob_get_clean();
   }
 
-  private static function render_campaign_thermometer(array $metrics, string $currency, string $label): string {
+  private static function render_campaign_thermometer(array $metrics, string $currency, string $label, bool $horizontal = false): string {
     if (($metrics['goal'] ?? 0) <= 0) return '';
     $text = sprintf(__('%1$s raised of %2$s','plugin-ui-suite'), self::money($metrics['raised'],$currency), self::money($metrics['goal'],$currency));
     $percentage = (int)round(max(0, min(100, (float)$metrics['percentage'])));
-    return '<div class="rps-campaign-thermometer"><div class="rps-campaign-thermometer-gauge" role="progressbar" aria-label="' .
+    return '<div class="rps-campaign-thermometer' . ($horizontal ? ' rps-campaign-thermometer-horizontal' : '') . '"><div class="rps-campaign-thermometer-gauge" role="progressbar" aria-label="' .
       esc_attr(sprintf(__('Fundraising progress: %s','plugin-ui-suite'), $label)) . '" aria-valuenow="' . esc_attr($percentage) .
       '" aria-valuemin="0" aria-valuemax="100" aria-valuetext="' . esc_attr($text) . '" style="--rps-campaign-fill:' . esc_attr($percentage) .
       '%"><span aria-hidden="true"></span></div><p class="rps-campaign-progress-label"><strong>' . esc_html($text) .
       '</strong><span aria-hidden="true">' . esc_html($percentage . '%') . '</span></p></div>';
   }
 
-  private static function render_donation_widget($atts, string $return_key = '', bool $show_progress = true) {
+  private static function render_donation_widget($atts, string $return_key = '', bool $show_progress = true, bool $show_campaign_image = true) {
     $settings = self::settings();
     $raw_campaign = is_string($atts['campaign'] ?? null) ? trim($atts['campaign']) : '';
     $slug = $raw_campaign === '' ? self::default_campaign_slug($settings) : sanitize_key($raw_campaign);
@@ -1461,7 +1493,7 @@ final class Plugin_Payments_Module {
   <p class="plugin-payments-subtitle rps-widget-subtitle"><?php echo esc_html($s['general']['subtitle']); ?></p>
   <?php if($s['general']['intro_text']): ?><p class="plugin-payments-intro"><?php echo esc_html($s['general']['intro_text']); ?></p><?php endif; ?>
   <?php if($s['general']['learn_more_url']): ?><p><a class="plugin-payments-learn" href="<?php echo esc_url($s['general']['learn_more_url']); ?>"><?php esc_html_e('Learn more','plugin-ui-suite'); ?></a></p><?php endif; ?>
-  <?php if(!empty($s['active_campaign']['featured_image'])): ?><img class="plugin-payments-campaign-image" src="<?php echo esc_url($s['active_campaign']['featured_image']); ?>" alt="" loading="lazy" /><?php endif; ?>
+  <?php if($show_campaign_image && !empty($s['active_campaign']['featured_image'])): ?><img class="plugin-payments-campaign-image" src="<?php echo esc_url($s['active_campaign']['featured_image']); ?>" alt="" loading="lazy" /><?php endif; ?>
   <?php if($show_progress && !empty($s['active_campaign']['goal'])): $campaign_metrics=$s['active_campaign']['_metrics'] ?? self::campaign_with_metrics($s['active_campaign'],$s['general']['currency'])['_metrics']; $progress=$campaign_metrics['percentage']; ?><div class="plugin-payments-campaign-progress" aria-label="<?php esc_attr_e('Campaign progress','plugin-ui-suite'); ?>"><span style="width:<?php echo esc_attr($progress); ?>%"></span></div><p class="plugin-payments-hint"><?php echo esc_html(self::money($campaign_metrics['raised'] ?? 0,$s['general']['currency']).' raised of '.self::money($s['active_campaign']['goal'],$s['general']['currency'])); ?></p><?php endif; ?>
   <div class="plugin-payments-types<?php echo $supports_intervals ? ' plugin-payments-types-intervals' : ''; ?>" role="tablist" aria-label="<?php esc_attr_e('Donation frequency','plugin-ui-suite'); ?>">
     <?php foreach($choices as $choice=>$option): ?>
@@ -1867,7 +1899,7 @@ final class Plugin_Payments_Module {
         echo '<tr><th>'.esc_html__('Campaign shortcode','plugin-ui-suite').'</th><td><code>'.esc_html('['.self::SHORTCODE.' campaign="'.$campaign['slug'].'"]').'</code></td></tr>';
         $public_url = Plugin_Donation_Campaign_Permalinks::url($campaign['slug']);
         if ($public_url && !empty($s['general']['enabled']) && !empty($s['general']['enable_campaigns'])) {
-          echo '<tr><th>'.esc_html__('Public campaign page','plugin-ui-suite').'</th><td><a href="'.esc_url($public_url).'">'.esc_html($public_url).'</a></td></tr>';
+          echo '<tr><th>'.esc_html__('Campaign modal link','plugin-ui-suite').'</th><td><a href="'.esc_url($public_url).'">'.esc_html($public_url).'</a></td></tr>';
         }
       }
       echo '</table></details>';

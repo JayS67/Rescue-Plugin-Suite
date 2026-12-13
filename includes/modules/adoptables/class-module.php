@@ -1508,7 +1508,7 @@ final class Plugin_Adoptables_UI_Shortcode {
 
             <div id="asm-modal-desc-col" class="asm-modal-col p-4 sm:p-6 bg-white md:col-span-2 border-t">
               <div class="bg-white rounded-2xl p-4 border shadow-sm" data-layout-role="description">
-                <div class="rps-dialog-section-title text-xs font-bold mb-2" style="color:#475569;">Description</div>
+                <div class="rps-dialog-section-title text-xs font-bold mb-2" style="color:#475569;">My Story</div>
                 <div id="asm-field-desc" class="leading-relaxed" style="color:#334155;">—</div>
 
                 <div class="mt-4">

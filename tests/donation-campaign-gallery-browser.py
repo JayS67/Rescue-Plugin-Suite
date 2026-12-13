@@ -30,13 +30,14 @@ with sync_playwright() as pw:
             expect(gallery.locator(".rps-campaign-card:visible .rps-campaign-progress-label").filter(has_text="£3.5 raised of £25")).to_be_visible()
             assert "Past Appeal" not in gallery.inner_text()
             expect(gallery.locator(".rps-campaign-card:visible").get_by_role("progressbar",name="Fundraising progress: Vet Appeal")).to_have_attribute("aria-valuenow","14")
-            assert gallery.locator(".rps-campaign-card:visible .rps-campaign-thermometer-gauge").first.bounding_box()["height"] > 45
+            gauge = gallery.locator(".rps-campaign-card:visible .rps-campaign-thermometer-gauge").first.bounding_box()
+            assert gauge["width"] > 5 * gauge["height"], gauge
         ids = page.locator("[data-rps-campaign-dialog]").evaluate_all("nodes => nodes.map(n => n.id)")
         assert len(ids) == len(set(ids)) == 6
         keys = page.locator("[data-payment-return-key^='gallery-']").evaluate_all("nodes => nodes.map(n => n.dataset.paymentReturnKey)")
         assert len(keys) == len(set(keys)) == 4, (keys, page.locator(".plugin-payments-widget").evaluate_all("nodes => nodes.map(n => [n.dataset.campaign, n.dataset.paymentReturnKey])"))
         columns = galleries.first.locator(".rps-campaign-grid").evaluate("(el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(x => x !== '0px').length")
-        assert columns == (1 if mobile else 2), columns
+        assert (1 if mobile else 2) <= columns <= 2, columns
         chosen = galleries.nth(1)
         closed = chosen.get_by_role("button", name="Closed", exact=True)
         if mobile: closed.tap()
@@ -44,14 +45,17 @@ with sync_playwright() as pw:
         expect(closed).to_have_attribute("aria-pressed", "true")
         expect(chosen.locator(".rps-campaign-card:visible")).to_have_count(1)
         expect(galleries.first.locator(".rps-campaign-card:visible")).to_have_count(2)
-        past = chosen.get_by_role("button",name="View campaign: Past Appeal")
+        past = chosen.locator('[data-rps-campaign-open][aria-label="View campaign: Past Appeal"]')
         if mobile: past.tap()
         else: past.press("Enter")
         archive_dialog = chosen.get_by_role("dialog", name="Past Appeal")
         expect(archive_dialog).to_be_visible()
         expect(archive_dialog.get_by_text("Care for former foster cats")).to_be_visible()
         expect(archive_dialog.get_by_text("This campaign is closed and is no longer accepting donations.")).to_be_visible()
-        expect(archive_dialog.get_by_role("progressbar")).to_have_attribute("aria-valuetext","£0 raised of £40")
+        closed_progress = archive_dialog.get_by_role("progressbar")
+        expect(closed_progress).to_have_attribute("aria-valuetext","£0 raised of £40")
+        closed_box = closed_progress.bounding_box()
+        assert closed_box["width"] > 5 * closed_box["height"], closed_box
         expect(archive_dialog.locator("[data-payment-continue]")).to_have_count(0)
         if mobile: archive_dialog.get_by_role("button",name="Close campaign").tap()
         else: page.keyboard.press("Escape")
@@ -60,7 +64,7 @@ with sync_playwright() as pw:
         if mobile: active.tap()
         else: active.press("Space")
 
-        button = chosen.get_by_role("button",name="View campaign: Vet Appeal")
+        button = chosen.locator('[data-rps-campaign-open][aria-label="View campaign: Vet Appeal"]')
         if mobile: button.tap()
         else: button.press("Enter")
         dialog = chosen.get_by_role("dialog",name="Vet Appeal")

@@ -101,8 +101,8 @@ final class Plugin_UI_Suite_SEO {
     $p['requested_slug'] = $slug;
     self::$pretty_profile = $p;
     $base = self::ui_page_url($p['adopted']);
-    $page_id = $base ? url_to_postid($base) : 0;
-    if ($page_id && get_post_status($page_id) === 'publish') {
+    $page_id = self::widget_page_id($base);
+    if ($page_id) {
       $wp->query_vars = ['page_id' => $page_id];
       self::$pretty_widget_page = true;
     }
@@ -127,24 +127,33 @@ final class Plugin_UI_Suite_SEO {
     $settings = class_exists('Plugin_UI_Suite_Plugin') ? Plugin_UI_Suite_Plugin::get_settings() : get_option('plugin_ui_suite_settings_v83', []);
     $global = is_array($settings) && isset($settings['global']) && is_array($settings['global']) ? $settings['global'] : [];
     $base = esc_url_raw($global[$adopted ? 'adopted_page_url' : 'adoptables_page_url'] ?? '');
-    if ($base === '' && !$adopted && class_exists('Plugin_Adopted_UI_Shortcode')) {
-      $base = Plugin_Adopted_UI_Shortcode::resolve_adoptables_page_url([], $settings);
-    }
-    if ($base === '' && function_exists('get_page_by_path')) {
-      $page = get_page_by_path($adopted ? 'happy-tails' : 'adopt');
-      if ($page && $page->post_status === 'publish') $base = get_permalink($page);
+    // A saved path can go stale when a page is renamed. Prefer the explicitly
+    // configured published page (even for a builder template), then discover
+    // the real widget page rather than creating links under a dead pathname.
+    if ($base !== '' && function_exists('url_to_postid')) {
+      $configured_id = self::widget_page_id($base);
+      if (!$configured_id) $base = '';
     }
     if ($base === '') {
       $tag = $settings['shortcodes'][$module] ?? $module;
       $legacy = $adopted ? 'plugin_adopted_ui' : 'plugin_adoptables_ui';
       $block = 'asm-suite/' . $module;
       foreach (array_unique([$tag, $legacy, $block]) as $search) {
-        $pages = get_posts(['post_type'=>'page','post_status'=>'publish','numberposts'=>100,'s'=>$search,'orderby'=>'menu_order ID','order'=>'ASC']);
+        $pages = get_posts(['post_type'=>'page','post_status'=>'publish','numberposts'=>100,'has_password'=>false,'s'=>$search,'orderby'=>'menu_order ID','order'=>'ASC']);
         foreach ($pages as $page) {
           if (has_shortcode($page->post_content, $tag) || has_shortcode($page->post_content, $legacy) || (function_exists('has_block') && has_block($block, $page->post_content))) {
             $base = get_permalink($page->ID);
             break 2;
           }
+        }
+      }
+    }
+    if ($base === '' && function_exists('get_page_by_path')) {
+      foreach ($adopted ? ['happy-tails', 'happy-endings'] : ['adopt'] as $path) {
+        $page = get_page_by_path($path);
+        if ($page && $page->post_status === 'publish' && $page->post_password === '') {
+          $base = get_permalink($page);
+          break;
         }
       }
     }
@@ -154,6 +163,13 @@ final class Plugin_UI_Suite_SEO {
     $home_path = trim((string)wp_parse_url(home_url('/'), PHP_URL_PATH), '/');
     if ($home_path !== '' && strpos($path . '/', $home_path . '/') !== 0) return '';
     return $base;
+  }
+
+  private static function widget_page_id($url): int {
+    if (!$url || wp_parse_url($url, PHP_URL_HOST) !== wp_parse_url(home_url('/'), PHP_URL_HOST)) return 0;
+    $id = url_to_postid($url);
+    $post = $id ? get_post($id) : null;
+    return $post && $post->post_status === 'publish' && $post->post_password === '' ? (int)$post->ID : 0;
   }
 
   // WP's request path is relative to home_url(), not the domain root.
@@ -166,7 +182,14 @@ final class Plugin_UI_Suite_SEO {
   private static function public_prefixes() {
     $prefixes = ['adopt', 'happy-tails', 'cats', 'happy-endings'];
     foreach ([false, true] as $status) $prefixes[] = self::relative_path(self::profile_base($status));
-    foreach ((array)get_option('rps_animal_previous_pages', []) as $url) $prefixes[] = self::relative_path($url);
+    $settings = class_exists('Plugin_UI_Suite_Plugin') ? Plugin_UI_Suite_Plugin::get_settings() : get_option('plugin_ui_suite_settings_v83', []);
+    $global = $settings['global'] ?? [];
+    $former = array_merge((array)get_option('rps_animal_previous_pages', []), [$global['adoptables_page_url'] ?? '', $global['adopted_page_url'] ?? '']);
+    foreach ($former as $url) {
+      if ($url && wp_parse_url($url, PHP_URL_HOST) === wp_parse_url(home_url('/'), PHP_URL_HOST)) {
+        $prefixes[] = self::relative_path($url);
+      }
+    }
     $prefixes = array_values(array_unique($prefixes));
     usort($prefixes, function($a, $b) { return strlen($b) - strlen($a); });
     return $prefixes;
@@ -207,7 +230,12 @@ final class Plugin_UI_Suite_SEO {
       if ($value !== '') $html .= '<dt>' . esc_html($label) . '</dt><dd>' . esc_html($value) . '</dd>';
     }
     $html .= '</dl>' . wpautop(esc_html(self::description($a))) . '</article>';
-    return $html . $content;
+    $module = $p['adopted'] ? 'adopted' : 'adoptables';
+    $options = Plugin_UI_Suite_Plugin::get_settings()[$module] ?? [];
+    $modals_enabled = (bool)($options['enable_modals'] ?? $options['enable_adoptables_modals'] ?? true);
+    // With a modal, never insert a duplicate profile above the gallery in a
+    // script-enabled browser. Keep the crawlable and no-script alternative.
+    return ($modals_enabled ? '<noscript>' . $html . '</noscript>' : $html) . $content;
   }
 
   private static function ui_modal_url($animal, $adopted = false) {
@@ -314,6 +342,10 @@ final class Plugin_UI_Suite_SEO {
 
   private static function load_adoptables() {
     $cache = self::cache_get('asm_suite_seo_adoptables_v1');
+    if (class_exists('WP_REST_Request') && function_exists('rest_do_request')) {
+      $data = self::public_gallery_items('/plugin/v1/adoptables');
+      if ($data !== null) return $data;
+    }
     if (is_array($cache)) return $cache;
     $source = function_exists('plugin_suite_data_source') ? plugin_suite_data_source() : 'asm';
     if ($source === 'custom_api') {
@@ -344,6 +376,10 @@ final class Plugin_UI_Suite_SEO {
 
   private static function load_adopted() {
     $cache = self::cache_get('asm_suite_seo_adopted_v1');
+    if (class_exists('WP_REST_Request') && function_exists('rest_do_request')) {
+      $data = self::public_gallery_items('/plugin/v1/adoptions', ['years'=>20]);
+      if ($data !== null) return $data;
+    }
     if (is_array($cache)) return $cache;
     $source = function_exists('plugin_suite_data_source') ? plugin_suite_data_source() : 'asm';
     if ($source === 'custom_api') {
@@ -367,6 +403,14 @@ final class Plugin_UI_Suite_SEO {
     if (!is_array($data)) return [];
     self::cache_set('asm_suite_seo_adopted_v1', $data, 900);
     return $data;
+  }
+
+  private static function public_gallery_items(string $route, array $query = []): ?array {
+    $request = new WP_REST_Request('GET', $route);
+    $request->set_query_params($query);
+    $response = rest_do_request($request);
+    $data = $response->get_data();
+    return $response->get_status() === 200 && is_array($data) && array_values($data) === $data ? $data : null;
   }
 
   private static function resolve_public_animal($raw) {
@@ -461,12 +505,15 @@ final class Plugin_UI_Suite_SEO {
       $raw = $_GET['rps_cat'] ?? '';
       if (is_string($raw) && $raw !== '') $profile = self::resolve_public_animal($raw);
     }
-    if (!$profile && isset($_GET['cat']) && is_string($_GET['cat'])) {
+    if (!$profile) {
       // WP may interpret legacy ?cat= as a taxonomy query before is_singular().
       // Recover it only on a known suite listing path, never on a category archive.
       global $wp;
       $path = trim((string)($wp->request ?? ''), '/');
-      if ($path !== '' && in_array($path, self::public_prefixes(), true)) $profile = self::resolve_public_animal(wp_unslash($_GET['cat']));
+      $raw = $_GET['adopted'] ?? $_GET['cat'] ?? '';
+      if ($path !== '' && is_string($raw) && $raw !== '' && in_array($path, self::public_prefixes(), true)) {
+        $profile = self::resolve_public_animal(wp_unslash($raw));
+      }
     }
     if (!$profile) return;
     $destination = self::ui_modal_url($profile['animal'], $profile['adopted']);

@@ -1013,7 +1013,7 @@ final class Plugin_Adopted_UI_Shortcode {
             <div id="asm-plugin-modal-story-section" class="hidden px-4 sm:px-6 pt-0 pb-3 sm:pb-4 bg-white md:col-span-2 border-t">
               <div class="bg-white rounded-2xl px-3 sm:px-4 py-2 border shadow-sm">
                 <div id="asm-plugin-modal-story-wrap" class="hidden">
-                  <div class="rps-dialog-section-title text-base sm:text-lg font-extrabold mb-2" style="color:var(--plugin-muted);">Story</div>
+                  <div class="rps-dialog-section-title text-base sm:text-lg font-extrabold mb-2" style="color:var(--plugin-muted);">My Story</div>
                   <div id="asm-plugin-modal-story" class="leading-relaxed" style="color:var(--plugin-text); white-space:pre-wrap; word-break:break-word;"></div>
                 </div>
                 <div id="asm-plugin-modal-global-text-wrap" class="hidden leading-relaxed text-sm sm:text-base" style="color:var(--plugin-text); white-space:pre-wrap; word-break:break-word;margin:0;">
@@ -1054,7 +1054,7 @@ final class Plugin_Adopted_UI_Shortcode {
   @media (max-width: 640px) { #asm-successstories-widget .asm-paw-bg { display:none; } }
   @keyframes rps-adopted-arrow { 0%,100%{transform:translateY(0);} 50%{transform:translateY(4px);} }
   #asm-plugin-modal-scroll-hint { display:none; }
-  #asm-plugin-modal-scroll-hint.asm-plugin-story-scroll-hint-visible { display:flex; }
+  @media (max-width: 1023.98px) { #asm-plugin-modal-scroll-hint.asm-plugin-story-scroll-hint-visible { display:flex; } }
   #asm-plugin-modal .asm-plugin-scroll-arrow { width:1rem !important; height:1rem !important; animation:rps-adopted-arrow 1.2s ease-in-out infinite; }
   #asm-plugin-modal .asm-plugin-story-divider { border-top:1px solid rgba(100,116,139,.28); height:0; margin:.35rem 0; }
   #asm-plugin-modal-global-text { padding:.25rem 0; }
@@ -1498,7 +1498,7 @@ final class Plugin_Adopted_UI_Shortcode {
            style="border-style:solid;border-color:var(--plugin-card-border-color);border-width:var(--plugin-card-border-width);" ${CFG.enableModals ? `aria-label="View adoption story for ${safeNameAttr}" aria-haspopup="dialog" aria-controls="asm-plugin-modal"` : ''}>
         <span class="rps-card-media relative block"><span class="bg-gray-100 aspect-square w-full block" style="line-height:0;overflow:hidden;">${imageBlock}</span></span>
         <span class="rps-card-details block"><span class="rps-card-name plugin-card-name block">${safeName}</span><span class="rps-card-meta plugin-card-meta block">${cardMeta}</span><span class="rps-card-excerpt">${excerpt}</span></span>
-        <span class="rps-card-footer"><span class="rps-card-breed">${safeBreed}</span><span class="rps-card-link" aria-hidden="true">Our story <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></span>
+        <span class="rps-card-footer"><span class="rps-card-breed">${safeBreed}</span><span class="rps-card-link" aria-hidden="true">My Story <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></span>
       </a>
     `;
   }
