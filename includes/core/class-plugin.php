@@ -344,6 +344,7 @@ final class Plugin_UI_Suite_Plugin {
         'modal_divider_color' => '#d6d6d6', 'modal_divider_thickness' => 2, 'modal_divider_radius' => 999,
         'modal_global_text' => "If you think this kitty could be the perfect match for you, please complete the adoption application form located below our adoptable cats.\n\nWe do not rehome on a first-come, first-served basis; instead, we carefully match each of our precious cats and kittens with the most suitable homes. Therefore, if you see the enquiries active label, rest assured you can still apply! 🐾✨\n\nAll of our cats are rehomed vaccinated, flea and worm treated, microchipped, neutered (if old enough), and with 5 weeks free pet insurance provided by Agria.\n\nTo ensure every cat goes to the right home, all applicants will require a homecheck and as always, adoption fees apply. ✅\n\nWith love,\nYour rescue team 🐾",
         'show_reservation_label' => 1, 'show_pending_reservation_label' => 1, 'show_other_reservation_label' => 1, 'reservation_pending_label' => 'Pending Adoption', 'reservation_active_label' => 'Enquiries Active',
+        'reservation_pending_text_color' => '#ffffff', 'reservation_active_text_color' => '#ffffff',
         'reservation_label_halign' => 'left', 'reservation_label_valign' => 'top',
         'card_border_enabled' => 1, 'card_border_color' => '#401268', 'card_border_weight' => 2,
         'enable_deep_links' => 1, 'share_button_text' => 'Share', 'share_copied_text' => 'Link copied',
@@ -1292,7 +1293,7 @@ final class Plugin_UI_Suite_Plugin {
 
   private static function colour_keys($section) {
     $map = [
-      'adoptables' => ['brand_color','background_color','text_muted_color','modal_divider_color','card_border_color','apply_button_bg_color','apply_button_text_color','apply_button_border_color','bonded_label_bg_color','bonded_label_text_color','indoor_only_label_bg_color','indoor_only_label_text_color'],
+      'adoptables' => ['brand_color','background_color','text_muted_color','modal_divider_color','card_border_color','apply_button_bg_color','apply_button_text_color','apply_button_border_color','reservation_pending_text_color','reservation_active_text_color','bonded_label_bg_color','bonded_label_text_color','indoor_only_label_bg_color','indoor_only_label_text_color'],
       'adopted' => ['brand_color','background_color','text_primary_color','text_muted_color','card_border_color'],
       'stats' => ['brand_color','background_color','card_border_color','icon_color','icon_background_color','simplified_text_color','simplified_display_color','simplified_line_color','simplified_background_color'],
     ];
@@ -2011,7 +2012,8 @@ final class Plugin_UI_Suite_Plugin {
     ob_start(); self::checkbox_input('adoptables','show_reservation_label',$o['show_reservation_label'],'Show reservation label on cards and modal'); self::row('Show reservation label', ob_get_clean());
     ob_start(); self::checkbox_input('adoptables','show_pending_reservation_label',$o['show_pending_reservation_label'] ?? 1,'Show Pending Adoption labels'); self::row('Pending Adoption labels', ob_get_clean());
     ob_start(); self::checkbox_input('adoptables','show_other_reservation_label',$o['show_other_reservation_label'] ?? 1,'Show other active reservation labels'); self::row('Other reservation labels', ob_get_clean());
-    foreach (['reservation_pending_label'=>'Pending Adoption label text','reservation_active_label'=>'Other active reservation label text'] as $k=>$label){ ob_start(); self::text_input('adoptables',$k,$o[$k]); self::row($label, ob_get_clean()); }
+    foreach (['reservation_pending_label'=>'Pending Adoption label text','reservation_active_label'=>'Enquiries Active label text'] as $k=>$label){ ob_start(); self::text_input('adoptables',$k,$o[$k]); self::row($label, ob_get_clean()); }
+    foreach (['reservation_pending_text_color'=>'Pending Adoption card text colour','reservation_active_text_color'=>'Enquiries Active card text colour'] as $k=>$label){ ob_start(); self::colour_input('adoptables',$k,$o[$k]); self::row($label, ob_get_clean()); }
     echo '</table></div>';
 
     echo '<div class="plugin-suite-card plugin-suite-subsection '.($sub==='sharing'?'active':'').'" data-subtab="sharing"><h2>Sharing & apply</h2><table class="form-table">';

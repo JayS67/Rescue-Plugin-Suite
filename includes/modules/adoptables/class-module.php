@@ -801,6 +801,9 @@ final class Plugin_Adoptables_UI_Shortcode {
       "--asm-card-text: " . esc_attr(self::card_text_ink($o['brand_color'])),
       "--asm-card-muted: " . esc_attr(sanitize_hex_color($o['text_muted_color'] ?? '') ?: '#475569'),
       "--rps-banner-ink: " . esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])),
+      "--rps-adoptables-apply-ink: " . esc_attr(Plugin_UI_Suite_Plugin::button_ink('#febc0f', '#401268')),
+      "--rps-reservation-pending-ink: " . esc_attr(sanitize_hex_color($o['reservation_pending_text_color'] ?? '') ?: '#ffffff'),
+      "--rps-reservation-active-ink: " . esc_attr(sanitize_hex_color($o['reservation_active_text_color'] ?? '') ?: '#ffffff'),
       "--rps-asm-button-ink: " . esc_attr(Plugin_UI_Suite_Plugin::button_ink($o['brand_color'], '#fff')),
       "--asm-bg: " . esc_attr($o['background_color']),
       "--asm-paw-opacity: " . esc_attr((string)$o['paw_opacity']),
@@ -1276,9 +1279,9 @@ final class Plugin_Adoptables_UI_Shortcode {
       <?php endif; ?>
 
       <?php if (!empty($o['enable_general_apply']) && $apply_shortcode_value !== '') : ?>
-        <a class="rps-general-apply inline-flex items-center justify-center px-3 h-10 rounded-xl border-2 text-sm font-semibold" href="<?php echo esc_url(Plugin_UI_Suite_SEO::general_application_url()); ?>" style="background:var(--asm-brand);border-color:var(--asm-brand);color:<?php echo esc_attr(Plugin_UI_Suite_Plugin::contrast_ink($o['brand_color'])); ?>;"><?php echo esc_html($o['general_apply_button_text'] ?: 'Apply to adopt'); ?></a>
+        <a class="rps-general-apply inline-flex items-center justify-center px-3 h-10 rounded-xl border-2 text-sm font-semibold" href="<?php echo esc_url(Plugin_UI_Suite_SEO::general_application_url()); ?>" style="background:#febc0f;border-color:#febc0f;color:var(--rps-adoptables-apply-ink,#401268);"><?php echo esc_html($o['general_apply_button_text'] ?: 'Apply to adopt'); ?></a>
       <?php endif; ?>
-      <button id="asm-open-filters" type="button" class="inline-flex items-center gap-2 px-4 h-10 rounded-xl border-2 bg-white hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_filters']) ? ' hidden' : ''; ?>" style="border-color:var(--asm-brand); color:var(--asm-brand);">
+      <button id="asm-open-filters" type="button" class="inline-flex items-center gap-2 px-4 h-10 rounded-xl border-2 hover:shadow-md text-sm font-semibold<?php echo empty($o['enable_filters']) ? ' hidden' : ''; ?>" style="background:#7b27a7;border-color:#7b27a7;color:#ffffff;">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/></svg>
         <span>Filters</span>
       </button>
@@ -1508,7 +1511,7 @@ final class Plugin_Adoptables_UI_Shortcode {
 
             <div id="asm-modal-desc-col" class="asm-modal-col p-4 sm:p-6 bg-white md:col-span-2 border-t">
               <div class="bg-white rounded-2xl p-4 border shadow-sm" data-layout-role="description">
-                <div class="rps-dialog-section-title text-xs font-bold mb-2" style="color:#475569;">My Story</div>
+                <div class="rps-dialog-section-title text-xs font-bold mb-2" style="color:#475569;">More about me</div>
                 <div id="asm-field-desc" class="leading-relaxed" style="color:#334155;">—</div>
 
                 <div class="mt-4">
@@ -2258,7 +2261,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const safeImgUrl = escAttr(cardImgUrl);
     const bits = {
       image: `<div class="rps-card-media relative"><div class="asm-ad-imgwrap bg-gray-100 aspect-square w-full"><img src="${safeImgUrl}" alt="${safeNameAttr}" class="block w-full h-full object-cover" loading="lazy" decoding="async" fetchpriority="auto" /></div></div>`,
-      reservation_badge: reservation.show ? `<div class="rps-card-status absolute ${badgePos} px-2 py-1 rounded-full font-extrabold text-white shadow text-[10px] sm:text-sm lg:text-base" style="background:${ASM_WIDGET.brandColor}; max-width: calc(100% - 1rem);"><span class="rps-card-status-text">${escHtml(reservation.label)}</span></div>` : `<div class="rps-card-status rps-card-status-empty ${badgePos}" aria-hidden="true"></div>`,
+      reservation_badge: reservation.show ? `<div class="rps-card-status absolute ${badgePos} px-2 py-1 rounded-full font-extrabold text-white shadow text-[10px] sm:text-sm lg:text-base" style="background:${ASM_WIDGET.brandColor}; max-width: calc(100% - 1rem);"><span class="rps-card-status-text" style="color:var(--rps-reservation-${reservation.kind === "pending" ? "pending" : "active"}-ink,#ffffff);">${escHtml(reservation.label)}</span></div>` : `<div class="rps-card-status rps-card-status-empty ${badgePos}" aria-hidden="true"></div>`,
       name_meta: `<div class="rps-card-details asm-ad-card-pad"><h3 class="rps-card-name">${safeName}</h3><p class="rps-card-meta">${cardMeta}</p><p class="rps-card-excerpt">${excerpt}</p></div>`,
       breed_line: ASM_WIDGET.showCardBreed !== false ? `<div class="rps-card-footer asm-ad-card-pad"><span class="rps-card-breed">${safeBreed}</span><span class="rps-card-link" aria-hidden="true">Meet me <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></div>` : '',
       favourite_button: ASM_WIDGET.enableFavourites && ASM_WIDGET.favouriteButtonPosition !== 'hidden' ? `<button type="button" class="asm-fav-toggle absolute z-20 inline-flex items-center justify-center w-7 h-7 sm:w-10 sm:h-10 rounded-full border-2 bg-white/95 shadow asm-fav-${escAttr(ASM_WIDGET.favouriteButtonPosition.replace('_','-'))}" style="border-color:${ASM_WIDGET.brandColor}; color:${ASM_WIDGET.brandColor};" data-favid="${safeId}" aria-pressed="${isFav ? 'true' : 'false'}" aria-label="${isFav ? 'Remove from favourites' : 'Add to favourites'}: ${safeNameAttr}">${favouriteIconSvg(isFav, "w-3.5 h-3.5 sm:w-5 sm:h-5")}</button>` : ``

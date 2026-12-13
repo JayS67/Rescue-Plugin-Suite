@@ -1,3 +1,9 @@
+## 15.3.24
+
+- Use “More about me” in Adoptables modals and retain “My Story” in Adopted modals.
+- Style the Apply to adopt and Filters buttons with StraySafe colours.
+- Configure both reservation labels and their card text colours separately.
+
 ## 15.3.23
 
 - Featured Animals buttons now say “Meet” followed by the animal’s name by default. Custom labels are preserved and can include `{name}`.
