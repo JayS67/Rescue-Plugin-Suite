@@ -1,3 +1,7 @@
+## 15.3.18
+- Fix Stripe donation checkout by removing an unsupported Checkout Sessions field.
+- Offer weekly, monthly and yearly Stripe donations; monthly remains the default and existing subscriptions are unchanged.
+
 ## 15.3.17
 - Start the Donate widget even if its script loads late.
 - Keep checkout errors visible and prevent duplicate submissions while checkout opens.

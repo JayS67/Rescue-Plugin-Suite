@@ -83,6 +83,7 @@
 
 .plugin-payments-widget button:focus-visible,
 .plugin-payments-widget input:focus-visible,
+.plugin-payments-frequency select:focus-visible,
 .plugin-payments-learn:focus-visible {
   outline: 3px solid var(--ssp-focus);
   outline-offset: 3px;
@@ -264,3 +265,14 @@
 .plugin-payments-widget .plugin-payments-hint { color: var(--ssp-text); font-size: 13px; }
 .plugin-payments-widget :is(button, input, a):focus-visible { outline: 3px solid #2459a6; outline-offset: 3px; box-shadow: 0 0 0 2px var(--ssp-bg); }
 @media (forced-colors: active) { .plugin-payments-widget button.is-active { outline: 2px solid Highlight; } }
+
+.plugin-payments-frequency select {
+  font: inherit;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  border: 1px solid color-mix(in srgb, var(--ssp-text) 28%, transparent);
+  border-radius: calc(var(--ssp-radius) / 1.8);
+  background: var(--ssp-bg);
+  color: var(--ssp-text);
+  padding: .6rem .9rem;
+}
