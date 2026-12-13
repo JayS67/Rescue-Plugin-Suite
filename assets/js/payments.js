@@ -20,6 +20,8 @@
     var total = widget.querySelector('[data-payment-total]');
     var giftAid = widget.querySelector('[data-payment-gift-aid]');
     var currentType = widget.dataset.defaultType === 'recurring' ? 'recurring' : 'one_off';
+    var submitting = false;
+    var checkoutMessage = '';
     var selected = {
       one_off: { amount: '', source: '', description: '' },
       recurring: { amount: '', source: '', description: '' }
@@ -103,14 +105,15 @@
       var valid = amountIsValid(currentType, state.amount);
 
       if (impact) impact.textContent = state.description || '';
-      if (error) error.textContent = message;
-      if (continueButton) continueButton.disabled = !valid || !!(giftAid && giftAid.required && !giftAid.checked);
+      if (error) error.textContent = checkoutMessage || message;
+      if (continueButton) continueButton.disabled = submitting || !valid || !!(giftAid && giftAid.required && !giftAid.checked);
       if (total) total.textContent = valid ? 'Total: ' + formatMoney(amountWithFees(state.amount)) : '';
     }
 
     function selectType(type) {
       if (!sectionFor(type)) return;
       currentType = type;
+      if (!submitting) checkoutMessage = '';
       update();
     }
 
@@ -146,6 +149,7 @@
             source: 'preset',
             description: button.dataset.paymentDescription || ''
           };
+          if (!submitting) checkoutMessage = '';
           setActivePreset(section, button);
           if (customInput) customInput.value = '';
           update();
@@ -159,36 +163,45 @@
             source: 'custom',
             description: customInput.value ? customInput.dataset.paymentDescription || '' : ''
           };
+          if (!submitting) checkoutMessage = '';
           setActivePreset(section, null);
           update();
         });
       }
     });
 
-    if (feeRecovery) feeRecovery.addEventListener('change', update);
+    function updateOptions() {
+      if (!submitting) checkoutMessage = '';
+      update();
+    }
 
-    if (giftAid) giftAid.addEventListener('change', update);
+    if (feeRecovery) feeRecovery.addEventListener('change', updateOptions);
+    if (giftAid) giftAid.addEventListener('change', updateOptions);
 
     if (continueButton) {
       continueButton.addEventListener('click', function () {
         var state = selectedState();
-        if (!amountIsValid(currentType, state.amount)) {
+        if (submitting) return;
+        if (!amountIsValid(currentType, state.amount) || (giftAid && giftAid.required && !giftAid.checked)) {
           update();
           return;
         }
 
         if (!window.PluginPayments || !window.PluginPayments.ajaxUrl || !window.PluginPayments.nonce) {
-          console.log('Donation widget selection', {
-            type: currentType,
-            amount: toNumber(state.amount),
-            source: state.source,
-            currency: widget.dataset.currency || '',
-            provider: widget.dataset.provider || ''
-          });
+          checkoutMessage = 'Checkout is temporarily unavailable. Refresh this page and try again.';
+          update();
           return;
         }
 
-        continueButton.disabled = true;
+        function checkoutFailed(message) {
+          submitting = false;
+          checkoutMessage = message;
+          update();
+        }
+
+        submitting = true;
+        checkoutMessage = 'Opening secure checkout…';
+        update();
         var formData = new FormData();
         formData.append('action', 'plugin_payments_checkout');
         formData.append('nonce', window.PluginPayments.nonce);
@@ -203,17 +216,18 @@
           credentials: 'same-origin',
           body: formData
         }).then(function (response) {
+          if (response.status === 403) {
+            return { success: false, data: { message: 'Checkout could not be started. Refresh this page and try again.' } };
+          }
           return response.json();
         }).then(function (json) {
           if (json && json.success && json.data && json.data.url) {
             window.location.href = json.data.url;
             return;
           }
-          if (error) error.textContent = (json && json.data && json.data.message) ? json.data.message : 'Checkout could not be started.';
-          update();
+          checkoutFailed((json && json.data && json.data.message) ? json.data.message : 'Checkout could not be started. Please try again.');
         }).catch(function () {
-          if (error) error.textContent = 'Checkout could not be started. Please try again.';
-          update();
+          checkoutFailed('Checkout could not be started. Refresh this page and try again.');
         });
       });
     }
@@ -221,7 +235,16 @@
     update();
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    Array.prototype.slice.call(document.querySelectorAll('.plugin-payments-widget')).forEach(init);
-  });
+  function initWidgets() {
+    Array.prototype.slice.call(document.querySelectorAll('.plugin-payments-widget')).forEach(function (widget) {
+      if (widget.dataset.paymentInitialized) return;
+      widget.dataset.paymentInitialized = 'true';
+      init(widget);
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initWidgets, { once: true });
+  } else {
+    initWidgets();
+  }
 }());

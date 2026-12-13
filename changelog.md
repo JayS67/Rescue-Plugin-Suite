@@ -1,3 +1,7 @@
+## 15.3.17
+- Start the Donate widget even if its script loads late.
+- Keep checkout errors visible and prevent duplicate submissions while checkout opens.
+
 ## 15.3.16
 - Add independent gallery card label sizing, and keep modal photo thumbnails as rounded squares regardless of global button radius.
 - Add Simplified 1 and Simplified 2 Impact layouts, with configurable background, text and line colours, plus separate icon and icon background colours.

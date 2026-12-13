@@ -1,5 +1,9 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.16
+Stable tag: 15.3.17
+
+15.3.17
+- Start the Donate widget even if its script loads late.
+- Keep checkout errors visible and prevent duplicate submissions while checkout opens.
 
 15.3.16
 - Add independent gallery card label sizing, and keep modal photo thumbnails as rounded squares regardless of global button radius.
