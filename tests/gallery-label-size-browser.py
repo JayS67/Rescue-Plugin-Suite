@@ -69,7 +69,7 @@ with sync_playwright() as pw:
                 expect(badge).to_have_text("Pending Adoption")
                 assert css(badge, "font-size") == f"{size}px"
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-            card = page.get_by_role("link", name=f"Open {cat_name}", exact=True) if module == "adoptables" else page.get_by_role("link", name=f"View adoption story for {cat_name}", exact=True)
+            card = page.get_by_role("link", name=f"Open {cat_name}", exact=True) if module == "adoptables" else page.get_by_role("link", name=f"{cat_name}’s story", exact=True)
             card.press("Enter") if width >= 500 else card.tap()
             modal = page.locator(modal_id)
             expect(modal).to_be_visible()

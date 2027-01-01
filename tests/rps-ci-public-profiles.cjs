@@ -124,6 +124,20 @@ async function redirect(path,target) {
    const adoptedPhoto=await page.locator('#asm-plugin-modal-mainimg').boundingBox();assert(Math.abs(adoptedPhoto.width-adoptedPhoto.height)<3,'square adopted photo '+JSON.stringify(adoptedPhoto));
    await page.keyboard.press('Escape');
    await checkCard('#asm-plugin-grid .rps-animal-card');
+   const storyCard=page.locator('#asm-plugin-grid a.rps-animal-card').first();
+   const storyLabel=(await storyCard.locator('.rps-card-name').textContent())+'’s story';
+   assert.equal((await storyCard.locator('.rps-card-link').textContent()).trim(),storyLabel);
+   assert.equal(await storyCard.getAttribute('aria-label'),storyLabel);
+   for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
+     await page.setViewportSize(viewport);
+     const spacing=await page.locator('#asm-plugin-grid').evaluate(grid=>{
+       const control=grid.previousElementSibling;
+       const first=grid.querySelector('.rps-animal-card');
+       return [first.getBoundingClientRect().top-control.getBoundingClientRect().bottom,
+               parseFloat(getComputedStyle(grid).rowGap)];
+     });
+     assert(Math.abs(spacing[0]-spacing[1])<1,'Adopted spacing '+JSON.stringify(spacing));
+   }
    await scan('#asm-successstories-widget');
 
    // Anonymous visitors must observe the suite toggle even if an older option

@@ -1,7 +1,7 @@
 name: v15.3.5 pretty routes and layout integration
 on:
   push:
-    branches: [fix/v15.3.5-form-header-featured-badges, fix/featured-and-profile-navigation, fix/home-rehome-gallery-cards, fix/widget-card-colour]
+    branches: [fix/v15.3.5-form-header-featured-badges, fix/featured-and-profile-navigation, fix/home-rehome-gallery-cards, fix/widget-card-colour, fix/adopted-story-spacing]
 permissions:
   contents: read
 jobs:
