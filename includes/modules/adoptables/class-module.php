@@ -1467,6 +1467,7 @@ final class Plugin_Adoptables_UI_Shortcode {
                   <span id="asm-badge-time"
                         class="px-3 py-1 rounded-full font-bold bg-gray-100 text-sm lg:text-base"
                         style="color:#334155;">—</span>
+                  <?php Plugin_UI_Suite_Plugin::home_rehome_badge(); ?>
                   <span id="asm-badge-bonded" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['bonded_label_bg_color'] ?? '#ffbd59'); ?>;color:<?php echo esc_attr($o['bonded_label_text_color'] ?? '#000000'); ?>;"><?php echo esc_html($o['bonded_label_text'] ?? 'Bonded Pair'); ?></span>
                   <span id="asm-badge-indoor" class="hidden px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:<?php echo esc_attr($o['indoor_only_label_bg_color'] ?? '#eadcf1'); ?>;color:<?php echo esc_attr($o['indoor_only_label_text_color'] ?? '#401268'); ?>;"><?php echo esc_html($o['indoor_only_label_text'] ?? 'Indoor Only'); ?></span>
                 </div>
@@ -1653,6 +1654,8 @@ final class Plugin_Adoptables_UI_Shortcode {
     enableFilterBreed: <?php echo !empty($o['enable_filter_breed']) ? 'true' : 'false'; ?>,
     enableExcludePendingFilter: <?php echo !empty($o['enable_exclude_pending_filter']) ? 'true' : 'false'; ?>,
     fallbackDescription: <?php echo wp_json_encode((string)($o['fallback_description'] ?? 'More information about this animal will be added soon. Please contact the rescue for details.')); ?>,
+    bondedTrigger: <?php echo wp_json_encode($o['bonded_trigger'] ?? 'bonded with', JSON_HEX_TAG); ?>,
+    indoorTrigger: <?php echo wp_json_encode($o['indoor_only_trigger'] ?? 'indoor', JSON_HEX_TAG); ?>,
     detectBonded: <?php echo !empty($o['detect_bonded_from_description']) ? 'true' : 'false'; ?>,
     detectIndoorOnly: <?php echo !empty($o['detect_indoor_only_from_description']) ? 'true' : 'false'; ?>,
     enableSlideshowControls: <?php echo !empty($o['enable_modal_slideshow_controls']) ? 'true' : 'false'; ?>,
@@ -2018,8 +2021,11 @@ final class Plugin_Adoptables_UI_Shortcode {
   }
   function descText(a){ return String(a.ANIMALCOMMENTS ?? a.WEBSITEMEDIANOTES ?? a.DESCRIPTION ?? a.ANIMALDESCRIPTION ?? '').trim(); }
   function hasPendingAdoption(a){ return String(a.primary_reservation_status ?? '').trim().toLowerCase() === 'pending adoption'; }
-  function hasBondedLabel(a){ return ASM_WIDGET.detectBonded && /bonded with/i.test(descText(a)); }
-  function hasIndoorOnlyLabel(a){ return ASM_WIDGET.detectIndoorOnly && /\bindoor\b/i.test(descText(a)); }
+  function hasBondedLabel(a){ return ASM_WIDGET.detectBonded && !!ASM_WIDGET.bondedTrigger.trim() && descText(a).toLowerCase().includes(ASM_WIDGET.bondedTrigger.trim().toLowerCase()); }
+  function hasIndoorOnlyLabel(a){ return ASM_WIDGET.detectIndoorOnly && matchesIndoor(descText(a)); }
+  function matchesIndoor(text) {
+    const trigger = ASM_WIDGET.indoorTrigger.trim().toLowerCase();
+    return trigger === 'indoor' ? /\bindoor\b/i.test(text) : !!trigger && text.toLowerCase().includes(trigger); }
   function pickFirstValue(a, keys){ for (const key of keys){ const value = a?.[key]; if (value !== undefined && value !== null && safeText(value,'') !== '') return safeText(value,''); } return ''; }
   function pickByNormalisedKey(a, target){
     if (!a || typeof a !== 'object') return '';
@@ -2435,6 +2441,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const total = Array.isArray(filteredCats) && filteredCats.length ? filteredCats.length : (Array.isArray(allCats) ? allCats.length : 0);
     const hasPrev = currentModalIndex > 0;
     const hasNext = currentModalIndex >= 0 && currentModalIndex < total - 1;
+    window.RescuePluginSuite.updateAnimalButtons(prevBtn, nextBtn, filteredCats, currentModalIndex);
     const navigation = qs("asm-modal-animal-nav");
     if (navigation) navigation.hidden = total <= 1 || currentModalIndex < 0 || qs("asm-modal")?.dataset.rpsFormOpen === 'true';
     prevBtn.classList.toggle("hidden", !hasPrev);
@@ -2561,6 +2568,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     badgeReserved.textContent = reservation.label || "";
     badgeReserved.classList.toggle("hidden", !reservation.show);
     trackEvent("adoptables_modal_open");
+    window.RescuePluginSuite.updateHomeBadge(modal, descText(a));
     const bondedBadge = qs("asm-badge-bonded");
     const indoorBadge = qs("asm-badge-indoor");
     if (bondedBadge) bondedBadge.classList.toggle("hidden", !hasBondedLabel(a));

@@ -84,3 +84,19 @@
     }
   };
 })();
+
+(function (suite) {
+  suite.updateAnimalButtons = function (prev, next, animals, index) {
+    for (const [button, step, direction] of [[prev, -1, 'Previous'], [next, 1, 'Next']]) {
+      const animal = animals[index + step];
+      if (!button || !animal || index < 0) continue;
+      const name = String(animal.ANIMALNAME || animal.AnimalName || animal.NAME || '').trim() || 'Animal';
+      button.querySelector('span').textContent = name;
+      button.setAttribute('aria-label', direction + ' animal: ' + name);
+    }
+  };
+  suite.updateHomeBadge = function (modal, description) {
+    const badge = modal.querySelector('[data-home-trigger]');
+    if (badge) badge.hidden = !description.toLowerCase().includes(badge.dataset.homeTrigger.trim().toLowerCase());
+  };
+})(window.RescuePluginSuite);
