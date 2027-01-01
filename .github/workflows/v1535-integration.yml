@@ -1,7 +1,7 @@
 name: v15.3.5 pretty routes and layout integration
 on:
   push:
-    branches: [fix/v15.3.5-form-header-featured-badges, fix/featured-and-profile-navigation, fix/home-rehome-gallery-cards]
+    branches: [fix/v15.3.5-form-header-featured-badges, fix/featured-and-profile-navigation, fix/home-rehome-gallery-cards, fix/widget-card-colour]
 permissions:
   contents: read
 jobs:
@@ -61,6 +61,7 @@ jobs:
         run: |
           wp server --host=127.0.0.1 --port=8086 --path=/tmp/rps-wp > /tmp/rps-wp-server.log 2>&1 &
           for i in {1..30}; do if curl -fsS http://127.0.0.1:8086/adopt/ >/dev/null; then break; fi; sleep 1; done
+          node tests/rps-ci-card-colour.cjs
           node tests/featured-modal-navigation.cjs
           node tests/rps-ci-browser.cjs
           node tests/rps-ci-public-profiles.cjs
