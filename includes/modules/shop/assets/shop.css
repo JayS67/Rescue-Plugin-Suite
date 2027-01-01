@@ -153,7 +153,7 @@
 /* v0.7.1 canvas-first inside editor */
 .ssshop-preview-inside{overflow:hidden}
 .ssshop-preview-inside>[data-preview-text-block]{margin:0}
-.ssshop-empty-canvas-note{position:absolute;inset:0;display:grid;place-items:center;padding:2rem;text-align:center;color:#8b8290;font-size:.85rem;pointer-events:none}
+.ssshop-empty-canvas-note{position:absolute;inset:0;display:grid;place-items:center;padding:2rem;text-align:center;color:#62596a;font-size:.85rem;pointer-events:none}
 .ssshop-empty-canvas-note[hidden]{display:none}
 .ssshop-message-pages-head{align-items:flex-start}
 .ssshop-page-strip{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}

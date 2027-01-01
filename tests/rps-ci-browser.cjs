@@ -120,6 +120,11 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([na
  await page.locator('#asm-plugin-modal-name').filter({hasText:'Mittens'}).waitFor({state:'visible'});
  assert.equal(await page.locator('#asm-plugin-modal .rps-home-badge:visible').innerText(),'Home-to-home');
  assert.equal(await page.locator('#asm-plugin-modal').getByText('Tip: Click the dark background',{exact:false}).count(),0);
+ const adoptedNav=page.locator('#asm-plugin-modal-animal-nav');
+ await adoptedNav.locator('button:visible').filter({hasText:'Luna'}).click();
+ assert.equal(await page.locator('#asm-plugin-modal-name').innerText(),'Luna');
+ assert.equal(await page.locator('#asm-plugin-modal .rps-home-badge').isVisible(),false);
+ await adoptedNav.locator('button:visible').filter({hasText:'Mittens'}).click();
  await page.goto(base+'/happy-endings/42-mittens/');
  assert.equal(new URL(page.url()).pathname,'/happy-tails/mittens-test-42/');
  await page.locator('#asm-plugin-modal-close').click();
