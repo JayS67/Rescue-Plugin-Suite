@@ -1320,6 +1320,9 @@ final class Plugin_Adoptables_UI_Shortcode {
                   <div id="asm-filter-breed-wrap" class="hidden sm:col-span-2"><label for="asm-filter-breed" class="block text-xs font-bold mb-1" style="color:#475569;"><?php echo esc_html($o['filter_breed_label'] ?? 'Breed'); ?></label><select id="asm-filter-breed" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">All</option></select></div>
                   <div><label for="asm-filter-indoor" class="block text-xs font-bold mb-1" style="color:#475569;">Indoor only</label><select id="asm-filter-indoor" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">No preference</option><option value="yes">Yes</option><option value="no">No</option></select></div>
                   <div><label for="asm-filter-bonded" class="block text-xs font-bold mb-1" style="color:#475569;">Bonded pair</label><select id="asm-filter-bonded" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">No preference</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+                  <?php if (!empty($o['detect_home_to_home_from_description']) && trim($o['home_to_home_trigger'] ?? '') !== '') : ?>
+                  <div><label for="asm-filter-home" class="block text-xs font-bold mb-1" style="color:#475569;"><?php echo esc_html(trim($o['home_to_home_label_text']) ?: 'Home-to-home'); ?></label><select id="asm-filter-home" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">No preference</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+                  <?php endif; ?>
                   <div><label for="asm-filter-good-cats" class="block text-xs font-bold mb-1" style="color:#475569;">Good with cats</label><select id="asm-filter-good-cats" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">No preference</option><option value="Yes">Yes</option><option value="No">No</option><option value="Unknown">Unknown</option><option value="Selective">Selective</option></select></div>
                   <div><label for="asm-filter-good-dogs" class="block text-xs font-bold mb-1" style="color:#475569;">Good with dogs</label><select id="asm-filter-good-dogs" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">No preference</option><option value="Yes">Yes</option><option value="No">No</option><option value="Unknown">Unknown</option><option value="Selective">Selective</option></select></div>
                   <div><label for="asm-filter-good-children" class="block text-xs font-bold mb-1" style="color:#475569;">Good with children</label><select id="asm-filter-good-children" class="w-full rounded-xl border px-3 py-2 bg-white" style="border-color:var(--asm-brand);"><option value="">No preference</option><option value="Yes">Yes</option><option value="No">No</option><option value="Unknown">Unknown</option><option value="Over 5">Over 5</option><option value="Over 12">Over 12</option></select></div>
@@ -2085,7 +2088,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     if (ASM_WIDGET.enableFilterAge) fillSelect(qs('asm-filter-age'), ['Under 1 year','1 to 3 years','3 to 5 years','5+ years']);
     if (ASM_WIDGET.enableFilterSex) fillSelect(qs('asm-filter-sex'), Array.from(new Set(rawCats.map(a=>safeText(a.SEXNAME ?? a.SexName ?? a.SEX, '')).filter(Boolean))).sort());
     if (ASM_WIDGET.enableFilterBreed) fillSelect(qs('asm-filter-breed'), Array.from(new Set(rawCats.map(a=>safeText(a.BREEDNAME ?? a.BreedName ?? a.BREEDNAME1 ?? a.BreedName1, '')).filter(Boolean))).sort());
-    ['asm-filter-age','asm-filter-sex','asm-filter-breed','asm-filter-indoor','asm-filter-bonded','asm-filter-good-cats','asm-filter-good-dogs','asm-filter-good-children','asm-filter-hide-pending','asm-show-favourites-only'].forEach(id=>{ const el=qs(id); if(el && !el.dataset.bound){ el.addEventListener('change', applyFilters); el.dataset.bound='1'; } });
+    ['asm-filter-age','asm-filter-sex','asm-filter-breed','asm-filter-indoor','asm-filter-bonded','asm-filter-home','asm-filter-good-cats','asm-filter-good-dogs','asm-filter-good-children','asm-filter-hide-pending','asm-show-favourites-only'].forEach(id=>{ const el=qs(id); if(el && !el.dataset.bound){ el.addEventListener('change', applyFilters); el.dataset.bound='1'; } });
     renderFavouritesSummary();
   }
   function applyFilters(options){
@@ -2098,6 +2101,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const sex = qs('asm-filter-sex')?.value || '';
     const breed = qs('asm-filter-breed')?.value || '';
     const indoor = qs('asm-filter-indoor')?.value || '';
+    const home = qs('asm-filter-home')?.value || '';
     const bonded = qs('asm-filter-bonded')?.value || '';
     const goodCats = qs('asm-filter-good-cats')?.value || '';
     const goodDogs = qs('asm-filter-good-dogs')?.value || '';
@@ -2109,6 +2113,10 @@ final class Plugin_Adoptables_UI_Shortcode {
     if (breed) cats = cats.filter(a => safeText(a.BREEDNAME ?? a.BreedName ?? a.BREEDNAME1 ?? a.BreedName1, '') === breed);
     if (indoor === 'yes') cats = cats.filter(a => hasIndoorOnlyLabel(a));
     if (indoor === 'no') cats = cats.filter(a => !hasIndoorOnlyLabel(a));
+    if (home) {
+      const modal = qs('asm-modal');
+      cats = cats.filter(a => window.RescuePluginSuite.isHomeRehome(modal, descText(a)) === (home === 'yes'));
+    }
     if (bonded === 'yes') cats = cats.filter(a => hasBondedLabel(a));
     if (bonded === 'no') cats = cats.filter(a => !hasBondedLabel(a));
     if (goodCats) cats = cats.filter(a => goodWithCatsValue(a) === goodCats);
@@ -2202,7 +2210,7 @@ final class Plugin_Adoptables_UI_Shortcode {
 
   function openFilters(){ ensureModalInBody(); const m=qs('asm-filters-wrap'); if(!m) return; openDialog(m, qs('asm-close-filters')); }
   function closeFilters(){ const m=qs('asm-filters-wrap'); if(!m) return; closeDialog(m); }
-  function resetFilters(){ ['asm-filter-age','asm-filter-sex','asm-filter-breed','asm-filter-indoor','asm-filter-bonded','asm-filter-good-cats','asm-filter-good-dogs','asm-filter-good-children'].forEach(id=>{ const el=qs(id); if(el) el.value=''; }); ['asm-filter-hide-pending','asm-show-favourites-only'].forEach(id=>{ const el=qs(id); if(el) el.checked=false; }); applyFilters(); }
+  function resetFilters(){ ['asm-filter-age','asm-filter-sex','asm-filter-breed','asm-filter-indoor','asm-filter-bonded','asm-filter-home','asm-filter-good-cats','asm-filter-good-dogs','asm-filter-good-children'].forEach(id=>{ const el=qs(id); if(el) el.value=''; }); ['asm-filter-hide-pending','asm-show-favourites-only'].forEach(id=>{ const el=qs(id); if(el) el.checked=false; }); applyFilters(); }
 
   let rawCats = [];
   let allCats = [];
@@ -2274,20 +2282,22 @@ final class Plugin_Adoptables_UI_Shortcode {
     const safeId = escAttr(id);
     const safeNameAttr = escAttr(name);
     const safeImgUrl = escAttr(cardImgUrl);
+    const requestedOrder = Array.isArray(ASM_WIDGET.builderCardOrder) ? ASM_WIDGET.builderCardOrder : [];
+    const breedLine = safeBreed && ASM_WIDGET.showCardBreed !== false
+      ? `<span class="rps-card-breed">${safeBreed}</span>` : '';
     const bits = {
       image: `<div class="rps-card-media relative"><div class="asm-ad-imgwrap bg-gray-100 aspect-square w-full"><img src="${safeImgUrl}" alt="${safeNameAttr}" class="block w-full h-full object-cover" loading="lazy" decoding="async" fetchpriority="auto" /></div></div>`,
       reservation_badge: reservation.show ? `<div class="rps-card-status absolute ${badgePos} px-2 py-1 rounded-full font-extrabold text-white shadow text-[10px] sm:text-sm lg:text-base" style="--rps-card-status-bg:var(--rps-reservation-${badgeKind}-bg,var(--asm-brand)); background:var(--rps-card-status-bg); max-width: calc(100% - 1rem);"><span class="rps-card-status-text" style="background:var(--rps-card-status-bg);color:var(--rps-reservation-${badgeKind}-ink,#ffffff);">${escHtml(reservation.label)}</span></div>` : `<div class="rps-card-status rps-card-status-empty ${badgePos}" aria-hidden="true"></div>`,
-      name_meta: `<div class="rps-card-details asm-ad-card-pad"><h3 class="rps-card-name">${safeName}</h3><p class="rps-card-meta">${cardMeta}</p><p class="rps-card-excerpt">${excerpt}</p></div>`,
-      breed_line: ASM_WIDGET.showCardBreed !== false ? `<div class="rps-card-footer asm-ad-card-pad"><span class="rps-card-breed">${safeBreed}</span><span class="rps-card-link" aria-hidden="true">Meet me <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></div>` : '',
+      name_meta: `<div class="rps-card-details asm-ad-card-pad"><h3 class="rps-card-name">${safeName}</h3><p class="rps-card-meta">${cardMeta}</p>${breedLine}<p class="rps-card-excerpt">${excerpt}</p></div>`,
+      breed_line: `<div class="rps-card-footer asm-ad-card-pad"><span class="rps-card-link" aria-hidden="true">Meet ${safeName} <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></div>`,
       favourite_button: ASM_WIDGET.enableFavourites && ASM_WIDGET.favouriteButtonPosition !== 'hidden' ? `<button type="button" class="asm-fav-toggle absolute z-20 inline-flex items-center justify-center w-7 h-7 sm:w-10 sm:h-10 rounded-full border-2 bg-white/95 shadow asm-fav-${escAttr(ASM_WIDGET.favouriteButtonPosition.replace('_','-'))}" style="border-color:${ASM_WIDGET.brandColor}; color:${ASM_WIDGET.brandColor};" data-favid="${safeId}" aria-pressed="${isFav ? 'true' : 'false'}" aria-label="${isFav ? 'Remove from favourites' : 'Add to favourites'}: ${safeNameAttr}">${favouriteIconSvg(isFav, "w-3.5 h-3.5 sm:w-5 sm:h-5")}</button>` : ``
     };
     const defaultOrder = ['image','reservation_badge','name_meta','breed_line','favourite_button'];
-    const requestedOrder = Array.isArray(ASM_WIDGET.builderCardOrder) ? ASM_WIDGET.builderCardOrder : [];
     const order = requestedOrder.filter(key => Object.prototype.hasOwnProperty.call(bits, key));
     // A stale legacy layout can contain only obsolete keys. Never turn that
     // configuration into an empty clickable shell; use the supported design.
     const cardParts = (order.length ? order : defaultOrder).map(key => bits[key] ?? '').join('');
-    return `<div class="rps-animal-card asm-ad-card ${displayClass} group text-left bg-white shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] focus-within:ring-4 focus-within:ring-pink-200" style="position:relative;border-style:solid;border-color:var(--asm-card-border-color);border-width:var(--asm-card-border-width);" data-animalid="${safeId}" data-animal-name="${safeNameAttr}">${cardParts}<a href="${escAttr((ASM_WIDGET.profileBase || '/adopt/') + encodeURIComponent(catShareSlug(a)) + '/')}" class="asm-card-open absolute inset-0" data-animalid="${safeId}" aria-label="Open ${safeNameAttr}" ${ASM_WIDGET.enableModals ? 'aria-haspopup="dialog" aria-controls="asm-modal"' : ''} style="background:transparent;border:0;padding:0;margin:0;cursor:pointer;z-index:1;"></a></div>`;
+    return `<div class="rps-animal-card asm-ad-card ${displayClass} group text-left bg-white shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] focus-within:ring-4 focus-within:ring-pink-200" style="position:relative;border-style:solid;border-color:var(--asm-card-border-color);border-width:var(--asm-card-border-width);" data-animalid="${safeId}" data-animal-name="${safeNameAttr}">${cardParts}<a href="${escAttr((ASM_WIDGET.profileBase || '/adopt/') + encodeURIComponent(catShareSlug(a)) + '/')}" class="asm-card-open absolute inset-0" data-animalid="${safeId}" aria-label="Meet ${safeNameAttr}" ${ASM_WIDGET.enableModals ? 'aria-haspopup="dialog" aria-controls="asm-modal"' : ''} style="background:transparent;border:0;padding:0;margin:0;cursor:pointer;z-index:1;"></a></div>`;
   }
 
 
@@ -2329,8 +2339,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       measuredFitKey = fitKey;
       measuredFitRows = Infinity;
     }
-    const order = ASM_WIDGET.builderCardOrder || [];
-    const hasBreed = ASM_WIDGET.showCardBreed !== false && (!order.length || order.includes('breed_line') || !order.some(key => ['image','reservation_badge','name_meta','favourite_button'].includes(key)));
+    const hasBreed = ASM_WIDGET.showCardBreed !== false;
     const rowCeiling = ROOT.dataset.rpsFit === 'true' ? Math.min(configuredRows, measuredFitRows) : configuredRows;
     const rows = typeof window.RPSGalleryFit === 'function' ? window.RPSGalleryFit(ROOT, grid, rowCeiling, cols, hasBreed) : rowCeiling;
     const perPage = Math.max(1, cols * rows);
@@ -2553,7 +2562,8 @@ final class Plugin_Adoptables_UI_Shortcode {
     const reservation = getReservationInfo(a);
 
     const d = daysOnShelter(a);
-    const timeText = d === 1 ? "1 day in our care" : `${d} days in our care`;
+    const listed = window.RescuePluginSuite.updateHomeBadge(modal, descText(a));
+    const timeText = `${d} ${d === 1 ? 'day' : 'days'} ${listed ? 'listed' : 'in our care'}`;
 
     nameEl.textContent = name;
     syncModalUrl(a);
@@ -2568,7 +2578,6 @@ final class Plugin_Adoptables_UI_Shortcode {
     badgeReserved.textContent = reservation.label || "";
     badgeReserved.classList.toggle("hidden", !reservation.show);
     trackEvent("adoptables_modal_open");
-    window.RescuePluginSuite.updateHomeBadge(modal, descText(a));
     const bondedBadge = qs("asm-badge-bonded");
     const indoorBadge = qs("asm-badge-indoor");
     if (bondedBadge) bondedBadge.classList.toggle("hidden", !hasBondedLabel(a));

@@ -330,10 +330,6 @@
 #asm-adoptables-widget[data-rps-fit=true][data-rps-gallery-scaled=true] .asm-fav-toggle { bottom: 4px !important; right: 4px !important; }
 @container rps-animals (max-width: 767px) {
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-name { line-height: 1.18 !important; }
-  /* The entire card is already an accessible profile link, so this repeated
-     decorative link label need not occupy a separate line on a phone. */
-  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-card-link { display: none; }
-  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-gallery-scaled=true] .rps-animal-card:not(:has(> .asm-fav-toggle)) .rps-card-footer:has(.rps-card-breed:empty) { display: none; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-theme=editorial][data-rps-fit=true] .rps-widget-heading { padding: 8px 12px; border-radius: 12px; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-show-titles=false] .rps-widget-heading > div:has(> h2) { display: none; }
   :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-fit=true][data-rps-show-titles=false][data-rps-show-subtitles=false] .rps-widget-heading:not(:has(select,button,input,[role=status]:not([style*="display:none"]))) { padding: 0; border: 0; }
@@ -874,3 +870,26 @@
 [data-rps-modal] .rps-modal-animal-nav button { min-width:0; max-width:100%; }
 [data-rps-modal] .rps-modal-animal-nav button span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 [data-rps-modal] .rps-modal-animal-nav button svg { flex-shrink:0; }
+
+/* Breed now follows the age, leaving the footer for the profile action. */
+:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui] .rps-card-details .rps-card-breed {
+  margin-top: 2px; line-height: 1.3; min-block-size: 0 !important;
+}
+:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui] .rps-card-footer .rps-card-link {
+  display: inline-flex; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  margin-inline-start: auto;
+}
+@container rps-animals (max-width: 767px) {
+  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-view=grid] .rps-animal-card :is(.rps-card-name,.rps-card-meta) {
+    min-block-size: 0 !important;
+  }
+  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-view=grid] .rps-animal-card .rps-card-details {
+    padding-block: 6px !important;
+  }
+  :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-view=grid] .rps-animal-card .rps-card-footer {
+    min-block-size: 34px !important; padding-block: 4px !important;
+  }
+  #asm-adoptables-widget[data-rps-ui][data-rps-view=grid] .rps-animal-card:has(> .asm-fav-toggle) .rps-card-footer {
+    min-block-size: 48px !important;
+  }
+}

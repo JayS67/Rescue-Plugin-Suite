@@ -1,3 +1,8 @@
+## 15.3.27
+- Match Home-to-home badge sizing, show days listed and add a Home-to-home filter.
+- Show the cat’s name in Meet links and place breed beneath sex and age in both galleries.
+- Reduce mobile card height and add an optional shared card background colour.
+
 ## 15.3.26
 - Show neighbouring cats’ names in both galleries and add a configurable Home-to-home badge.
 - Allow custom trigger phrases for Home-to-home, Bonded Pair and Indoor Only.

@@ -34,11 +34,14 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([na
  assert.equal(await page.locator('#asm-badge-bonded').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 189, 89)');
  assert.equal(await page.locator('#asm-badge-indoor').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(234, 220, 241)');
  assert.equal(await page.locator('#asm-modal .rps-home-badge:visible').innerText(),'Home-to-home');
+ assert.equal(await page.locator('#asm-badge-time').textContent(),'90 days listed');
+ assert.equal(await page.locator('#asm-modal .rps-home-badge').evaluate(e=>getComputedStyle(e).fontSize),await page.locator('#asm-badge-indoor').evaluate(e=>getComputedStyle(e).fontSize));
  const adjacent=page.locator('#asm-modal-animal-nav button:visible').first();
  const destination=await adjacent.locator('span').innerText();
  assert.match(destination,/Cat 4[3-9]/);
  await adjacent.click();
  assert.equal(await page.locator('#asm-modal-name').innerText(),destination);
+ assert.equal(await page.locator('#asm-badge-time').textContent(),'30 days in our care');
  assert.equal(await page.locator('#asm-modal .rps-home-badge').isVisible(),false);
  await page.locator('#asm-modal-animal-nav button:visible').filter({hasText:'Mittens'}).click();
  await page.reload();
