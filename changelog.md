@@ -1,3 +1,6 @@
+## 15.3.28
+- Selecting a widget card background colour now enables it automatically. Untick the option to restore widget defaults while keeping the saved colour.
+
 ## 15.3.27
 - Match Home-to-home badge sizing, show days listed and add a Home-to-home filter.
 - Show the cat’s name in Meet links and place breed beneath sex and age in both galleries.
