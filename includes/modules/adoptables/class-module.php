@@ -2283,8 +2283,7 @@ final class Plugin_Adoptables_UI_Shortcode {
     const safeNameAttr = escAttr(name);
     const safeImgUrl = escAttr(cardImgUrl);
     const requestedOrder = Array.isArray(ASM_WIDGET.builderCardOrder) ? ASM_WIDGET.builderCardOrder : [];
-    const hasLayout = requestedOrder.some(key => ['image','reservation_badge','name_meta','breed_line','favourite_button'].includes(key));
-    const breedLine = safeBreed && ASM_WIDGET.showCardBreed !== false && (!hasLayout || requestedOrder.includes('breed_line'))
+    const breedLine = safeBreed && ASM_WIDGET.showCardBreed !== false
       ? `<span class="rps-card-breed">${safeBreed}</span>` : '';
     const bits = {
       image: `<div class="rps-card-media relative"><div class="asm-ad-imgwrap bg-gray-100 aspect-square w-full"><img src="${safeImgUrl}" alt="${safeNameAttr}" class="block w-full h-full object-cover" loading="lazy" decoding="async" fetchpriority="auto" /></div></div>`,
@@ -2340,8 +2339,7 @@ final class Plugin_Adoptables_UI_Shortcode {
       measuredFitKey = fitKey;
       measuredFitRows = Infinity;
     }
-    const order = ASM_WIDGET.builderCardOrder || [];
-    const hasBreed = ASM_WIDGET.showCardBreed !== false && (!order.length || order.includes('breed_line') || !order.some(key => ['image','reservation_badge','name_meta','favourite_button'].includes(key)));
+    const hasBreed = ASM_WIDGET.showCardBreed !== false;
     const rowCeiling = ROOT.dataset.rpsFit === 'true' ? Math.min(configuredRows, measuredFitRows) : configuredRows;
     const rows = typeof window.RPSGalleryFit === 'function' ? window.RPSGalleryFit(ROOT, grid, rowCeiling, cols, hasBreed) : rowCeiling;
     const perPage = Math.max(1, cols * rows);

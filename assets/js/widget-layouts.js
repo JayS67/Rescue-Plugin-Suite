@@ -30,7 +30,8 @@
       const device = root.clientWidth >= 1024 ? 'd' : root.clientWidth >= 768 ? 't' : 'm';
       const scale = numeric(rootStyle.getPropertyValue('--asm-scale-' + device)) || numeric(rootStyle.getPropertyValue('--plugin-scale-' + device)) || 1;
       root.style.setProperty('--rps-gallery-card-scale', String(Math.max(0.5, Math.min(1, scale))));
-      const natural = Math.ceil(columnWidth * Math.min(1, scale) + (hasBreed ? 90 : 62));
+      const textHeight = hasBreed ? 90 : 62;
+      const natural = Math.ceil(columnWidth * Math.min(1, scale) + textHeight - (device === 'm' ? 10 : 0));
       grid.style.setProperty('--rps-gallery-row-size', Math.max(minRow, Math.min(rowBudget, natural)) + 'px');
       root.dataset.rpsGalleryScaled = 'true';
     } else {
