@@ -1,5 +1,8 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.27
+Stable tag: 15.3.28
+
+15.3.28
+- Selecting a widget card background colour now enables it automatically. Untick the option to restore widget defaults while keeping the saved colour.
 
 15.3.27
 - Match Home-to-home badge sizing, show days listed and add a Home-to-home filter.

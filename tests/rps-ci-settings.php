@@ -23,5 +23,6 @@ register_shutdown_function(function()use($old,$tab,$change){
   echo "PASS $tab new options saved without changing unrelated module options\n";
 });
 $_POST=['active_tab'=>$tab,'active_subtab'=>$tab==='global'?'appearance':'modal','suite'=>[$tab=>$change],'_wpnonce'=>wp_create_nonce('plugin_ui_suite_save')];
+if ($tab === 'global') $_POST['suite']['global']['widget_card_override'] = 0;
 $_REQUEST=$_POST;
 Plugin_UI_Suite_Plugin::handle_save();
