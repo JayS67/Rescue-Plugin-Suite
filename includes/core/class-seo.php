@@ -620,13 +620,18 @@ final class Plugin_UI_Suite_SEO {
   }
 
   public static function general_application_url() {
-    return home_url('/adoption-form/');
+    return home_url('/apply-to-adopt/');
   }
 
   public static function render_general_application() {
     global $wp, $wp_query;
     $legacy = isset($_GET['rps_general_application']) && $_GET['rps_general_application'] === '1';
-    $route = isset($wp->request) && trim($wp->request, '/') === 'adoption-form';
+    $path = trim((string)($wp->request ?? ''), '/');
+    $route = $path === 'apply-to-adopt';
+    if ($path === 'adoption-form' && is_404()) {
+      if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET','HEAD'], true)) $legacy = true;
+      else $route = true; // Preserve existing form submissions.
+    }
     if (!$legacy && !$route) return;
     $settings = Plugin_UI_Suite_Plugin::get_settings();
     $options = $settings['adoptables'] ?? [];

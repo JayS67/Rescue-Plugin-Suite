@@ -978,6 +978,7 @@ final class Plugin_Adopted_UI_Shortcode {
               <div id="asm-plugin-modal-thumbs" class="mt-3 flex gap-2 overflow-x-auto pb-1"></div>
             </div>
             <div id="asm-plugin-modal-info-col" class="p-4 sm:p-6 md:border-l bg-white">
+              <?php Plugin_UI_Suite_Plugin::home_rehome_badge(); ?>
               <div id="asm-plugin-modal-scroll-hint" class="asm-plugin-story-scroll-hint items-center justify-center mb-4 select-none" style="color:var(--plugin-muted);">
                 <div class="flex items-center gap-2 text-sm font-semibold">
                   <span>Scroll to read my story</span>
@@ -1155,7 +1156,7 @@ final class Plugin_Adopted_UI_Shortcode {
     -webkit-backface-visibility:hidden;
     backface-visibility:hidden;
   }
-  @media (max-width:767px){ #asm-plugin-modal-panel{ height:calc(100dvh - 24px); max-height:calc(100dvh - 24px); } #asm-plugin-modal-animal-nav span{ display:none; } #asm-plugin-modal-animal-nav button{ width:44px; padding-left:0; padding-right:0; } }
+  @media (max-width:767px){ #asm-plugin-modal-panel{ height:calc(100dvh - 24px); max-height:calc(100dvh - 24px); } #asm-plugin-modal-animal-nav button{ width:auto; padding-inline:8px; } }
   @media (min-width:640px){ #asm-plugin-modal-share{ width:auto; padding-left:.75rem; padding-right:.75rem; } #asm-plugin-modal-share-text{ display:inline; } }
   #asm-successstories-widget .asm-card{ width:100%; margin-left:auto; margin-right:auto; border-radius: var(--plugin-card-radius) !important; }
   @media (max-width: 767px){ #asm-successstories-widget .asm-card{ max-width: calc(100% * var(--plugin-scale-m, 1)); } }
@@ -1558,6 +1559,7 @@ final class Plugin_Adopted_UI_Shortcode {
     const total = Array.isArray(shown) ? shown.length : 0;
     const hasPrev = currentModalAnimalIndex > 0;
     const hasNext = currentModalAnimalIndex >= 0 && currentModalAnimalIndex < total - 1;
+    window.RescuePluginSuite.updateAnimalButtons(prev, next, shown, currentModalAnimalIndex);
     const navigation = qs('asm-plugin-modal-animal-nav');
     if (navigation) navigation.hidden = total <= 1;
     if (prev) { prev.classList.toggle('hidden', !hasPrev); prev.disabled = !hasPrev; }
@@ -1595,6 +1597,7 @@ final class Plugin_Adopted_UI_Shortcode {
     qs("asm-plugin-modal-sex").textContent = sex;
     qs("asm-plugin-modal-breed").textContent = breed;
     const story = safeText(a.ANIMALCOMMENTS ?? a.WEBSITEMEDIANOTES ?? a.DESCRIPTION ?? a.ANIMALDESCRIPTION, '');
+    window.RescuePluginSuite.updateHomeBadge(modal, story);
     const storySection = qs("asm-plugin-modal-story-section");
     const storyWrap = qs("asm-plugin-modal-story-wrap");
     const storyEl = qs("asm-plugin-modal-story");

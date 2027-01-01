@@ -120,7 +120,7 @@ async function redirect(path,target) {
     await adoptedCard.waitFor();
     const adoptedModal=page.locator('#asm-plugin-modal');
     const profileUrl=await adoptedCard.getAttribute('href');
-    assert.equal(new URL(profileUrl).pathname,adopted+'mittens-test-42/');
+    assert.equal(new URL(profileUrl).pathname,new URL(base+adopted+'mittens-test-42/').pathname);
     if (!enabled) {
      assert.equal(await adoptedCard.getAttribute('aria-haspopup'),null);
      await adoptedCard.click();
