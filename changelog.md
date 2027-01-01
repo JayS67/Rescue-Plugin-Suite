@@ -1,3 +1,9 @@
+## 15.3.26
+- Show neighbouring cats’ names in both galleries and add a configurable Home-to-home badge.
+- Allow custom trigger phrases for Home-to-home, Bonded Pair and Indoor Only.
+- Move general applications to /apply-to-adopt/ and redirect the old virtual form URL. Individual modal applications are unchanged.
+- Improve the contrast of the shop’s empty card hint.
+
 ## 15.3.25
 
 - Give the Enquiries Active and Pending Adoption pills separate background and text colours.
