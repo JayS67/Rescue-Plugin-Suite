@@ -62,6 +62,18 @@ async function redirect(path,target) {
    }
    await page.goto(base+available);
    const link=page.locator('.asm-card-open').first();await link.waitFor();
+   async function checkCard(selector) {
+    const card=page.locator(selector).first();
+    await card.waitFor();
+    assert.equal(await card.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(243, 248, 252)',selector);
+    if (selector.includes('animal-card')) {
+      const breed=card.locator('.rps-card-meta + .rps-card-breed');
+      assert.equal(await breed.innerText(),'Domestic shorthair');
+      assert((await breed.boundingBox()).y > (await card.locator('.rps-card-meta').boundingBox()).y);
+    }
+   }
+   await checkCard('#asm-grid .rps-animal-card');
+   assert.equal((await page.locator('#asm-grid .rps-card-link').first().innerText()).trim(),'Meet Mittens');
    await scan('#asm-adoptables-widget');
    await page.setViewportSize({width:1280,height:900});
    const toolbar=page.locator('[data-rps-toolbar-align]');
@@ -83,6 +95,14 @@ async function redirect(path,target) {
    await page.locator('[data-favid="42"]').click();await page.locator('[data-favid="43"]').click();
    await page.locator('#asm-open-filters').press('Enter');
    await scan('#asm-filters-wrap');
+   const home=page.locator('#asm-filter-home');
+   await home.selectOption('yes');
+   assert.deepEqual(await page.locator('#asm-grid .rps-card-name').allTextContents(),['Mittens']);
+   await home.selectOption('no');
+   assert.equal(await page.locator('#asm-grid [data-animalid="42"]').count(),0);
+   await page.locator('#asm-reset-filters').click();
+   assert.equal(await home.inputValue(),'');
+   await page.locator('#asm-grid [data-animalid="42"]').first().waitFor();
    await page.locator('#asm-favourites-count-btn').press('Enter');
    await scan('#asm-favourites-modal');
    await page.keyboard.press('Escape');
@@ -103,6 +123,7 @@ async function redirect(path,target) {
    assert.equal(await storyHeading.isVisible(),true);
    const adoptedPhoto=await page.locator('#asm-plugin-modal-mainimg').boundingBox();assert(Math.abs(adoptedPhoto.width-adoptedPhoto.height)<3,'square adopted photo '+JSON.stringify(adoptedPhoto));
    await page.keyboard.press('Escape');
+   await checkCard('#asm-plugin-grid .rps-animal-card');
    await scan('#asm-successstories-widget');
 
    // Anonymous visitors must observe the suite toggle even if an older option
@@ -147,6 +168,7 @@ async function redirect(path,target) {
       await page.locator('.rps-match-card').first().waitFor();
       assert((await page.locator('.rps-match-card').first().getAttribute('href')).startsWith(base+available));
     }
+    await checkCard({'/featured/':'.rps-featured-card','/impact/':'.rps-impact-card','/match/':'.rps-match-card','/shop/':'.ssshop-card'}[path]);
     await scan(selector);
     if (path==='/featured/') {
       await page.locator('.rps-featured-link').first().click();

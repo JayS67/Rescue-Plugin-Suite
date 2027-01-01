@@ -95,8 +95,14 @@
       button.setAttribute('aria-label', direction + ' animal: ' + name);
     }
   };
+  suite.isHomeRehome = function (modal, description) {
+    const trigger = modal.querySelector('[data-home-trigger]')?.dataset.homeTrigger.trim();
+    return !!trigger && description.toLowerCase().includes(trigger.toLowerCase());
+  };
   suite.updateHomeBadge = function (modal, description) {
     const badge = modal.querySelector('[data-home-trigger]');
-    if (badge) badge.hidden = !description.toLowerCase().includes(badge.dataset.homeTrigger.trim().toLowerCase());
+    const matched = suite.isHomeRehome(modal, description);
+    if (badge) badge.hidden = !matched;
+    return matched;
   };
 })(window.RescuePluginSuite);

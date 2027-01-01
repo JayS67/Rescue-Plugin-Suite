@@ -9,6 +9,8 @@ foreach (['adoptables'=>'find-a-cat','adopted'=>'success-stories'] as $module=>$
   $s['global'][$module.'_page_url'] = get_permalink($id);
   $s[$module]['modal_photo_shape']='square';
 }
+$s['global']['widget_card_override']=1;
+$s['global']['widget_card_background']='#f3f8fc';
 $s['adoptables']['toolbar_container']=0;
 $s['adoptables']['toolbar_alignment']='centre';
 update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);

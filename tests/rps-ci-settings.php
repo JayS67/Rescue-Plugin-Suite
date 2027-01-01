@@ -4,7 +4,7 @@ wp_set_current_user(1);
 $tab=$args[0]??'global';
 $old=Plugin_UI_Suite_Plugin::get_settings();
 $change = [
-'global'=>['widget_wave_style'=>'minimal'],
+'global'=>['widget_card_override'=>1,'widget_card_background'=>'#f3f8fc','widget_wave_style'=>'minimal'],
 'adoptables'=>['home_to_home_trigger'=>'Direct placement','home_to_home_label_text'=>'Direct','home_to_home_label_bg_color'=>'#123456','home_to_home_label_text_color'=>'#ffffff','bonded_trigger'=>'Together','indoor_only_trigger'=>'Inside only','text_muted_color'=>'#275456','hide_widget_title'=>1,'hide_widget_header'=>1,'hide_widget_footer'=>1,'transparent_widget_background'=>1,'toolbar_alignment'=>'centre','toolbar_container'=>0,'modal_photo_shape'=>'square','show_exit_tip'=>1,'enable_general_apply'=>0,'general_apply_button_text'=>'Changed label','bonded_label_bg_color'=>'#112233','bonded_label_text_color'=>'#ffffff','indoor_only_label_bg_color'=>'#445566','indoor_only_label_text_color'=>'#ffffff'],
 'adopted'=>['hide_widget_title'=>1,'hide_widget_header'=>1,'hide_widget_footer'=>1,'transparent_widget_background'=>1,'modal_photo_shape'=>'square','show_exit_tip'=>1],
 'featured'=>['hide_widget_title'=>1,'transparent_background'=>1,'hide_header'=>1],

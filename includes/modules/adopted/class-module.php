@@ -902,7 +902,8 @@ final class Plugin_Adopted_UI_Shortcode {
           <?php endif; ?>
           <div class="rps-card-details" style="padding:var(--plugin-card-pad);">
             <h3 class="rps-card-name plugin-card-name" style="margin:0;color:var(--plugin-text);"><?php if ($seo_url !== '') : ?><a href="<?php echo esc_url($seo_url); ?>" style="color:inherit;text-decoration:none;"><?php echo esc_html($seo_name); ?></a><?php else : ?><?php echo esc_html($seo_name); ?><?php endif; ?></h3>
-            <p class="rps-card-meta plugin-card-meta" style="margin:.4rem 0 0;color:var(--plugin-muted);"><?php echo esc_html(implode(' • ', array_filter([$seo_sex, $seo_age, $seo_breed]))); ?></p>
+            <p class="rps-card-meta plugin-card-meta" style="margin:.4rem 0 0;color:var(--plugin-muted);"><?php echo esc_html(implode(' • ', array_filter([$seo_sex, $seo_age]))); ?></p>
+            <?php if ($seo_breed !== '') : ?><span class="rps-card-breed"><?php echo esc_html($seo_breed); ?></span><?php endif; ?>
             <?php if ($seo_story !== '') : ?><p class="rps-card-excerpt" style="margin:.75rem 0 0;color:var(--plugin-text);line-height:1.6;"><?php echo esc_html(plugin_suite_card_excerpt($seo_story)); ?></p><?php endif; ?>
           </div>
         </article>
@@ -1498,8 +1499,8 @@ final class Plugin_Adopted_UI_Shortcode {
       <a href="${escAttr(CFG.profileBase + encodeURIComponent(adoptedShareSlug(a)) + '/')}" class="rps-animal-card asm-card group text-left bg-white w-full" data-animalid="${safeId}"
            style="border-style:solid;border-color:var(--plugin-card-border-color);border-width:var(--plugin-card-border-width);" ${CFG.enableModals ? `aria-label="View adoption story for ${safeNameAttr}" aria-haspopup="dialog" aria-controls="asm-plugin-modal"` : ''}>
         <span class="rps-card-media relative block"><span class="bg-gray-100 aspect-square w-full block" style="line-height:0;overflow:hidden;">${imageBlock}</span></span>
-        <span class="rps-card-details block"><span class="rps-card-name plugin-card-name block">${safeName}</span><span class="rps-card-meta plugin-card-meta block">${cardMeta}</span><span class="rps-card-excerpt">${excerpt}</span></span>
-        <span class="rps-card-footer"><span class="rps-card-breed">${safeBreed}</span><span class="rps-card-link" aria-hidden="true">My Story <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></span>
+        <span class="rps-card-details block"><span class="rps-card-name plugin-card-name block">${safeName}</span><span class="rps-card-meta plugin-card-meta block">${cardMeta}</span>${safeBreed ? `<span class="rps-card-breed">${safeBreed}</span>` : ''}<span class="rps-card-excerpt">${excerpt}</span></span>
+        <span class="rps-card-footer"><span class="rps-card-link" aria-hidden="true">My Story <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></span>
       </a>
     `;
   }

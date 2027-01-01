@@ -250,6 +250,7 @@ final class Plugin_UI_Suite_Plugin {
         'widget_theme' => 'editorial',
         'widget_wave_style' => 'minimal',
         'widget_accent_color' => '#ffbd59',
+        'widget_card_override' => 0, 'widget_card_background' => '#ffffff',
         'widget_secondary_color' => '#7B27A7',
         'widget_heading_font' => 'Fraunces, Georgia, serif',
         'widget_fit_screen' => 1,
@@ -837,6 +838,10 @@ final class Plugin_UI_Suite_Plugin {
       $secondary = self::sanitise_hex($g['widget_secondary_color'] ?? '', '#7B27A7');
       $font = preg_replace('/[^a-zA-Z0-9 ,\-]/', '', (string)($g['widget_heading_font'] ?? '')) ?: 'Fraunces, Georgia, serif';
       wp_add_inline_style('rescue-plugin-suite-brand', '[data-rps-theme=editorial]{--rps-decoration:' . $accent . ';--rps-decoration-ink:' . self::button_ink($accent, self::contrast_ink($accent), $g['brand_color']) . ';--rps-secondary:' . $secondary . ';--rps-heading-font:' . $font . ';}');
+      if (!empty($g['widget_card_override'])) {
+        $card = self::sanitise_hex($g['widget_card_background'] ?? '', '#ffffff');
+        wp_add_inline_style('rescue-plugin-suite-brand', '[data-rps-ui] :is(.rps-animal-card,.rps-featured-card,.rps-match-card,.rps-impact-card,.ssshop-card){background-color:' . $card . ' !important;}');
+      }
       $site_css = self::site_widget_css($g);
       if ($site_css !== '') wp_add_inline_style('rescue-plugin-suite-brand', $site_css);
       $configured = true;
@@ -1305,7 +1310,7 @@ final class Plugin_UI_Suite_Plugin {
   public static function home_rehome_badge() {
     $settings = self::get_settings()['adoptables'];
     if (empty($settings['detect_home_to_home_from_description']) || !trim($settings['home_to_home_trigger'])) return;
-    printf('<span hidden data-home-trigger="%s" class="rps-home-badge px-3 py-1 rounded-full font-extrabold text-sm" style="background:%s;color:%s">%s</span>',
+    printf('<span hidden data-home-trigger="%s" class="rps-home-badge px-3 py-1 rounded-full font-extrabold text-sm lg:text-base" style="background:%s;color:%s">%s</span>',
       esc_attr($settings['home_to_home_trigger']), esc_attr($settings['home_to_home_label_bg_color']),
       esc_attr($settings['home_to_home_label_text_color']), esc_html($settings['home_to_home_label_text']));
   }
@@ -1400,7 +1405,7 @@ final class Plugin_UI_Suite_Plugin {
     if ($active_tab === 'global') {
       $g = $input['global'] ?? [];
       $style_behavior = $g['style_behavior'] ?? ($clean['global']['style_behavior'] ?? $defaults['global']['style_behavior']);
-      foreach (['widget_transparent_background','widget_show_titles','widget_show_subtitles','widget_show_footers','widget_fit_screen'] as $key) {
+      foreach (['widget_card_override','widget_transparent_background','widget_show_titles','widget_show_subtitles','widget_show_footers','widget_fit_screen'] as $key) {
         if (array_key_exists($key, $g)) $clean['global'][$key] = empty($g[$key]) ? 0 : 1;
       }
       if (array_key_exists('widget_button_radius', $g)) $clean['global']['widget_button_radius'] = self::site_button_radius($g['widget_button_radius']);
@@ -1416,7 +1421,7 @@ final class Plugin_UI_Suite_Plugin {
       $clean['global']['widget_theme'] = in_array($theme, ['editorial','classic'], true) ? $theme : 'editorial';
       $waves = $g['widget_wave_style'] ?? ($clean['global']['widget_wave_style'] ?? 'minimal');
       $clean['global']['widget_wave_style'] = in_array($waves, ['minimal','layered'], true) ? $waves : 'minimal';
-      foreach (['widget_accent_color','widget_secondary_color'] as $key) $clean['global'][$key] = self::sanitise_hex($g[$key] ?? '', $clean['global'][$key]);
+      foreach (['widget_accent_color','widget_secondary_color','widget_card_background'] as $key) $clean['global'][$key] = self::sanitise_hex($g[$key] ?? '', $clean['global'][$key]);
       $clean['global']['widget_heading_font'] = preg_replace('/[^a-zA-Z0-9 ,\-]/', '', (string)($g['widget_heading_font'] ?? $clean['global']['widget_heading_font'])) ?: $defaults['global']['widget_heading_font'];
       $clean['global']['style_behavior'] = in_array($style_behavior, ['original_ui_defaults','global_style_first'], true) ? $style_behavior : $defaults['global']['style_behavior'];
       foreach (['brand_color','background_color','modal_divider_color','text_primary_color','text_muted_color'] as $k) $clean['global'][$k] = self::sanitise_hex($g[$k] ?? '', $clean['global'][$k] ?? $defaults['global'][$k]);
@@ -1835,6 +1840,8 @@ final class Plugin_UI_Suite_Plugin {
     foreach (['brand_color'=>'Brand colour','background_color'=>'Background colour','modal_divider_color'=>'Modal divider colour','text_primary_color'=>'Primary text colour','text_muted_color'=>'Muted text colour'] as $k=>$label){ ob_start(); self::colour_input('global',$k,$s['global'][$k]); self::row($label, ob_get_clean()); }
     ob_start(); self::select_input('global','widget_theme',$s['global']['widget_theme'],['editorial'=>'Editorial / StraySafe','classic'=>'Classic']); self::row('Widget design preset', ob_get_clean());
     ob_start(); self::select_input('global','widget_wave_style',$s['global']['widget_wave_style'],['minimal'=>'Minimal curves (current)','layered'=>'Layered waves (StraySafe website)']); self::row('Editorial wave decoration', ob_get_clean());
+    ob_start(); self::checkbox_input('global','widget_card_override',$s['global']['widget_card_override'],'Use a shared background colour for widget cards'); self::row('Widget cards', ob_get_clean());
+    ob_start(); self::colour_input('global','widget_card_background',$s['global']['widget_card_background']); self::row('Card background colour', ob_get_clean());
     foreach (['widget_accent_color'=>'Decorative accent colour','widget_secondary_color'=>'Secondary decorative colour'] as $key=>$label) { ob_start(); self::colour_input('global',$key,$s['global'][$key]); self::row($label, ob_get_clean()); }
     ob_start(); self::text_input('global','widget_heading_font',$s['global']['widget_heading_font']); self::row('Editorial heading font (uses site-loaded fonts)', ob_get_clean());
     echo '<tr><th scope="row">Widget presentation</th><td><p class="description">Applies to outer widgets only. Dialogs and animal profile pages stay readable. Transparent surfaces retain the configured paw pattern.</p>';
