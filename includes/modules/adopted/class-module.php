@@ -1497,10 +1497,10 @@ final class Plugin_Adopted_UI_Shortcode {
 
     return `
       <a href="${escAttr(CFG.profileBase + encodeURIComponent(adoptedShareSlug(a)) + '/')}" class="rps-animal-card asm-card group text-left bg-white w-full" data-animalid="${safeId}"
-           style="border-style:solid;border-color:var(--plugin-card-border-color);border-width:var(--plugin-card-border-width);" ${CFG.enableModals ? `aria-label="View adoption story for ${safeNameAttr}" aria-haspopup="dialog" aria-controls="asm-plugin-modal"` : ''}>
+           style="border-style:solid;border-color:var(--plugin-card-border-color);border-width:var(--plugin-card-border-width);" ${CFG.enableModals ? `aria-label="${safeNameAttr}’s story" aria-haspopup="dialog" aria-controls="asm-plugin-modal"` : ''}>
         <span class="rps-card-media relative block"><span class="bg-gray-100 aspect-square w-full block" style="line-height:0;overflow:hidden;">${imageBlock}</span></span>
         <span class="rps-card-details block"><span class="rps-card-name plugin-card-name block">${safeName}</span><span class="rps-card-meta plugin-card-meta block">${cardMeta}</span>${safeBreed ? `<span class="rps-card-breed">${safeBreed}</span>` : ''}<span class="rps-card-excerpt">${excerpt}</span></span>
-        <span class="rps-card-footer"><span class="rps-card-link" aria-hidden="true">My Story <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></span>
+        <span class="rps-card-footer"><span class="rps-card-link" aria-hidden="true">${safeName}’s story <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></span></span>
       </a>
     `;
   }

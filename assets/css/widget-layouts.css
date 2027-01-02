@@ -7,7 +7,7 @@
 [data-rps-ui] .rps-view-switch button:focus-visible { outline: 3px solid #2459a6; outline-offset: 3px; box-shadow: 0 0 0 2px #fff; }
 /* Photographs lead every card; content follows a single consistent rhythm. */
 :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui] { container: rps-animals / inline-size; }
-:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui] :is(#asm-grid,#asm-plugin-grid) { grid-auto-rows: 1fr; align-items: stretch; gap: 24px; }
+:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui] :is(#asm-grid,#asm-plugin-grid) { grid-auto-rows: 1fr; align-items: stretch; gap: var(--rps-gallery-gap, 24px); }
 :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui] .rps-animal-card { display: flex !important; flex-direction: column; height: 100%; min-width: 0; min-height: 0; width: 100%; max-width: 420px !important; margin-inline: auto; padding: 0; border-radius: 16px !important; box-sizing: border-box; }
 :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui] .rps-card-media { order: 0; display: block; width: 100%; aspect-ratio: 1; height: auto !important; flex: 0 0 auto; margin: 0; overflow: hidden; border-radius: 14px; background: #f3f4f6; }
 :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui] .rps-card-media :is(.asm-ad-imgwrap,.aspect-square) { width: 100%; height: auto !important; min-height: 0; aspect-ratio: 1 !important; border-radius: 0 !important; }

@@ -1,5 +1,8 @@
 === Rescue Plugin Suite ===
-Stable tag: 15.3.28
+Stable tag: 15.3.29
+
+15.3.29
+- Adopted cards now show each cat’s name in the story link. The gap above the first row matches the spacing between rows.
 
 15.3.28
 - Selecting a widget card background colour now enables it automatically. Untick the option to restore widget defaults while keeping the saved colour.

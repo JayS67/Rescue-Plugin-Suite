@@ -84,7 +84,7 @@
 [data-rps-ui][data-rps-fit=true] .rps-widget-heading > p:not(.rps-eyebrow) { margin-top: 6px; }
 [data-rps-ui][data-rps-fit=true] :is(.rps-widget-toolbar, .rps-view-switch) { margin-bottom: 8px; padding-block: 3px; }
 [data-rps-ui][data-rps-fit=true] .rps-widget-shell > .mt-8 { margin-top: 10px; }
-:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-fit=true] :is(#asm-grid,#asm-plugin-grid) { gap: clamp(8px, 1.5vw, 16px) !important; }
+:is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-fit=true] :is(#asm-grid,#asm-plugin-grid) { --rps-gallery-gap: clamp(8px, 1.5vw, 16px); gap: var(--rps-gallery-gap) !important; }
 :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-fit=true] .rps-animal-card { max-width: min(420px, 36svh) !important; }
 :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-fit=true] .rps-card-details { padding: 8px 10px !important; }
 :is(#asm-adoptables-widget,#asm-successstories-widget)[data-rps-ui][data-rps-fit=true] .rps-card-footer { padding: 6px 10px !important; min-height: 44px; }
@@ -892,4 +892,13 @@
   #asm-adoptables-widget[data-rps-ui][data-rps-view=grid] .rps-animal-card:has(> .asm-fav-toggle) .rps-card-footer {
     min-block-size: 48px !important;
   }
+}
+
+/* Keep the first row one grid gap below the last Adopted control,
+   including when hiding the heading removes its bottom margin. */
+#asm-successstories-widget[data-rps-ui] .rps-widget-shell > :has(+ #asm-plugin-grid) {
+  margin-bottom: 0 !important;
+}
+#asm-successstories-widget[data-rps-ui] #asm-plugin-grid {
+  padding-top: var(--rps-gallery-gap, 24px);
 }

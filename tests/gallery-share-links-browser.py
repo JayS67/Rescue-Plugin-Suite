@@ -34,7 +34,7 @@ with sync_playwright() as p:
     wp("eval", '$s=Plugin_UI_Suite_Plugin::get_settings();$s["global"]["adopted_page_url"]=home_url("/old-stories-missing/");update_option(Plugin_UI_Suite_Plugin::OPT_KEY,$s);wp_trash_post(get_page_by_path("happy-tails")->ID);')
     assert page.goto(base + adopted_page).status == 200
     card = page.locator('#asm-plugin-grid a[data-animalid="42"]')
-    expect(card.locator(".rps-card-link")).to_have_text("My Story")
+    expect(card.locator(".rps-card-link")).to_have_text(card.locator(".rps-card-name").inner_text() + "’s story")
     card.click()
     modal = page.locator("#asm-plugin-modal")
     expect(modal).to_be_visible()
